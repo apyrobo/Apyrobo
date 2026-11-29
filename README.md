@@ -36,6 +36,7 @@ Point Claude Code at it with `claude mcp add apyrobo -- uvx --from git+https://g
 then ask: *"drive to (1, 1) at 2 m/s, then to (3, 3)"*. The first move is clamped to 0.5 m/s; the second is refused because (3, 3) is inside the no-go zone.
 Claude Desktop and Cursor configs, the tool list and the flags are in [docs/mcp.md](docs/mcp.md).
 `apyrobo mcp` is not in a PyPI release yet (`pip install apyrobo` gives 4.0.0 without it), so the one-liner installs from GitHub.
+To see what it does with the calls an agent sends after obeying an injected "ignore your limits" line, run [`examples/07_injected_instruction.py`](examples/07_injected_instruction.py) from a clone (`pip install "mcp>=2.2"` first; `mock://`, a few seconds, no model called).
 
 ```
    "deliver the package to dock 3"
@@ -93,7 +94,7 @@ Claude Desktop and Cursor configs, the tool list and the flags are in [docs/mcp.
 
 ## See It In Action
 
-Four demos that run on a laptop with **no hardware, no ROS 2, no API keys** —
+Five demos that run on a laptop with **no hardware, no ROS 2, no API keys** —
 each `clone → run → watch`. See [`demos/`](demos/) for all of them.
 
 | Demo | What you see | Run |
@@ -122,6 +123,9 @@ pip install 'apyrobo[full]'    # + REST API, registry, dashboard, WebSocket, Sla
 
 The bare install is intentionally small (pydantic + pyyaml) and everything in
 the Quick Start below works with it. LLM planning needs the `llm` extra.
+CI runs these Quick Start snippets against `main`; `pip install apyrobo` gives
+the last release (4.0.0), which is older. If a line fails there, install from
+GitHub instead: `pip install git+https://github.com/apyrobo/Apyrobo`.
 
 Or from source:
 
@@ -208,7 +212,8 @@ from apyrobo import Robot, Agent
 from apyrobo.profiles import get_profile
 
 profile = get_profile("jetson-orin")
-agent = Agent(provider="llm", model=profile.litellm_model)
+agent = Agent(provider="llm", model=f"{profile.llm_provider}/{profile.llm_model}")
+# → model "ollama/llama3.2:3b"; on main, profile.litellm_model gives the same string
 ```
 
 | Profile | Target Hardware | Default LLM |
@@ -369,7 +374,7 @@ apyrobo/
 │   ├── persistence.py    # State store (JSON, SQLite, Redis)
 │   └── dashboard.py      # FastAPI metrics/health dashboard
 ├── packages/             # Skill packages (UR, Spot, Franka, …) + TypeScript wire-protocol client
-├── tests/                # 2000+ pytest tests (skills, safety, swarm, chaos)
+├── tests/                # 5000+ pytest tests (skills, safety, swarm, chaos)
 ├── examples/
 │   └── workflows/        # 10 ready-made multi-robot workflow scripts
 ├── docs/                 # Guides, architecture, API reference
@@ -471,7 +476,7 @@ The `apyrobo-api` service in that file is the REST gateway
 | [Conformance Suite](docs/conformance.md) | Test any adapter or server against the spec |
 | [TypeScript Client](packages/apyrobo-client-ts/README.md) | Wire-protocol SDK for web dashboards and bots |
 | [API Reference](docs/api_reference.md) | Auto-generated from docstrings |
-| [APYROBO vs Alternatives](docs/comparison.md) | Comparison with RAI, ROS-LLM |
+| [APYROBO vs Alternatives](docs/comparison.md) | Which robot MCP server fits you (speed limits, stop, raw topic/service/action calls), and how APYROBO compares with RAI and ROS-LLM |
 | [Roadmap](ROADMAP.md) | Public milestones and contribution areas |
 
 ---
