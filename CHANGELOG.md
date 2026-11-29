@@ -346,6 +346,13 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- README Quick Start: the Compute Profiles snippet now runs on the PyPI
+  release too (it used `profile.litellm_model`, which 4.0.0 does not have),
+  and the Install section says `pip install apyrobo` gives 4.0.0 and how to
+  install from GitHub if a line fails there. A new test runs every Quick
+  Start python block on a bare install. Also: the demo count says five, the
+  test count no longer says 2000+, the comparison link names the robot MCP
+  server table, and the try-it block links `examples/07_injected_instruction.py`.
 - A skill whose state precondition nobody has set yet (for example
   `robot_idle` on a fresh `SkillExecutor`) still fails, but the error now
   says how to fix it: run a skill that sets it first, or call
