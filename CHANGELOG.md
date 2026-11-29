@@ -1198,6 +1198,11 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   simulated AGV, not hardware.
 
 ### Changed
+- `apyrobo --help` opens with what apyrobo is, the same words as the PyPI
+  description: a safety layer between AI agents and robots, an MCP server
+  that clamps speed, refuses moves into no-go zones and can log every motion
+  decision, and names `apyrobo mcp selftest` as the first command to run. It
+  used to say "AI orchestration layer for robotics".
 - The package description (what PyPI shows) now says what apyrobo is: a
   safety layer between AI agents and robots, an MCP server that clamps speed,
   refuses moves into no-go zones and can log every motion decision, with
