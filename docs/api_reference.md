@@ -358,9 +358,9 @@ from apyrobo.operations import ScheduledTaskRunner
 
 ```python
 runner = ScheduledTaskRunner(state_store=store)
-# "patrol warehouse" needs an LLM-planned agent; with the rule planner it is
-# refused before anything moves (see POST /tasks). Give it coordinates instead.
-runner.add_task("patrol", "*/30 * * * *", "patrol warehouse", robot, agent)
+# The rule planner runs tasks with coordinates. Free-text tasks such as
+# "patrol warehouse" need Agent(provider="llm"); the rule planner refuses them.
+runner.add_task("patrol", "*/30 * * * *", "go to (1, 2)", robot, agent)
 runner.add_interval_job("heartbeat", 60, lambda: print("alive"))
 runner.start()
 ```

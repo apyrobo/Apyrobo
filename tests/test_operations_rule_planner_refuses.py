@@ -112,3 +112,28 @@ def test_scheduled_task_with_no_target_does_not_move() -> None:
     runner._execute(job, time.time())
     assert robot.get_position() == (0.0, 0.0)
     store.set.assert_not_called()  # no "last_result" recorded for a task that never ran
+
+
+def _documented_scheduled_task() -> str:
+    """The task string docs/api_reference.md's ScheduledTaskRunner Usage block schedules."""
+    import re
+    from pathlib import Path
+
+    doc = (Path(__file__).resolve().parents[1] / "docs" / "api_reference.md").read_text()
+    calls = re.findall(r'runner\.add_task\(\s*"[^"]*",\s*"[^"]*",\s*"([^"]*)"', doc)
+    assert len(calls) == 1, calls
+    return calls[0]
+
+
+def test_documented_scheduled_task_runs_with_the_rule_planner() -> None:
+    # A copied example must not schedule a task the rule planner refuses every run.
+    task = _documented_scheduled_task()
+    robot = Robot.discover("mock://tb4")
+    store = MagicMock()
+    runner = ScheduledTaskRunner(state_store=store)
+    runner.add_task("patrol", "*/30 * * * *", task, robot, Agent(provider="rule"))
+    job = next(j for j in runner._jobs if j["name"] == "patrol")
+    runner._execute(job, time.time())
+    assert robot.get_position() != (0.0, 0.0)
+    store.set.assert_called_once()
+    assert store.set.call_args.args[1]["status"] == "completed"
