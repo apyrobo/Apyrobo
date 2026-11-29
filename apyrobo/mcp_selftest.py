@@ -30,6 +30,7 @@ import json
 import logging
 import math
 import os
+import shlex
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -457,6 +458,50 @@ def _write_report(
     print(f"{len(checks) - failed}/{len(checks)} checks passed", file=out)
 
 
+#: The robot the selftest uses when none is given.
+DEFAULT_ROBOT = "mock://turtlebot4"
+#: The client the "Next:" line names; ``apyrobo mcp config --help`` lists the rest.
+NEXT_CLIENT = "claude-code"
+
+
+def next_command(
+    robot: str | None = None,
+    policy: str | None = None,
+    policy_file: str | None = None,
+    max_speed: float | None = None,
+    no_go: Sequence[str] | None = None,
+    allow_area: Sequence[str] | None = None,
+    confirm_moves: bool = False,
+    audit_log: str | None = None,
+    provider: str | None = None,
+    max_move_seconds: float | None = None,
+) -> str | None:
+    """The ``apyrobo mcp config`` line that serves the policy just checked.
+
+    Built with the same ``server_args`` the config command uses, so the
+    flags print the way the config will carry them. None if they would be
+    refused there, so the selftest never suggests a command that fails.
+    """
+    from apyrobo.mcp_clients import server_args
+
+    try:
+        flags = server_args(
+            robot=None if robot in (None, DEFAULT_ROBOT) else robot,
+            policy=policy,
+            policy_file=policy_file,
+            max_speed=max_speed,
+            no_go=no_go,
+            confirm_moves=confirm_moves,
+            allow_area=allow_area,
+            audit_log=audit_log,
+            provider=provider,
+            max_move_seconds=max_move_seconds,
+        )
+    except (ValueError, OSError):
+        return None
+    return shlex.join(["apyrobo", "mcp", "config", NEXT_CLIENT, *flags])
+
+
 def _flag(args: argparse.Namespace, child: str, parent: str) -> Any:
     """The value given after "selftest", else the one given before it.
 
@@ -495,7 +540,7 @@ def main(
         if value is not None and not str(value).strip():
             print(f"Error: {flag} is empty: give {wanted}, or leave {flag} out", file=err)
             return 1
-    robot = robot or "mock://turtlebot4"
+    robot = robot or DEFAULT_ROBOT
     if not robot.startswith("mock://"):
         print(
             f"Error: selftest only runs on mock://, got {robot!r}. "
@@ -548,4 +593,23 @@ def main(
         getattr(args, "confirm_moves", False) or getattr(args, "st_confirm_moves", False)
     )
     _write_report(checks, robot, enforcer.policy, confirm_moves, out)
-    return 0 if all(c.ok for c in checks) else 1
+    if not all(c.ok for c in checks):
+        return 1
+    # A pass is where people stop reading, so say what to run next, with the
+    # same flags, rather than leave them to retype the policy into a config.
+    command = next_command(
+        robot=robot,
+        policy=getattr(args, "st_policy", None) or getattr(args, "policy", None),
+        policy_file=policy_file,
+        max_speed=max_speed,
+        no_go=no_go,
+        allow_area=allow,
+        confirm_moves=confirm_moves,
+        audit_log=audit_log,
+        provider=provider,
+        max_move_seconds=getattr(args, "max_move_seconds", None),
+    )
+    if command:
+        print(f"Next: connect a client with: {command}", file=out)
+        print("      other clients: apyrobo mcp config --help", file=out)
+    return 0

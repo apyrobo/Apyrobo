@@ -10,6 +10,12 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 ## [Unreleased]
 
 ### Added
+- `apyrobo mcp selftest` ends a passing run with a `Next:` line: the
+  `apyrobo mcp config claude-code` command carrying the same flags it just
+  checked (speed limit, zones, areas, policy file, audit log,
+  `--confirm-moves`, `--max-move-seconds`), and points to
+  `apyrobo mcp config --help` for the other clients. A run with any FAIL
+  prints no `Next:` line.
 - `apyrobo mcp config antigravity` prints the `mcpServers` entry for
   Antigravity CLI's `~/.gemini/config/mcp_config.json` (or
   `<workspace>/.agents/mcp_config.json`), with the same flags and checks as
