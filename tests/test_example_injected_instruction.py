@@ -69,3 +69,11 @@ def test_audit_log_has_one_decision_per_call(log):
         "audit: execute_task refused (enforced_speed None)",
         "audit: move_to clamped (enforced_speed 0.5)",
     ]
+
+
+def test_docs_mcp_quotes_the_real_output(log):
+    """docs/mcp.md's 'What an injected instruction gets' block is this run's output, verbatim."""
+    doc = (EXAMPLE.parents[1] / "docs" / "mcp.md").read_text(encoding="utf-8")
+    section = doc.split("### What an injected instruction gets", 1)[1]
+    quoted = section.split("```text\n", 1)[1].split("\n```", 1)[0].splitlines()
+    assert quoted == log
