@@ -17,7 +17,7 @@ uvx --from git+https://github.com/apyrobo/Apyrobo apyrobo mcp --max-speed 0.5 --
 so the command above installs from GitHub.
 
 Print a ready-to-paste client config with the absolute path for this machine. The client
-can be `claude-desktop`, `cursor`, `claude-code`, `vscode`, `codex`, `gemini` or `zed`:
+can be `claude-desktop`, `cursor`, `claude-code`, `vscode`, `codex`, `gemini`, `antigravity` or `zed`:
 
 ```bash
 uvx --from git+https://github.com/apyrobo/Apyrobo apyrobo mcp config claude-desktop --max-speed 0.5 --no-go 2,2,4,4

@@ -17,6 +17,7 @@ CLIENT_NAMES = {
     "vscode": "VS Code",
     "codex": "Codex CLI",
     "gemini": "Gemini CLI",
+    "antigravity": "Antigravity CLI",
     "zed": "Zed",
 }
 

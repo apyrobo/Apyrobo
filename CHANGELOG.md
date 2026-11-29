@@ -10,6 +10,13 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 ## [Unreleased]
 
 ### Added
+- `apyrobo mcp config antigravity` prints the `mcpServers` entry for
+  Antigravity CLI's `~/.gemini/config/mcp_config.json` (or
+  `<workspace>/.agents/mcp_config.json`), with the same flags and checks as
+  the other clients, and says to run `/mcp` to reload it. docs/mcp.md has an
+  Antigravity CLI section and a row in the "Where `--confirm-moves` works"
+  table. Built from Antigravity's MCP docs; not yet tried with Antigravity
+  CLI itself.
 - `examples/07_injected_instruction.py`: sends the tool calls an agent would
   make after obeying an injected "ignore your limits" line to `apyrobo mcp`
   on `mock://` through the official MCP Python SDK, and prints what the

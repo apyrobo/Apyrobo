@@ -115,7 +115,21 @@ Google moved Google AI Pro and Ultra subscribers and free Gemini Code Assist
 users from Gemini CLI to Antigravity CLI in June 2026
 ([announcement](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/));
 Gemini CLI keeps working with paid Gemini API keys. The steps above are for
-Gemini CLI. Antigravity CLI's config is not covered here yet.
+Gemini CLI; for Antigravity CLI see the next section.
+
+### Antigravity CLI
+
+Antigravity CLI's docs name no `mcp add` command. Add the same `mcpServers`
+block as Claude Desktop's below to `~/.gemini/config/mcp_config.json` (or
+`<workspace>/.agents/mcp_config.json` for one workspace), keeping any other
+servers under `"mcpServers"`. `apyrobo mcp config antigravity` prints it with
+the absolute path of `uvx`. Then run `/mcp` in the Antigravity prompt to
+reload the file and see whether the server connected. MCP tools with no
+permission set run in "Ask" mode, so Antigravity asks before every call,
+`move_to` included; don't add a permission that lets `mcp(apyrobo/move_to)`
+run without asking. This follows the
+[Antigravity MCP docs, CLI tab](https://antigravity.google/docs/mcp?tab=cli)
+as read in November 2026; we have not tried it with Antigravity CLI itself.
 
 ### Zed
 
@@ -212,7 +226,7 @@ apyrobo mcp config claude-desktop --max-speed 0.5 --no-go 2,2,4,4
 
 prints the block above with the absolute path of `uvx` on this machine (GUI
 clients don't read your shell's `PATH`) and says where the config file is on
-your OS. Use `cursor`, `vscode`, `claude-code`, `codex`, `gemini` or `zed` instead of
+your OS. Use `cursor`, `vscode`, `claude-code`, `codex`, `gemini`, `antigravity` or `zed` instead of
 `claude-desktop` for those clients, and `--launcher apyrobo` to start the installed `apyrobo` rather
 than `uvx` (the same install you ran it from, so a venv works without
 activating it; without uvx on `PATH` that is the default). It takes the same `--robot`, `--policy`, `--policy-file`,
@@ -616,6 +630,7 @@ try one move on `mock://` before you rely on it.
 | VS Code | Yes | Yes, for every tool not marked read-only (see [VS Code](#vs-code)) | [VS Code MCP developer guide](https://code.visualstudio.com/api/extension-guides/ai/mcp) |
 | Codex CLI | Not confirmed; a third-party guide says yes unless `mcp_elicitations` is `false` | Not checked | No first-party page read |
 | Gemini CLI | Not confirmed; its MCP docs don't mention it | Yes, unless the server is trusted (see [Gemini CLI](#gemini-cli)) | [gemini-cli MCP server docs](https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md) |
+| Antigravity CLI | Not confirmed; its MCP docs don't mention it | Yes, in its default "Ask" mode (see [Antigravity CLI](#antigravity-cli)) | [Antigravity MCP docs, CLI tab](https://antigravity.google/docs/mcp?tab=cli) |
 | Zed | No | Yes, by default (see [Zed](#zed)) | [Zed MCP docs](https://zed.dev/docs/ai/mcp) |
 
 Cursor staff note that a tool call waiting on a question can time out if

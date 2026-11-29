@@ -7,7 +7,9 @@ shell's PATH) and the config file location for this operating system. For
 Claude Code and the OpenAI Codex CLI it prints the ``mcp add`` command
 instead, and the client writes its own config. For the Gemini CLI it prints the
 ``settings.json`` entry, with the ``gemini mcp add`` line as the alternative.
-For Zed it prints the ``context_servers`` entry for Zed's settings file.
+For the Antigravity CLI it prints the ``mcp_config.json`` entry (its docs name
+no add command). For Zed it prints the ``context_servers`` entry for Zed's
+settings file.
 
 With ``--ssh user@host`` the client on your laptop starts ``apyrobo mcp`` on
 the robot over ssh instead, so MCP's stdio transport needs no new port or
@@ -44,7 +46,8 @@ FIRST_PYPI_MCP_RELEASE = (4, 2, 0)
 #: installs; ``apyrobo mcp`` refuses to start with one of them without it.
 LLM_PROVIDERS = ("llm", "tool_calling")
 
-CLIENTS = ("claude-desktop", "cursor", "claude-code", "vscode", "codex", "gemini", "zed")
+CLIENTS = ("claude-desktop", "cursor", "claude-code", "vscode", "codex", "gemini", "antigravity",
+           "zed")
 #: Clients whose docs say they do not support MCP elicitation, which
 #: ``--confirm-moves`` needs: with it every motion command would be refused.
 NO_ELICITATION = {
@@ -371,6 +374,10 @@ def config_location(client: str, platform: str | None = None) -> str:
         return "run the command in a terminal; Codex writes it to its config.toml for you"
     if client == "gemini":
         return "~/.gemini/settings.json (or .gemini/settings.json in a project)"
+    if client == "antigravity":
+        # Antigravity's MCP docs (CLI tab) name these two files.
+        return ("~/.gemini/config/mcp_config.json "
+                "(or <workspace>/.agents/mcp_config.json for one workspace)")
     if client == "zed":
         # Zed's MCP docs name no path, only the command that opens the file.
         return "your Zed settings file (in Zed, run 'zed: open settings file')"
@@ -386,8 +393,9 @@ def render(client: str, launch: Launch, name: str = "apyrobo",
            platform: str | None = None) -> str:
     """The text to paste: JSON for desktop clients, Gemini, Zed; a command for Claude Code/Codex."""
     platform = platform or sys.platform
-    if client in ("claude-desktop", "cursor", "gemini"):
-        # Gemini CLI's settings.json takes the same command/args entry. Never
+    if client in ("claude-desktop", "cursor", "gemini", "antigravity"):
+        # Gemini CLI's settings.json and Antigravity CLI's mcp_config.json take
+        # the same command/args entry under "mcpServers". Never
         # "trust": true, which skips Gemini's confirmation before every tool call.
         block = {"mcpServers": {name: {"command": launch.command, "args": launch.args}}}
         return json.dumps(block, indent=2)
@@ -448,6 +456,13 @@ def hints(client: str, launch: Launch, platform: str | None = None,
         lines.append("Or run instead: " + gemini_add_command(launch, name, platform))
         lines.append("Leave \"trust\" unset (and no --trust): it skips Gemini's "
                      "confirmation before every tool call, move_to included.")
+    if client == "antigravity":
+        lines.append("Antigravity CLI's docs name no 'mcp add' command: edit the file, "
+                     "then run /mcp in its prompt to reload it and check the server "
+                     "is connected.")
+        lines.append("Antigravity asks before each MCP tool call by default (\"Ask\" mode); "
+                     "don't add a permission that allows mcp(" + name + "/move_to) "
+                     "without asking.")
     if client == "vscode":
         lines.append("An older VS Code setup with .vscode/mcp.json: paste the same "
                      "entry under its top-level \"servers\" key instead, without "
