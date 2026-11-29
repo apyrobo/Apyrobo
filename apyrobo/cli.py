@@ -3134,7 +3134,11 @@ def _scaffold_apyrobo_floor() -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="apyrobo",
-        description="APYROBO — AI orchestration layer for robotics",
+        description=(
+            "APYROBO — safety layer between AI agents and robots: an MCP server "
+            "that clamps speed, refuses moves into no-go zones and can log every "
+            "motion decision. Start with: apyrobo mcp selftest"
+        ),
     )
     parser.add_argument("-v", "--verbose", action="store_true", help="Verbose logging")
     parser.add_argument(
