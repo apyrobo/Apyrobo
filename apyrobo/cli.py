@@ -4,7 +4,7 @@ APYROBO CLI — command-line interface for robot discovery, planning, and execut
 
 Usage:
     python -m apyrobo.cli discover mock://turtlebot4
-    python -m apyrobo.cli plan "deliver package to room 3" --robot mock://tb4
+    python -m apyrobo.cli plan "deliver from (1, 1) to (5, 1)" --robot mock://tb4
     python -m apyrobo.cli execute "go to (3, 2)" --robot mock://tb4
     python -m apyrobo.cli skills --list
     python -m apyrobo.cli config --generate > apyrobo.yaml

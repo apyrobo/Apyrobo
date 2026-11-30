@@ -43,7 +43,7 @@ limits on `mock://` before connecting the robot.
 
 | Feature | APYROBO | RAI (Robotec) | ROS-LLM |
 |---------|---------|---------------|---------|
-| **Focus** | AI orchestration layer | Conversational robot AI | LLM-to-ROS bridge |
+| **Focus** | Safety layer between AI agents and robots | Conversational robot AI | LLM-to-ROS bridge |
 | **ROS 2 Relationship** | Builds on top (not replacing) | Tightly integrated | Direct bridge |
 | **LLM Providers** | Any (via LiteLLM) | OpenAI, Anthropic | OpenAI mainly |
 | **Safety Enforcement** | Built-in, framework-level | Limited | None |
