@@ -326,6 +326,21 @@ class TestFormalExport:
 class TestWatchdogDivergence:
     """SF-01: Watchdog wires odometry feedback to divergence detection."""
 
+    @staticmethod
+    def _wait_until(condition: Any, timeout: float = 5.0) -> bool:
+        """Poll until condition() is true or timeout passes.
+
+        The watchdog runs on a timer thread and records its count, the
+        stop, the intervention and the audit entry one after another, so a
+        fixed sleep can sample in between on a slow runner.
+        """
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if condition():
+                return True
+            time.sleep(0.01)
+        return bool(condition())
+
     @pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
     def test_watchdog_triggers_stop_on_divergence(self, mock_robot: Robot) -> None:
         """Watchdog triggers stop() when MockAdapter.position is manually overridden to diverge."""
@@ -342,8 +357,10 @@ class TestWatchdogDivergence:
         # Manually override the adapter position to simulate divergence
         mock_robot._adapter._position = (50.0, 50.0)
 
-        # Wait for the watchdog timer to fire
-        time.sleep(0.2)
+        # Wait for the watchdog timer to fire and record the intervention
+        self._wait_until(lambda: any(
+            i["type"] == "watchdog_triggered" for i in enforcer.interventions
+        ))
 
         # The watchdog should have triggered
         assert enforcer.watchdog_triggered_count >= 1
@@ -407,8 +424,10 @@ class TestWatchdogDivergence:
         # Force divergence
         mock_robot._adapter._position = (20.0, 20.0)
 
-        # Wait for watchdog
-        time.sleep(0.2)
+        # Wait for the watchdog to fire and write its audit entry
+        self._wait_until(lambda: any(
+            e.event_type == "watchdog_triggered" for e in enforcer.audit_log
+        ))
 
         watchdog_entries = [
             e for e in enforcer.audit_log
