@@ -18,6 +18,7 @@ CLIENT_NAMES = {
     "codex": "Codex CLI",
     "gemini": "Gemini CLI",
     "antigravity": "Antigravity CLI",
+    "cline": "Cline",
     "zed": "Zed",
 }
 

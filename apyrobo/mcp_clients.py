@@ -8,7 +8,9 @@ Claude Code and the OpenAI Codex CLI it prints the ``mcp add`` command
 instead, and the client writes its own config. For the Gemini CLI it prints the
 ``settings.json`` entry, with the ``gemini mcp add`` line as the alternative.
 For the Antigravity CLI it prints the ``mcp_config.json`` entry (its docs name
-no add command). For Zed it prints the ``context_servers`` entry for Zed's
+no add command). For Cline it prints the ``cline_mcp_settings.json`` entry, with
+an empty ``autoApprove`` list, and the ``cline mcp add`` line as the
+alternative. For Zed it prints the ``context_servers`` entry for Zed's
 settings file.
 
 With ``--ssh user@host`` the client on your laptop starts ``apyrobo mcp`` on
@@ -47,7 +49,7 @@ FIRST_PYPI_MCP_RELEASE = (4, 2, 0)
 LLM_PROVIDERS = ("llm", "tool_calling")
 
 CLIENTS = ("claude-desktop", "cursor", "claude-code", "vscode", "codex", "gemini", "antigravity",
-           "zed")
+           "cline", "zed")
 #: Clients whose docs say they do not support MCP elicitation, which
 #: ``--confirm-moves`` needs: with it every motion command would be refused.
 NO_ELICITATION = {
@@ -378,6 +380,12 @@ def config_location(client: str, platform: str | None = None) -> str:
         # Antigravity's MCP docs (CLI tab) name these two files.
         return ("~/.gemini/config/mcp_config.json "
                 "(or <workspace>/.agents/mcp_config.json for one workspace)")
+    if client == "cline":
+        # Cline's docs name the CLI's file (and its env override); the VS Code
+        # extension opens its own file from the MCP Servers panel.
+        return ("~/.cline/data/settings/cline_mcp_settings.json for the Cline CLI "
+                "(or the file $CLINE_MCP_SETTINGS_PATH names); in the VS Code "
+                "extension, MCP Servers > Configure > 'Configure MCP Servers'")
     if client == "zed":
         # Zed's MCP docs name no path, only the command that opens the file.
         return "your Zed settings file (in Zed, run 'zed: open settings file')"
@@ -391,7 +399,8 @@ def config_location(client: str, platform: str | None = None) -> str:
 
 def render(client: str, launch: Launch, name: str = "apyrobo",
            platform: str | None = None) -> str:
-    """The text to paste: JSON for desktop clients, Gemini, Zed; a command for Claude Code/Codex."""
+    """The text to paste: JSON for desktop clients, Gemini, Cline, Zed; a command for Claude Code
+    or Codex."""
     platform = platform or sys.platform
     if client in ("claude-desktop", "cursor", "gemini", "antigravity"):
         # Gemini CLI's settings.json and Antigravity CLI's mcp_config.json take
@@ -399,6 +408,12 @@ def render(client: str, launch: Launch, name: str = "apyrobo",
         # "trust": true, which skips Gemini's confirmation before every tool call.
         block = {"mcpServers": {name: {"command": launch.command, "args": launch.args}}}
         return json.dumps(block, indent=2)
+    if client == "cline":
+        # Cline's stdio entry: command, args, env, disabled, autoApprove. An
+        # explicit empty autoApprove keeps every tool behind Cline's approval.
+        entry = {"command": launch.command, "args": launch.args, "disabled": False,
+                 "autoApprove": []}
+        return json.dumps({"mcpServers": {name: entry}}, indent=2)
     if client == "zed":
         # Zed's settings take {"context_servers": {name: {command, args, env}}}.
         entry = {"command": launch.command, "args": launch.args, "env": {}}
@@ -428,6 +443,20 @@ def gemini_add_command(launch: Launch, name: str = "apyrobo",
     """
     platform = platform or sys.platform
     argv = ["gemini", "mcp", "add", "-s", "user", name, launch.command, "--", *launch.args]
+    if platform.startswith("win"):
+        return subprocess.list2cmdline(argv)
+    return shlex.join(argv)
+
+
+def cline_add_command(launch: Launch, name: str = "apyrobo",
+                      platform: str | None = None) -> str:
+    """The ``cline mcp add`` line for the same server.
+
+    Cline CLI's docs give ``cline mcp add <name> --yes -- <command> <args...>``;
+    without ``--yes`` it opens its wizard instead.
+    """
+    platform = platform or sys.platform
+    argv = ["cline", "mcp", "add", name, "--yes", "--", launch.command, *launch.args]
     if platform.startswith("win"):
         return subprocess.list2cmdline(argv)
     return shlex.join(argv)
@@ -463,6 +492,11 @@ def hints(client: str, launch: Launch, platform: str | None = None,
         lines.append("Antigravity asks before each MCP tool call by default (\"Ask\" mode); "
                      "don't add a permission that allows mcp(" + name + "/move_to) "
                      "without asking.")
+    if client == "cline":
+        lines.append("Or, with the Cline CLI, run instead: "
+                     + cline_add_command(launch, name, platform))
+        lines.append("Keep move_to, rotate and execute_task out of \"autoApprove\" "
+                     "(Cline's docs: limit it to safe tools).")
     if client == "vscode":
         lines.append("An older VS Code setup with .vscode/mcp.json: paste the same "
                      "entry under its top-level \"servers\" key instead, without "
