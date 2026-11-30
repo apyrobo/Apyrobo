@@ -359,6 +359,10 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- A robot URI with no name, such as a bare `mock://`, now fails with an
+  example to copy (`e.g. mock://turtlebot4 or ros2://turtlebot4`) in
+  `apyrobo connect`, `discover`, `execute`, `apyrobo mcp --robot` and
+  `Robot.discover`, the same hint `apyrobo mcp config` already gave.
 - README Quick Start: the Compute Profiles snippet now runs on the PyPI
   release too (it used `profile.litellm_model`, which 4.0.0 does not have),
   and the Install section says `pip install apyrobo` gives 4.0.0 and how to

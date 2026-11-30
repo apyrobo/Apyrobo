@@ -65,3 +65,20 @@ def test_installed_cli_prints_no_traceback(cmd):
     assert proc.returncode == 1
     assert "Traceback" not in proc.stderr
     assert "Error: could not connect to 'mock://'" in proc.stderr
+
+
+def test_missing_name_error_shows_an_example_uri():
+    """A bare 'mock://' (how the docs name the scheme) tells a new user what to type."""
+    from apyrobo.core.robot import Robot
+
+    with pytest.raises(ValueError) as exc_info:
+        Robot.discover("mock://")
+    assert "e.g. mock://turtlebot4 or ros2://turtlebot4" in str(exc_info.value)
+
+
+@pytest.mark.parametrize("cmd", [COMMANDS[0], COMMANDS[2]], ids=["discover", "execute"])
+def test_cli_error_for_bare_scheme_shows_an_example(monkeypatch, capsys, cmd):
+    monkeypatch.setattr(sys, "argv", _argv(cmd, "mock://"))
+    with pytest.raises(SystemExit):
+        cli.main()
+    assert "e.g. mock://turtlebot4" in capsys.readouterr().err
