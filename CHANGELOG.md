@@ -359,6 +359,13 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- The examples in `help(apyrobo)`, the `Agent` docstring and the CLI usage
+  block used "deliver package to room 3", which the default rule planner
+  refuses (no coordinates). They now show tasks that run on `mock://`
+  ("go to (3, 3)", "deliver from (1, 1) to (5, 1)") and say that free-text
+  tasks need `Agent(provider="llm")`. The package docstring, the README
+  architecture diagram and the docs/comparison.md Focus row now say safety
+  layer between AI agents and robots, as PyPI and `apyrobo --help` do.
 - `apyrobo skills` now also lists the skills of installed skill packages (the
   `apyrobo.skills` entry points that `apyrobo test-skill` already loads, as
   scaffolded by `apyrobo init`) under "Installed skill packages:". Before, a

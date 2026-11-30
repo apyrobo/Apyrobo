@@ -331,7 +331,7 @@ Skills register automatically via entry-points. See the [Skill Authoring Guide](
 │         Foundation Models / LLMs        │  Any provider (OpenAI, Anthropic, local)
 ├─────────────────────────────────────────┤
 │  ┌─────────────────────────────────┐    │
-│  │    APYROBO Orchestration Layer  │    │  This project
+│  │    APYROBO Safety Layer         │    │  This project
 │  │                                 │    │
 │  │  Capability   Skill     Swarm   │    │
 │  │  Adapters     Graph     Coord   │    │

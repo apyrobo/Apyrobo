@@ -1352,7 +1352,10 @@ class Agent:
         lib = SkillLibrary("/workspace/skills")
         agent = Agent(provider="rule", library=lib)
 
-        result = agent.execute(task="deliver package to room 3", robot=robot)
+        result = agent.execute(task="go to (3, 3)", robot=robot)
+
+        # The rule planner needs coordinates; free-text tasks such as
+        # "deliver package to room 3" need Agent(provider="llm").
     """
 
     def __init__(self, provider: str = "auto", **kwargs: Any) -> None:

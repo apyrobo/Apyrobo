@@ -1,13 +1,18 @@
 """
-APYROBO — Open-source AI orchestration layer for robotics.
+APYROBO — safety layer between AI agents and robots.
 
-Built on ROS 2. Model-agnostic. Hardware-agnostic.
+An MCP server and Python library that clamps speed, refuses moves into
+no-go zones and can log every motion decision. Built on ROS 2; try it on
+mock:// with no ROS install.
 
     from apyrobo import Agent, Robot, SafetyEnforcer
 
     robot = Robot.discover("mock://turtlebot4")
     agent = Agent(provider="rule")
-    result = agent.execute(task="deliver package to room 3", robot=robot)
+    result = agent.execute(task="go to (3, 3)", robot=robot)
+
+The rule planner needs coordinates; free-text tasks such as
+"deliver package to room 3" need Agent(provider="llm").
 """
 
 from apyrobo.__version__ import __version__
