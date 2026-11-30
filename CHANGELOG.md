@@ -359,6 +359,17 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo skills` now also lists the skills of installed skill packages (the
+  `apyrobo.skills` entry points that `apyrobo test-skill` already loads, as
+  scaffolded by `apyrobo init`) under "Installed skill packages:". Before, a
+  skill a user had just made and installed ran with `test-skill` but never
+  showed up in `apyrobo skills`.
+- `apyrobo test-skill --help` used `move_to` as its example, a skill that does
+  not exist; it now shows `navigate_to` with the `--params` it needs, and the
+  "not found" error lists the skill IDs that do exist.
+- `apyrobo tutorial` ends by pointing to
+  `apyrobo mcp selftest --max-speed 0.5 --no-go 2,2,4,4`, the first step on
+  the MCP path, before the shell, init and doctor lines.
 - A robot URI with no name, such as a bare `mock://`, now fails with an
   example to copy (`e.g. mock://turtlebot4 or ros2://turtlebot4`) in
   `apyrobo connect`, `discover`, `execute`, `apyrobo mcp --robot` and
