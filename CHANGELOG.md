@@ -10,6 +10,13 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 ## [Unreleased]
 
 ### Added
+- `apyrobo mcp config cline` prints the `mcpServers` entry for Cline's
+  `cline_mcp_settings.json` (the CLI's `~/.cline/data/settings/` file, or the
+  one the VS Code extension opens from its MCP Servers panel), with an empty
+  `autoApprove` list and the same flags and checks as the other clients, plus
+  the `cline mcp add apyrobo --yes -- ...` line as the alternative. docs/mcp.md
+  has a Cline section and a row in the "Where `--confirm-moves` works" table.
+  Built from Cline's docs; not yet tried with Cline itself.
 - `apyrobo mcp selftest` ends a passing run with a `Next:` line: the
   `apyrobo mcp config claude-code` command carrying the same flags it just
   checked (speed limit, zones, areas, policy file, audit log,

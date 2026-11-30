@@ -168,6 +168,39 @@ run without asking. This follows the
 [Antigravity MCP docs, CLI tab](https://antigravity.google/docs/mcp?tab=cli)
 as read in November 2026; we have not tried it with Antigravity CLI itself.
 
+### Cline
+
+Add to Cline's MCP settings file: for the Cline CLI that is
+`~/.cline/data/settings/cline_mcp_settings.json` (or the file
+`CLINE_MCP_SETTINGS_PATH` names); in the VS Code extension, open the MCP
+Servers panel, then Configure, then "Configure MCP Servers". Keep any other
+servers under `"mcpServers"`:
+
+```json
+{
+  "mcpServers": {
+    "apyrobo": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/apyrobo/Apyrobo", "apyrobo", "mcp", "--max-speed", "0.5", "--no-go", "2,2,4,4"],
+      "disabled": false,
+      "autoApprove": []
+    }
+  }
+}
+```
+
+`apyrobo mcp config cline` prints this entry with the absolute path of `uvx`,
+and the one-line alternative for the CLI,
+`cline mcp add apyrobo --yes -- <command> <args>` (without `--yes` Cline opens
+its wizard). Keep `move_to`, `rotate` and `execute_task` out of
+`autoApprove`; Cline's docs say to limit it to safe tools and to review tool
+calls before approving them. They don't say whether Cline asks before every
+call by default, nor whether it supports MCP elicitation, so `--confirm-moves`
+is not confirmed there. This follows
+[Cline's MCP server docs](https://docs.cline.bot/mcp/configuring-mcp-servers)
+and [Cline CLI configuration](https://docs.cline.bot/cline-cli/configuration.md)
+as read in November 2026; we have not tried it with Cline itself.
+
 ### Zed
 
 Add to your Zed settings file (in Zed, run `zed: open settings file`):
@@ -263,7 +296,7 @@ apyrobo mcp config claude-desktop --max-speed 0.5 --no-go 2,2,4,4
 
 prints the block above with the absolute path of `uvx` on this machine (GUI
 clients don't read your shell's `PATH`) and says where the config file is on
-your OS. Use `cursor`, `vscode`, `claude-code`, `codex`, `gemini`, `antigravity` or `zed` instead of
+your OS. Use `cursor`, `vscode`, `claude-code`, `codex`, `gemini`, `antigravity`, `cline` or `zed` instead of
 `claude-desktop` for those clients, and `--launcher apyrobo` to start the installed `apyrobo` rather
 than `uvx` (the same install you ran it from, so a venv works without
 activating it; without uvx on `PATH` that is the default). It takes the same `--robot`, `--policy`, `--policy-file`,
@@ -668,6 +701,7 @@ try one move on `mock://` before you rely on it.
 | Codex CLI | Not confirmed; a third-party guide says yes unless `mcp_elicitations` is `false` | Not checked | No first-party page read |
 | Gemini CLI | Not confirmed; its MCP docs don't mention it | Yes, unless the server is trusted (see [Gemini CLI](#gemini-cli)) | [gemini-cli MCP server docs](https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md) |
 | Antigravity CLI | Not confirmed; its MCP docs don't mention it | Yes, in its default "Ask" mode (see [Antigravity CLI](#antigravity-cli)) | [Antigravity MCP docs, CLI tab](https://antigravity.google/docs/mcp?tab=cli) |
+| Cline | Not confirmed; its MCP docs don't mention it | Not stated; its docs say to keep `autoApprove` to safe tools (see [Cline](#cline)) | [Cline MCP server docs](https://docs.cline.bot/mcp/configuring-mcp-servers) |
 | Zed | No | Yes, by default (see [Zed](#zed)) | [Zed MCP docs](https://zed.dev/docs/ai/mcp) |
 
 Cursor staff note that a tool call waiting on a question can time out if

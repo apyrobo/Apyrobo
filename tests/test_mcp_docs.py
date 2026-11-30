@@ -161,8 +161,9 @@ def test_every_json_block_parses():
 
 
 def _documented_server() -> dict:
+    # VS Code's block carries "type", Cline's "autoApprove"; each has its own test.
     servers = [json.loads(b)["mcpServers"] for b in _fences("json")
-               if '"mcpServers"' in b and '"type"' not in b]
+               if '"mcpServers"' in b and '"type"' not in b and '"autoApprove"' not in b]
     assert len(servers) == 1, "expected one Claude Desktop mcpServers block in docs/mcp.md"
     return servers[0]["apyrobo"]
 
