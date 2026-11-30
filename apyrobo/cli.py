@@ -326,6 +326,7 @@ def cmd_skills(args: argparse.Namespace) -> None:
             if skill.postconditions:
                 print(f"    Postconditions: {[c.name for c in skill.postconditions]}")
             print()
+        _print_installed_skills()
 
     if args.export:
         skill = BUILTIN_SKILLS.get(args.export)
@@ -334,6 +335,33 @@ def cmd_skills(args: argparse.Namespace) -> None:
             print(f"Unknown skill: {args.export}. Known skills: {known}", file=sys.stderr)
             sys.exit(1)
         print(skill.to_json())
+
+
+def _print_installed_skills() -> None:
+    """List the skills that installed skill packages add, if any.
+
+    These are the ``apyrobo.skills`` entry points ``apyrobo test-skill`` loads
+    (the layout ``apyrobo init <name>`` scaffolds), so a skill a user just
+    installed shows up here too.
+    """
+    from apyrobo.skills.decorators import get_decorated_skills
+    from apyrobo.skills.handlers import _DEFAULT_REGISTRY
+
+    before = set(_DEFAULT_REGISTRY.skill_ids()) | set(get_decorated_skills())
+    packages = _load_skill_entry_points()
+    decorated = get_decorated_skills()
+    after = set(_DEFAULT_REGISTRY.skill_ids()) | set(decorated)
+    added = sorted(after - before - set(BUILTIN_SKILLS))
+    if not packages:
+        return
+    print(f"Installed skill packages: {', '.join(sorted(packages))}")
+    if not added:
+        print("  (no skills registered)")
+    for skill_id in added:
+        print(f"  {skill_id}")
+        if skill_id in decorated:
+            print(f"    Description: {decorated[skill_id][0].description}")
+    print()
 
 
 def cmd_config(args: argparse.Namespace) -> None:
@@ -1331,6 +1359,9 @@ def cmd_test_skill(args: argparse.Namespace) -> None:
         else:
             print(f"Error: skill {skill_id!r} not found in handler registry, @skill registry "
                   "or installed skill packages.", file=sys.stderr)
+            known = sorted(set(_DEFAULT_REGISTRY.skill_ids()) | set(get_decorated_skills()))
+            print(f"Known skill IDs: {', '.join(known) or '(none)'}. "
+                  "Run 'apyrobo skills' for the built-in and installed ones.", file=sys.stderr)
             print("Hint: register it with @skill_handler or @skill, or install a package "
                   "that declares an apyrobo.skills entry point.", file=sys.stderr)
             sys.exit(1)
@@ -3093,6 +3124,8 @@ def cmd_tutorial(args: argparse.Namespace) -> None:
 
     print("  Tutorial complete!")
     print("  Explore further:")
+    print("    apyrobo mcp selftest --max-speed 0.5 --no-go 2,2,4,4   "
+          "# check the safety policy, then connect an AI client")
     print("    apyrobo shell --robot mock://turtlebot4   # interactive REPL")
     print("    apyrobo init my-robot                     # scaffold a skill package")
     print("    apyrobo doctor                            # diagnose your environment")
@@ -3292,7 +3325,8 @@ def main() -> None:
     )
     p_ts.add_argument(
         "skill", metavar="SKILL",
-        help="Skill ID (e.g. 'move_to') or path to a .py skill file",
+        help=("Skill ID (e.g. navigate_to, with --params '{\"x\": 1, \"y\": 2}') "
+              "or path to a .py skill file"),
     )
     p_ts.add_argument(
         "--robot", metavar="URI", default="mock://turtlebot4",
