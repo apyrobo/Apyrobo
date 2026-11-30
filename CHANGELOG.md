@@ -359,6 +359,11 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- docs/mcp.md's server table said Nav2 MCP Server caps back-up speed at
+  1.0 m/s; its code refuses a back-up or drive-on-heading request outside
+  0.01 to 1.0 m/s rather than slowing it. The Amazing ROS 2 MCP row now says
+  its clamp covers `publish_message` only, not `call_service` or
+  `send_action_goal`, as docs/comparison.md already did.
 - The examples in `help(apyrobo)`, the `Agent` docstring and the CLI usage
   block used "deliver package to room 3", which the default rule planner
   refuses (no coordinates). They now show tasks that run on `mock://`
