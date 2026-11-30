@@ -98,3 +98,35 @@ def test_raw_calls_yes_cells_name_the_tools_and_the_file_read() -> None:
 def test_raw_calls_note_under_the_table() -> None:
     text = DOC.read_text(encoding="utf-8")
     assert "check\nwhether yours has an allowlist" in text
+
+
+MCP_DOC = DOC.parent / "mcp.md"
+REPO_LINK = re.compile(r"\]\((https://github\.com/[\w.-]+/[\w.-]+)\)")
+
+
+def _mcp_md_server_repos() -> list[str]:
+    """Repository links in docs/mcp.md's 'How APYROBO fits' server table."""
+    text = MCP_DOC.read_text(encoding="utf-8")
+    section = text.split("## How APYROBO fits with other robot MCP servers", 1)[1]
+    section = section.split("\n## ", 1)[0]
+    repos = []
+    for line in section.splitlines():
+        if not line.startswith("| ["):
+            continue
+        first_cell = line.split(" | ", 1)[0]
+        match = REPO_LINK.search(first_cell)
+        assert match, f"server row without a repository link: {first_cell}"
+        repos.append(match.group(1))
+    return repos
+
+
+def test_every_server_in_mcp_md_has_a_comparison_row() -> None:
+    repos = _mcp_md_server_repos()
+    assert len(repos) >= 4
+    linked = set()
+    for row in _table_rows()[1:]:
+        match = ROW_LINK.match(row)
+        if match:
+            linked.add(match.group(1))
+    missing = [repo for repo in repos if repo not in linked]
+    assert not missing, f"in docs/mcp.md but not in comparison.md: {missing}"
