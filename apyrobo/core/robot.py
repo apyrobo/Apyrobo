@@ -51,7 +51,8 @@ class Robot:
         """
         scheme, _, robot_name = uri.partition("://")
         if not robot_name:
-            raise ValueError(f"Invalid robot URI: {uri!r}  (expected scheme://name)")
+            raise ValueError(f"Invalid robot URI: {uri!r}  (expected scheme://name, "
+                             "e.g. mock://turtlebot4 or ros2://turtlebot4)")
 
         adapter = get_adapter(scheme, robot_name, **kwargs)
         robot = cls(robot_id=robot_name, adapter=adapter)
