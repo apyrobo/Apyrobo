@@ -153,6 +153,7 @@ print(f"Result: {result.status}")
 
 | Goal | Guide |
 |------|-------|
+| Let an AI agent drive it safely (MCP) | `apyrobo mcp selftest --max-speed 0.5 --no-go 2,2,4,4`, then [MCP server guide](mcp.md) |
 | Write custom skills | [Skill Authoring Guide](skill_authoring.md) |
 | Add new robot hardware | [Adapter Authoring Guide](adapter_authoring.md) |
 | Run with real ROS 2 | [Simulation and ROS 2 setup](QUICKSTART.md) |
