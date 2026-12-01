@@ -543,11 +543,11 @@ class TestUnitreeAdapterWithoutSDK:
         mod = _reload_unitree_adapter()
         yield mod
 
-    def test_move_raises_import_error(self):
+    def test_import_error_names_the_sdk_package(self):
         from apyrobo.core.unitree_adapter import UnitreeAdapter
         adapter = UnitreeAdapter("go2@192.168.1.100")
         with pytest.raises(ImportError) as exc_info:
-            adapter.move(1.0, 0.0)
+            adapter.stand()
         assert "unitree-sdk2py" in str(exc_info.value) or "unitree_sdk2_python" in str(exc_info.value)
 
     def test_stop_raises_import_error(self):
@@ -596,7 +596,7 @@ class TestUnitreeAdapterWithoutSDK:
         from apyrobo.core.unitree_adapter import UnitreeAdapter
         adapter = UnitreeAdapter("go2")
         with pytest.raises(ImportError) as exc_info:
-            adapter.move(1.0, 0.0)
+            adapter.stop()
         assert "pip install" in str(exc_info.value)
 
     def test_get_capabilities_does_not_raise(self):
@@ -629,12 +629,13 @@ class TestUnitreeAdapterWithFakeSDK:
         adapter.connect()
         assert adapter._sport_client is not None
 
-    def test_move_calls_sport_client_move(self):
+    def test_move_is_refused_and_sends_no_sport_client_move(self):
         from apyrobo.core.unitree_adapter import UnitreeAdapter
         adapter = UnitreeAdapter("go2@192.168.1.100")
         adapter.connect()
-        adapter.move(1.0, 0.0)
-        assert any("Move" in c for c in adapter._sport_client._calls)
+        with pytest.raises(NotImplementedError, match="not supported"):
+            adapter.move(1.0, 0.0)
+        assert not any(c.startswith("Move") for c in adapter._sport_client._calls)
 
     def test_stop_calls_stop_move(self):
         from apyrobo.core.unitree_adapter import UnitreeAdapter

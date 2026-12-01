@@ -1288,6 +1288,12 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   simulated AGV, not hardware.
 
 ### Changed
+- `unitree://` `move` and `rotate` now raise `NotImplementedError` before
+  sending anything. They sent the Unitree SDK's `Move()`, a velocity with no
+  end, so `Robot.move(3, 0)` asked a Go2 to walk until `stop()` while the
+  adapter reported the target as reached at once. `stop()` and the adapter's
+  `stand`, `sit_down` and `wave_hand` are unchanged. Walking to a target and
+  stopping there is not built yet; tested with a fake SDK only.
 - `apyrobo dashboard` and `apyrobo registry start` listen on 127.0.0.1 (this
   machine only) by default instead of every network interface; neither has a
   login. `--host` sets the address, and any address other than 127.0.0.1,
