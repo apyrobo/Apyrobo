@@ -271,21 +271,60 @@ def _plugin_adapter(flags: Sequence[str]) -> tuple[str, str] | None:
     return None
 
 
-def _uvx_source(version: str | None = None, flags: Sequence[str] = ()) -> list[str]:
+_GIT_URL = re.compile(r"(?:git\+)?https://github\.com/apyrobo/apyrobo(?:\.git)?/?", re.IGNORECASE)
+
+
+def installed_git_commit() -> str | None:
+    """The commit this ``apyrobo`` was installed from, if it came from our git repo.
+
+    pip and uv record a ``git+`` install in ``direct_url.json`` (PEP 610) with
+    the resolved ``commit_id``. Anything else (a PyPI wheel, an editable
+    checkout, another repository, unreadable metadata) gives ``None``.
+    """
+    try:
+        from importlib.metadata import distribution
+
+        raw = distribution("apyrobo").read_text("direct_url.json")
+        info = json.loads(raw) if raw else None
+    except Exception:
+        return None
+    if not isinstance(info, dict) or not _GIT_URL.fullmatch(str(info.get("url", ""))):
+        return None
+    vcs = info.get("vcs_info")
+    if not isinstance(vcs, dict) or vcs.get("vcs") != "git":
+        return None
+    commit = vcs.get("commit_id")
+    if isinstance(commit, str) and re.fullmatch(r"[0-9a-f]{7,40}", commit):
+        return commit
+    return None
+
+
+def _uvx_source(
+    version: str | None = None, flags: Sequence[str] = (), commit: str | None = None
+) -> list[str]:
     """``uvx`` arguments naming where the package comes from.
 
     A version that contains ``apyrobo mcp`` on PyPI needs none. Older ones
     install from GitHub, and so does anything unparsable: that form always works.
+    When the running install itself came from a commit of the GitHub repo, that
+    commit is pinned (``@<sha>``), so the client runs the build just tried
+    rather than whatever ``main`` is when it next starts. ``commit`` defaults
+    to :func:`installed_git_commit`.
     An LLM ``--provider`` in ``flags`` adds the ``llm`` extra, since uvx
     installs only what it is told to and the server will not start without it.
     """
     match = re.match(r"(\d+)\.(\d+)\.(\d+)", __version__ if version is None else version)
     on_pypi = bool(match) and tuple(map(int, match.groups())) >= FIRST_PYPI_MCP_RELEASE
+    if on_pypi:
+        source = None
+    else:
+        pin = installed_git_commit() if commit is None else commit
+        source = f"{GIT_SOURCE}@{pin}" if pin else GIT_SOURCE
     if _provider(flags) in LLM_PROVIDERS:
-        return ["--from", "apyrobo[llm]" if on_pypi else f"apyrobo[llm] @ {GIT_SOURCE}"]
+        return ["--from", "apyrobo[llm]" if on_pypi else f"apyrobo[llm] @ {source}"]
     if on_pypi:
         return []
-    return ["--from", GIT_SOURCE]
+    return ["--from", source]
 
 
 def resolve_launch(
@@ -754,7 +793,8 @@ def main(args: argparse.Namespace, stdout: TextIO | None = None,
 
 __all__ = [
     "ADD_COMMANDS", "CLIENTS", "GIT_SOURCE", "LAUNCHERS", "Launch", "NO_ELICITATION", "SSH_OPTIONS",
-    "check_ssh_target", "config_location", "gemini_add_command", "hints", "launches_uvx", "main",
+    "check_ssh_target", "config_location", "gemini_add_command", "hints", "installed_git_commit",
+    "launches_uvx", "main",
     "remote_command", "render",
     "resolve_launch", "resolve_ssh_launch", "ros2_hints", "server_args", "ssh_hints",
 ]
