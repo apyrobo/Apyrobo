@@ -359,6 +359,11 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo policy add` printed "Severity: hard" and `--severity` said "'hard'
+  blocks", but only `apyrobo policy check` reads the policy store;
+  `apyrobo execute` and `apyrobo mcp` do not. It now ends with "Applied to
+  motion: no" and, for a speed limit or a no-go zone, the `apyrobo mcp` flag
+  that enforces it; `--json` adds `"applied_to_motion": false`.
 - `apyrobo mcp config <client> --robot <scheme>://` for a scheme from an
   installed adapter package (`apyrobo init --adapter`) printed a `uvx` command
   whose fresh environment lacks that package, so the server stopped at start
