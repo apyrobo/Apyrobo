@@ -236,6 +236,7 @@ apyrobo serve --robot mock://turtlebot4 --provider rule
 Add `--execute` to run each planned task on the robot. It runs through the
 safety enforcer with the default policy (1.5 m/s); `--max-speed` sets another
 limit. A robot named in a message's `robot_uri` gets the same limit.
+A line that is not a JSON object is still answered, but never run.
 
 ```python
 from apyrobo.orchestration import OrchestrationServer, StdioOrchestrationAdapter
