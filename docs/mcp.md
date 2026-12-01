@@ -941,6 +941,9 @@ doesn't apply. Wrap the command so it sources ROS 2 first, for example
 `"command": "bash"` with
 `"args": ["-c", "source /opt/ros/humble/setup.bash && exec apyrobo mcp --robot ros2://burger"]`
 (use your distro's `setup.bash` and the full path to `apyrobo` if needed).
+For Claude Code and Codex, `apyrobo mcp config claude-code --robot ros2://...`
+(or `codex`) prints that wrapped `claude mcp add apyrobo -- bash -c '...'`
+line for you; set `<distro>` in it before you run it.
 
 *`uvx` runs in an isolated environment.* Sourcing `setup.bash` puts `rclpy`
 and the ROS message packages on `PYTHONPATH`, which `uvx` passes through, but

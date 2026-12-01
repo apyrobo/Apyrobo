@@ -365,6 +365,12 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   of `selftest`, and carried to the `Next:` line. A value the server refuses
   at start (0, negative, nan) now fails the selftest with the server's error,
   where it used to pass and only drop the `Next:` line.
+- `apyrobo mcp config claude-code` and `codex` with a `ros2://` robot told you
+  to wrap the server as `"command": "bash"` with `"args"`, JSON fields their
+  `claude mcp add` / `codex mcp add` command line does not have. They now
+  print the same command with the server wrapped in
+  `bash -c 'source /opt/ros/<distro>/setup.bash && exec ...'`, ready to run
+  once `<distro>` is yours. The JSON clients' advice is unchanged.
 - `apyrobo config` showed `safety.max_speed` and the robot URI from
   `apyrobo.yaml` (or `APYROBO_CONFIG`) as if they applied, but only Python
   code that loads `ApyroboConfig` reads that file; `apyrobo mcp`, `execute`
