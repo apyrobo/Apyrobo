@@ -240,6 +240,37 @@ def _provider(flags: Sequence[str]) -> str | None:
     return None
 
 
+def _plugin_adapter(flags: Sequence[str]) -> tuple[str, str] | None:
+    """``(scheme, package)`` when ``--robot`` names a third-party adapter.
+
+    A scheme from an installed adapter package (``apyrobo init --adapter``
+    makes one) is found through the ``apyrobo.adapters`` entry point of this
+    install. ``uvx`` builds a fresh environment with apyrobo alone, so a server
+    started that way refuses the scheme at start.
+    """
+    robot = None
+    for i, flag in enumerate(flags[:-1]):
+        if flag == "--robot":
+            robot = flags[i + 1]
+    if not robot or "://" not in robot:
+        return None
+    scheme = robot.split("://", 1)[0]
+    from importlib.metadata import entry_points
+
+    try:
+        eps = entry_points(group="apyrobo.adapters")
+    except Exception:  # pragma: no cover - metadata backend issues
+        return None
+    for ep in eps:
+        if ep.name != scheme:
+            continue
+        dist = getattr(ep, "dist", None)
+        package = getattr(dist, "name", None) or ep.value.split(":", 1)[0]
+        if package.lower() != "apyrobo":
+            return scheme, package
+    return None
+
+
 def _uvx_source(version: str | None = None, flags: Sequence[str] = ()) -> list[str]:
     """``uvx`` arguments naming where the package comes from.
 
@@ -270,20 +301,38 @@ def resolve_launch(
         raise ValueError(f"unknown launcher {launcher!r}; choose one of {', '.join(LAUNCHERS)}")
     uvx_args = [*_uvx_source(flags=flags), "apyrobo", "mcp", *flags]
     apyrobo_args = ["mcp", *flags]
+    plugin = _plugin_adapter(flags)
+    plugin_note = None
+    if plugin:
+        scheme, package = plugin
+        if launcher == "uvx":
+            plugin_note = (
+                f"{scheme}:// comes from {package}, which uvx's environment "
+                f"does not have, so this server would refuse the robot at "
+                f"start. Add --with <{package} from PyPI, git or a local "
+                f"path> to the uvx arguments, or use --launcher apyrobo."
+            )
+        elif launcher == "auto" and which("apyrobo"):
+            launcher = "apyrobo"
+            plugin_note = (
+                f"{scheme}:// comes from {package}, installed here but not in "
+                f"the environment uvx would build, so the config starts this "
+                f"install's apyrobo."
+            )
 
     if launcher in ("auto", "uvx"):
         uvx = which("uvx")
         if uvx:
-            return Launch(str(Path(uvx).resolve()), uvx_args)
+            return Launch(str(Path(uvx).resolve()), uvx_args, note=plugin_note)
         if launcher == "uvx":
-            return Launch("uvx", uvx_args, note=(
+            return Launch("uvx", uvx_args, note=" ".join(filter(None, [
                 "uvx was not found on PATH, so the config uses the bare name "
                 "'uvx'. Install uv, then replace it with the output of "
-                "'which uvx' (or 'where uvx' on Windows)."
-            ))
+                "'which uvx' (or 'where uvx' on Windows).", plugin_note,
+            ])))
     apyrobo = which("apyrobo")
     if apyrobo:
-        return Launch(str(Path(apyrobo).resolve()), apyrobo_args)
+        return Launch(str(Path(apyrobo).resolve()), apyrobo_args, note=plugin_note)
     if launcher == "apyrobo":
         return Launch("apyrobo", apyrobo_args, note=(
             "the apyrobo executable was not found on PATH, so the config uses "
