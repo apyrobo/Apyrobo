@@ -3650,6 +3650,10 @@ def main() -> None:
                                 metavar="PATH",
                                 help="Check the server could open this audit log; "
                                      "nothing is written to it")
+    p_mcp_selftest.add_argument("--max-move-seconds", dest="st_max_move_seconds", type=float,
+                                default=None, metavar="N",
+                                help="Check the server would accept this move time limit; "
+                                     "not exercised here")
     p_mcp_selftest.add_argument("--provider", dest="st_provider", default=None,
                                 metavar="PROVIDER",
                                 help="Check the server could start with this planner; "
