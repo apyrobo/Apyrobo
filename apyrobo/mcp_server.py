@@ -428,6 +428,9 @@ class RobotToolbox:
         self.enforcer = enforcer
         self.agent = agent
         self.robot_uri = robot_uri
+        # --max-move-seconds, set by MCPServer: plan_task says when a plan's
+        # estimated time is over it.
+        self.max_move_seconds: float | None = None
         # Set while a motion call is being stopped: why execute_task ends early.
         self.stop_reason: str | None = None
         # --confirm-moves on execute_task: the plan the last question showed,
@@ -551,8 +554,8 @@ class RobotToolbox:
         self._add(
             "plan_task",
             "Turn a natural-language task into a skill plan without moving the "
-            "robot. Returns the ordered skills, their parameters and a confidence "
-            "estimate.",
+            "robot. Returns the ordered skills, their parameters, a confidence "
+            "estimate and, where the robot drives straight, an estimated duration.",
             {"task": {"type": "string", "description": "e.g. 'deliver the package to (5, 1)'"}},
             ["task"],
             self._plan_task,
@@ -1102,7 +1105,92 @@ class RobotToolbox:
         notes = self._speed_notes(plan["steps"])
         if notes:
             plan["speed_notes"] = notes
+        if plan.get("can_proceed") and not plan.get("reason"):
+            estimate = self._duration_estimate(plan["steps"])
+            if estimate is not None:
+                plan["duration_estimate"] = estimate
         return plan
+
+    def _drive_speed(self, speed: Any) -> float:
+        """The speed in m/s the enforcer lets a drive asked for at *speed* run at."""
+        limit = float(self.enforcer.policy.max_speed)
+        if speed:
+            return min(float(speed), limit)
+        # No speed: the adapter's default within the limit, else the limit,
+        # as SafetyEnforcer.move does.
+        default = getattr(self.robot, "default_speed", None)
+        if isinstance(default, bool) or not isinstance(default, (int, float)):
+            return limit
+        if not math.isfinite(default) or default <= 0:
+            return limit
+        return min(float(default), limit)
+
+    def _duration_estimate(self, steps: list[dict[str, Any]]) -> dict[str, Any] | None:
+        """How long the drives in *steps* would take, or why there is no estimate.
+
+        None for a plan with no drive. An estimate is the straight-line
+        distance of each drive divided by the speed the policy lets it run at.
+        """
+        drives = [
+            (number, step)
+            for number, step in enumerate(steps, start=1)
+            if step["skill_id"].startswith("navigate_to")
+        ]
+        if not drives:
+            return None
+        own_route = getattr(self.robot, "plans_own_path", False) is True
+        if own_route or not self.speed_limit_applies():
+            why = []
+            if own_route:
+                why.append("the robot plans its own route")
+            if not self.speed_limit_applies():
+                why.append("picks its own speed")
+            return {
+                "estimated_seconds": None,
+                "note": (
+                    f"No estimate on {self.robot_uri}: "
+                    + " and ".join(why)
+                    + " (on ros2:// Nav2's planner and controller decide), so a "
+                    "straight-line time would be wrong."
+                ),
+            }
+        here = self._position()
+        start = (here["x"], here["y"])
+        rows = []
+        total = 0.0
+        for number, step in drives:
+            params = step["parameters"]
+            target = (float(params.get("x", 0.0)), float(params.get("y", 0.0)))
+            distance = math.hypot(target[0] - start[0], target[1] - start[1])
+            speed = self._drive_speed(params.get("speed"))
+            seconds = distance / speed
+            total += seconds
+            rows.append(
+                {
+                    "step": number,
+                    "distance_m": round(distance, 2),
+                    "speed_m_s": speed,
+                    "estimated_seconds": round(seconds, 1),
+                }
+            )
+            start = target
+        estimate: dict[str, Any] = {
+            "estimated_seconds": round(total, 1),
+            "drives": rows,
+            "note": (
+                "An estimate: the straight-line distance of each drive divided by "
+                "the speed the policy lets it run at. It counts the drives only and "
+                "leaves out speeding up, slowing down, turning and anything in the way."
+            ),
+        }
+        limit = self.max_move_seconds
+        if limit is not None and total > limit:
+            estimate["stopped_at_seconds"] = limit
+            estimate["note"] += (
+                f" execute_task would be stopped at the --max-move-seconds limit "
+                f"of {limit:g} s, so the robot would stop before the plan ends."
+            )
+        return estimate
 
     def _speed_notes(self, steps: list[dict[str, Any]]) -> list[str]:
         """Say which drives will not run at the speed the plan shows."""
@@ -1248,6 +1336,7 @@ class MCPServer:
         # stopped like a stop request, so a move cannot outlast a lost model
         # link by more than this. None means no limit.
         self.max_move_seconds = max_move_seconds
+        toolbox.max_move_seconds = max_move_seconds
         self.audit_log = audit_log
         self.protocol_version = SUPPORTED_PROTOCOL_VERSIONS[0]
         self.confirm_moves = confirm_moves

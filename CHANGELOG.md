@@ -10,6 +10,12 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 ## [Unreleased]
 
 ### Added
+- `plan_task` in `apyrobo mcp` returns a `duration_estimate` for a plan's
+  drives: the straight-line distance of each drive over the speed the policy
+  lets it run at, per drive and in total, labelled an estimate. Over
+  `--max-move-seconds` it adds `stopped_at_seconds` and says `execute_task`
+  would be stopped at that limit. On `ros2://` (Nav2 picks the route and the
+  speed) there is no estimate, and the reply says why.
 - `apyrobo mcp config cline` prints the `mcpServers` entry for Cline's
   `cline_mcp_settings.json` (the CLI's `~/.cline/data/settings/` file, or the
   one the VS Code extension opens from its MCP Servers panel), with an empty

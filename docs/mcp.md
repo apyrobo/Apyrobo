@@ -476,7 +476,7 @@ missing from your map: a zone you never wrote down looks like free space.
 | `move_to(x, y, speed?)` | yes | Drive to a point; speed clamped, no-go targets refused |
 | `rotate(angle_rad, speed?)` | yes | Rotate in place; an error on adapters that cannot, such as `ros2://` |
 | `stop()` | stops | Stop all motion; always allowed |
-| `plan_task(task)` | no | Natural-language task → ordered skills, parameters, confidence; `can_proceed: false` with the reason when the policy would refuse a drive |
+| `plan_task(task)` | no | Natural-language task → ordered skills, parameters, confidence, an estimated duration for the drives; `can_proceed: false` with the reason when the policy would refuse a drive |
 | `execute_task(task)` | yes | Plan and run; stops at the first refused step and says why |
 | `safety_report()` | no | Every clamp and refusal since the server started |
 
@@ -584,6 +584,24 @@ plans its own route, such as `ros2://` through Nav2, only the target is checked
 here; the route is checked when the move runs. Battery and people nearby are
 checked only when the move runs.
 
+### How long a plan would take
+
+A plan that can proceed carries `duration_estimate` when it has a drive:
+`estimated_seconds` for the whole plan and, under `drives`, each drive's
+`step`, `distance_m`, `speed_m_s` and `estimated_seconds`. Each drive starts
+where the one before it ended (the first from the robot's position), and runs
+at the speed the policy lets it: the task's speed clamped to the limit, or the
+adapter's default within the limit. It is an estimate: it counts the drives
+only and leaves out speeding up, slowing down, turning and anything in the way.
+`mock://` arrives at once, so there the number is what a robot driving that
+line would take, not what the mock takes.
+
+With `--max-move-seconds N` and an estimate over `N`, it also carries
+`stopped_at_seconds: N` and its `note` says `execute_task` would be stopped at
+that limit. On a robot that plans its own route or picks its own speed
+(`ros2://` through Nav2), `estimated_seconds` is `null` and the `note` says
+why. A refused plan carries no estimate.
+
 ## Refusal codes
 
 A refused `move_to`, `rotate`, `plan_task` or `execute_task` carries one of
@@ -623,7 +641,7 @@ Field names are this server's own, not a ROS or MCP convention.
 | --- | --- | --- |
 | What may I call? | A fixed tool list (`listChanged` is false). Each tool carries MCP annotations: `robot_status`, `list_capabilities`, `plan_task` and `safety_report` are read-only; `move_to`, `rotate` and `execute_task` are not; `stop` is marked not destructive. With `--confirm-moves`, every motion call asks the user first and is refused when the client cannot ask | [Tools](#tools), [Confirm every move](#confirm-every-move) |
 | What must hold before a move? | The server's `instructions` name the active limits at the start of the session: speed and turn caps, no-go zones, allowed areas, and a battery floor when the enforcer has a battery monitor (`apyrobo mcp`'s flags set none). `robot_status` returns the full policy, and `plan_task` checks a plan against it without moving | [Tools](#tools), [Check your limits first](#check-your-limits-first) |
-| How long will it run, and can I stop it? | No duration estimate before a move. `--max-move-seconds N` stops a move that runs longer than `N` seconds; a `stop` call or `notifications/cancelled` reaches a running move. A stopped move comes back as an error starting `STOPPED:` with the last known position | [When the client goes away](#when-the-client-goes-away), [Stopping a move](#stopping-a-move) |
+| How long will it run, and can I stop it? | `plan_task` returns a `duration_estimate` for the drives in a plan (straight-line distance over the speed the policy allows), and says when it is over `--max-move-seconds`; on `ros2://` it gives none and says why. `--max-move-seconds N` stops a move that runs longer than `N` seconds; a `stop` call or `notifications/cancelled` reaches a running move. A stopped move comes back as an error starting `STOPPED:` with the last known position | [How long a plan would take](#how-long-a-plan-would-take), [When the client goes away](#when-the-client-goes-away), [Stopping a move](#stopping-a-move) |
 | Is anything else running? | Motion is one call at a time. A `robot_status` call sent during a move is answered at once, ahead of the move's reply | [Stopping a move](#stopping-a-move) |
 | What happened? | A refusal carries a `code` such as `collision_zone`, `outside_allowed_area` or `battery_below_minimum`, and the limit that tripped, beside the sentence the model reads. A clamp is listed in `safety_interventions`. With `--audit-log`, one JSON line per motion decision, written before the robot moves | [Refusal codes](#refusal-codes), [Keep an audit log](#keep-an-audit-log) |
 
