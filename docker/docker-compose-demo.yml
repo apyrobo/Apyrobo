@@ -36,7 +36,7 @@ services:
       APYROBO_DEMO: "1"
     command: >
       sh -c "pip install -e /app[dashboard] -q &&
-             apyrobo dashboard --port 8000 --robot mock://turtlebot4"
+             apyrobo dashboard --host 0.0.0.0 --port 8000 --robot mock://turtlebot4"
     ports:
       - "8000:8000"
     depends_on:
