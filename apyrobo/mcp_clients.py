@@ -589,17 +589,28 @@ def launches_uvx(launch: Launch) -> bool:
 
 
 def ros2_hints(robot: str | None, launch: Launch, ssh: str | None = None,
-               ssh_setup: str | None = None) -> list[str]:
+               ssh_setup: str | None = None, client: str | None = None,
+               name: str = "apyrobo") -> list[str]:
     """What a ``ros2://`` config needs beyond the flags, for stderr.
 
     Over ssh the server runs on the robot, so ROS 2 is sourced there with
     ``--ssh-setup``; wrapping the laptop-side command in ``bash -c 'source …'``
-    would source a ROS 2 the laptop may not have.
+    would source a ROS 2 the laptop may not have. Claude Code and Codex get a
+    command line, not JSON, so they get the wrapped command line to run.
     """
     if not robot or not robot.startswith("ros2://"):
         return []
     lines = []
-    if not ssh:
+    if not ssh and client in ADD_COMMANDS:
+        inner = shlex.join([launch.command, *launch.args])
+        wrapped = shlex.join([ADD_COMMANDS[client], "mcp", "add", name, "--", "bash", "-c",
+                              f"source /opt/ros/<distro>/setup.bash && exec {inner}"])
+        lines.append(
+            "ros2:// needs a sourced ROS 2 environment, and a client starts the "
+            "server with its own, not your shell's: run this instead, with "
+            f"<distro> set to yours (jazzy, humble, ...): {wrapped}"
+        )
+    elif not ssh:
         lines.append(
             "ros2:// needs a sourced ROS 2 environment, and a client starts the "
             "server with its own, not your shell's: wrap the command as "
@@ -731,7 +742,7 @@ def main(args: argparse.Namespace, stdout: TextIO | None = None,
         notes = hints(client, launch, name=name)
         if ssh:
             notes += ssh_hints(ssh, robot)
-        notes += ros2_hints(robot, launch, ssh, setup)
+        notes += ros2_hints(robot, launch, ssh, setup, client=client, name=name)
     except ValueError as exc:
         print(f"Error: {exc}", file=stderr)
         return 1
