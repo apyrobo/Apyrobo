@@ -20,7 +20,7 @@ services:
       APYROBO_DEMO: "1"
     command: >
       sh -c "pip install -e /app[websocket] -q &&
-             apyrobo serve --robot mock://turtlebot4 --provider rule --transport websocket --ws-port 8765 --execute"
+             apyrobo serve --robot mock://turtlebot4 --provider rule --transport websocket --ws-host 0.0.0.0 --ws-port 8765 --execute"
     ports:
       - "8765:8765"
     restart: unless-stopped

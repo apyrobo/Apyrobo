@@ -1288,6 +1288,13 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   simulated AGV, not hardware.
 
 ### Changed
+- `apyrobo serve --transport websocket` listens on 127.0.0.1 (this machine
+  only) by default instead of every network interface. The WebSocket server
+  has no authentication, so with `--execute` anyone on the same network
+  could send it tasks that drive the robot. A new `--ws-host` flag sets the
+  address; any address other than 127.0.0.1, localhost or ::1 prints a
+  warning saying that. The Docker demo passes `--ws-host 0.0.0.0`, which it
+  needs inside its container, so `ws://localhost:8765` still works there.
 - `apyrobo --help` opens with what apyrobo is, the same words as the PyPI
   description: a safety layer between AI agents and robots, an MCP server
   that clamps speed, refuses moves into no-go zones and can log every motion

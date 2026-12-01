@@ -88,7 +88,7 @@ def test_cli_serve_on_taken_port_exits_1_with_one_line(taken_port):
     assert "Traceback" not in proc.stderr
     errors = [line for line in proc.stderr.splitlines() if line.startswith("Error:")]
     assert errors == [
-        f"Error: cannot listen on ws://0.0.0.0:{taken_port}: port {taken_port} "
+        f"Error: cannot listen on ws://127.0.0.1:{taken_port}: port {taken_port} "
         f"is already in use; stop the other server or pick another port with --ws-port"
     ]
     assert elapsed < 30
