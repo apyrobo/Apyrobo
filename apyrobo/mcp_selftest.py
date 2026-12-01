@@ -431,7 +431,12 @@ def policy_warnings(policy: Any, confirm_moves: bool) -> list[str]:
 
 
 def _write_report(
-    checks: Sequence[Check], robot: str, policy: Any, confirm_moves: bool, out: TextIO
+    checks: Sequence[Check],
+    robot: str,
+    policy: Any,
+    confirm_moves: bool,
+    out: TextIO,
+    max_move_seconds: float | None = None,
 ) -> None:
     print(
         f"apyrobo mcp selftest: robot={robot} policy={policy.name} "
@@ -449,6 +454,12 @@ def _write_report(
     )
     if confirm_moves:
         print("note  --confirm-moves needs a client that can ask you; not tested here", file=out)
+    if max_move_seconds is not None:
+        print(
+            f"note  --max-move-seconds {max_move_seconds:g} is accepted; stopping a long "
+            "move is not tested here",
+            file=out,
+        )
     print(
         "note  this ran on mock://, so no robot moved; what is checked along the "
         "route depends on the adapter, see docs/mcp.md",
@@ -518,7 +529,12 @@ def main(
     stderr: TextIO | None = None,
 ) -> int:
     """Entry point for ``apyrobo mcp selftest``. Returns the exit code."""
-    from apyrobo.mcp_server import _check_provider_installed, build_server, parse_zone
+    from apyrobo.mcp_server import (
+        _check_provider_installed,
+        _positive,
+        build_server,
+        parse_zone,
+    )
 
     out = stdout or sys.stdout
     err = stderr or sys.stderr
@@ -556,11 +572,16 @@ def main(
     max_speed = getattr(args, "st_max_speed", None)
     if max_speed is None:
         max_speed = getattr(args, "max_speed", None)
+    max_move_seconds = _flag(args, "st_max_move_seconds", "max_move_seconds")
 
     try:
         # The checks plan with the rule planner, but the server the config
         # starts would not come up without the planner it names.
         _check_provider_installed(provider or "rule")
+        # apyrobo mcp exits at start on a bad value (0, negative, nan); a pass
+        # here used to hide that and only drop the Next: line.
+        if max_move_seconds is not None:
+            max_move_seconds = _positive(max_move_seconds, "--max-move-seconds")
         server = build_server(
             robot_uri=robot,
             policy=getattr(args, "st_policy", None) or getattr(args, "policy", None),
@@ -592,7 +613,7 @@ def main(
     confirm_moves = bool(
         getattr(args, "confirm_moves", False) or getattr(args, "st_confirm_moves", False)
     )
-    _write_report(checks, robot, enforcer.policy, confirm_moves, out)
+    _write_report(checks, robot, enforcer.policy, confirm_moves, out, max_move_seconds)
     if not all(c.ok for c in checks):
         return 1
     # A pass is where people stop reading, so say what to run next, with the
@@ -607,7 +628,7 @@ def main(
         confirm_moves=confirm_moves,
         audit_log=audit_log,
         provider=provider,
-        max_move_seconds=getattr(args, "max_move_seconds", None),
+        max_move_seconds=max_move_seconds,
     )
     if command:
         print(f"Next: connect a client with: {command}", file=out)

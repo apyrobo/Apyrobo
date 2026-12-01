@@ -359,6 +359,12 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo mcp selftest --max-move-seconds N` failed with "unrecognized
+  arguments", although `apyrobo mcp --help` lists the flag and docs/mcp.md
+  says selftest takes the server's flags. It is accepted now, on either side
+  of `selftest`, and carried to the `Next:` line. A value the server refuses
+  at start (0, negative, nan) now fails the selftest with the server's error,
+  where it used to pass and only drop the `Next:` line.
 - `apyrobo config` showed `safety.max_speed` and the robot URI from
   `apyrobo.yaml` (or `APYROBO_CONFIG`) as if they applied, but only Python
   code that loads `ApyroboConfig` reads that file; `apyrobo mcp`, `execute`
