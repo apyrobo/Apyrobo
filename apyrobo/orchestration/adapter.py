@@ -53,12 +53,19 @@ class OrchestrationMessage:
     (wire-protocol.md §1). It is omitted from the serialized form so the
     wire message stays schema-valid; the server always resolves it before
     responding.
+
+    ``malformed`` is local only, never on the wire: True when the transport
+    could not read the input as a message object (not JSON, JSON that is not
+    an object, or a non-string ``task``) and kept the raw text as the task
+    (wire-protocol.md §2.3). The server still plans such a task but never
+    executes it, so a mistyped line cannot drive the default robot.
     """
 
     task: str
     robot_uri: str = ""
     metadata: dict[str, Any] = field(default_factory=dict)
     source: str = ""
+    malformed: bool = field(default=False, repr=False, compare=False)
 
     def to_dict(self) -> dict[str, Any]:
         d: dict[str, Any] = {
@@ -81,7 +88,8 @@ class OrchestrationMessage:
         rule the transports apply to malformed frames (wire-protocol §2.3).
         """
         task = data.get("task", "")
-        if not isinstance(task, str):
+        malformed = not isinstance(task, str)
+        if malformed:
             try:
                 task = json.dumps(task)
             except (TypeError, ValueError):
@@ -94,6 +102,7 @@ class OrchestrationMessage:
             robot_uri=robot_uri if isinstance(robot_uri, str) else "",
             metadata=metadata if isinstance(metadata, dict) else {},
             source=source if isinstance(source, str) else "",
+            malformed=malformed,
         )
 
 
@@ -294,6 +303,13 @@ class OrchestrationServer:
     # omitted from the response instead (empty = omitted on the wire).
     _URI_RE = re.compile(r"^[a-z][a-z0-9+.-]*://.+$")
 
+    MALFORMED_NOT_EXECUTED = (
+        "Not executed: this input was not a JSON message object, so it was "
+        "read as plain task text and any robot_uri in it was lost; the robot "
+        "did not move. Send one JSON object per line, like "
+        '{"task": "go to (2, 3)", "robot_uri": "mock://turtlebot4"}.'
+    )
+
     def _handle(self, msg: OrchestrationMessage) -> OrchestrationMessage:
         """Plan a task from *msg* and return a response message.
 
@@ -328,6 +344,14 @@ class OrchestrationServer:
             if refusal is not None and self.execute_tasks:
                 metadata["execution"] = {
                     "status": "failed", "steps_completed": 0, "error": refusal,
+                }
+            elif self.execute_tasks and skills and msg.malformed:
+                # Planned per §2.3, but a line that was not a message object
+                # lost its robot_uri and any other fields, so running it would
+                # drive the default robot on a guess.
+                metadata["execution"] = {
+                    "status": "failed", "steps_completed": 0,
+                    "error": self.MALFORMED_NOT_EXECUTED,
                 }
             elif self.execute_tasks and skills:
                 metadata["execution"] = self._execute(robot, graph)
@@ -484,12 +508,12 @@ class StdioOrchestrationAdapter(OrchestrationAdapter):
             data = json.loads(line)
         except json.JSONDecodeError as exc:
             logger.warning("StdioOrchestrationAdapter: bad JSON (%s): %r", exc, line)
-            return OrchestrationMessage(task=line)  # treat raw text as task
+            return OrchestrationMessage(task=line, malformed=True)  # raw text as task
         if not isinstance(data, dict):
             # Valid JSON but not a message object ("[1, 2]", "42", …) —
             # same malformed-input rule per wire-protocol §2.3.
             logger.warning("StdioOrchestrationAdapter: non-object JSON: %r", line)
-            return OrchestrationMessage(task=line)
+            return OrchestrationMessage(task=line, malformed=True)
         return OrchestrationMessage.from_dict(data)
 
     def send(self, msg: OrchestrationMessage) -> None:
@@ -623,7 +647,7 @@ class WebSocketOrchestrationAdapter(OrchestrationAdapter):
                     logger.warning(
                         "WebSocketOrchestrationAdapter: bad JSON (%s): %r", exc, raw
                     )
-                    msg = OrchestrationMessage(task=raw)
+                    msg = OrchestrationMessage(task=raw, malformed=True)
                 self._recv_queue.put(msg)
         except Exception as exc:
             logger.debug("WebSocketOrchestrationAdapter: client error: %s", exc)

@@ -364,6 +364,13 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   `apyrobo test-skill rotate` said it passed. It is now refused before the
   robot turns, naming the missing key; an explicit `{"angle_rad": 0}` still
   works.
+- `apyrobo serve --execute`: a line that was not a JSON message object (a
+  Python-style `{'task': 'go to (2, 3)'}`, a cut-off line, a JSON list, or a
+  non-string `task`) was read as plain task text, as wire-protocol §2.3
+  says, and then run on the server's default robot, since its `robot_uri`
+  was lost. It is still answered and planned, but no longer executed: its
+  `metadata.execution` is `failed` with a reason saying the robot did not
+  move. Valid lines run as before.
 - `apyrobo skill compose`: `test <skill>` printed only "failed" when a skill
   failed, with no reason (a move into a no-go zone, or a missing `y`, looked
   the same). It now adds a `Why:` line with the reason the executor recorded,
