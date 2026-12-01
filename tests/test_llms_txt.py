@@ -96,3 +96,22 @@ def test_it_names_every_client_mcp_config_supports():
     text = _text()
     missing = [c for c in choices if f"`{c}`" not in text]
     assert not missing, f"llms.txt does not name mcp config clients {missing}"
+
+
+def test_it_names_every_client_mcp_config_prints():
+    from apyrobo.mcp_clients import CLIENTS
+
+    match = re.search(r"The client\ncan be (.*?):\n", _text(), re.S)
+    assert match, "llms.txt lost its list of mcp config clients"
+    named = re.findall(r"`([\w-]+)`", match.group(1))
+    assert sorted(named) == sorted(CLIENTS), (
+        f"llms.txt names clients {named}, apyrobo mcp config has {list(CLIENTS)}"
+    )
+
+
+def test_its_stop_claim_matches_what_docs_mcp_says_ci_tests():
+    text = _text()
+    assert "not on Nav2" not in text
+    assert "Nav2 goal in Gazebo" in text
+    docs = " ".join((ROOT / "docs" / "mcp.md").read_text(encoding="utf-8").split())
+    assert "a `stop` during a real Nav2 goal in Gazebo" in docs
