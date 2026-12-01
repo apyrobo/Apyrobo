@@ -1499,11 +1499,25 @@ def cmd_test_skill(args: argparse.Namespace) -> None:
 # apyrobo registry start — launch the FastAPI skill registry
 # ---------------------------------------------------------------------------
 
+_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+def _warn_open_host(host: str, port: int, what: str) -> None:
+    """Warn that an unauthenticated HTTP server is reachable from other machines."""
+    print(
+        f"warning: --host {host} accepts connections from other machines, and "
+        f"this server has no login: anyone who can reach port {port} can {what}. "
+        f"Use the default --host 127.0.0.1 unless you need other machines to "
+        f"connect.",
+        file=sys.stderr, flush=True,
+    )
+
+
 def cmd_registry_start(args: argparse.Namespace) -> None:
     """Start the APYROBO skill registry server using uvicorn."""
     port: int = getattr(args, "port", 8080)
     db_path: str | None = getattr(args, "db", None)
-    host: str = getattr(args, "host", "0.0.0.0")
+    host: str = getattr(args, "host", "127.0.0.1")
 
     try:
         import uvicorn  # type: ignore[import]
@@ -1523,6 +1537,11 @@ def cmd_registry_start(args: argparse.Namespace) -> None:
         sys.exit(1)
 
     print(f"Starting APYROBO skill registry on http://{host}:{port}")
+    if host not in _LOOPBACK_HOSTS:
+        _warn_open_host(
+            host, port,
+            "read listings, and publish them unless APYROBO_REGISTRY_TOKEN is set",
+        )
     print("  Listings are kept in memory and lost when the server stops.")
     if db_path:
         print(f"  Note: --db {db_path} is ignored; nothing is written to disk.")
@@ -1839,9 +1858,6 @@ def cmd_pkg(args: argparse.Namespace) -> None:
 # ---------------------------------------------------------------------------
 # Serve command
 # ---------------------------------------------------------------------------
-
-_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
-
 
 def cmd_serve(args: argparse.Namespace) -> None:
     """Start an orchestration server (stdio adapter by default)."""
@@ -3094,7 +3110,7 @@ def cmd_dashboard(args: argparse.Namespace) -> None:
     """Start the HTMX live dashboard connected to a robot."""
     robot_uri: str = getattr(args, "robot", "mock://turtlebot4")
     port: int = getattr(args, "port", 8000)
-    host: str = getattr(args, "host", "0.0.0.0")
+    host: str = getattr(args, "host", "127.0.0.1")
 
     try:
         import uvicorn  # type: ignore[import]
@@ -3119,7 +3135,9 @@ def cmd_dashboard(args: argparse.Namespace) -> None:
     dash = RobotDashboard(robot, robot_uri=robot_uri)
     app = dash.create_fastapi_app()
 
-    print(f"Dashboard starting on http://{host if host != '0.0.0.0' else 'localhost'}:{port}")
+    print(f"Dashboard starting on http://{host}:{port}")
+    if host not in _LOOPBACK_HOSTS:
+        _warn_open_host(host, port, "see the robot's status and safety events")
     print("  Press Ctrl+C to stop\n")
     uvicorn.run(app, host=host, port=port, log_level="warning")
 
@@ -3414,8 +3432,10 @@ def main() -> None:
         help="Port to listen on (default: 8080)",
     )
     p_reg_start.add_argument(
-        "--host", default="0.0.0.0", metavar="HOST",
-        help="Bind host (default: 0.0.0.0)",
+        "--host", default="127.0.0.1", metavar="HOST",
+        help="Address to listen on (default: 127.0.0.1, this machine only). "
+             "The server has no login; 0.0.0.0 lets anyone on the network "
+             "connect",
     )
     p_reg_start.add_argument(
         "--db", default=None, metavar="PATH",
@@ -3744,8 +3764,10 @@ def main() -> None:
                         help="Robot URI (default: mock://turtlebot4)")
     p_dash.add_argument("--port", type=int, default=8000, metavar="PORT",
                         help="Port to listen on (default: 8000)")
-    p_dash.add_argument("--host", default="0.0.0.0", metavar="HOST",
-                        help="Bind host (default: 0.0.0.0)")
+    p_dash.add_argument("--host", default="127.0.0.1", metavar="HOST",
+                        help="Address to listen on (default: 127.0.0.1, this "
+                             "machine only). The dashboard has no login; "
+                             "0.0.0.0 lets anyone on the network see it")
 
     # init — project scaffold
     p_init = sub.add_parser(
