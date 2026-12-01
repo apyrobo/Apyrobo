@@ -109,3 +109,14 @@ def test_docker_demo_still_listens_inside_its_container() -> None:
     serve_line = next(line for line in compose.splitlines() if "apyrobo serve" in line)
     args = shlex.split(serve_line.strip().rstrip('"'))
     assert args[args.index("--ws-host") + 1] == "0.0.0.0"
+
+
+def test_gazebo_nav_serve_listens_inside_its_container() -> None:
+    # The TypeScript x Nav2-in-Gazebo interop job reaches this service through
+    # its published port 8765, so it must bind all interfaces too.
+    yaml = pytest.importorskip("yaml")
+    compose = yaml.safe_load((ROOT / "docker" / "docker-compose.yml").read_text())
+    command = compose["services"]["gazebo-nav-serve"]["command"]
+    assert command[:2] == ["apyrobo", "serve"]
+    assert "websocket" in command
+    assert command[command.index("--ws-host") + 1] == "0.0.0.0"
