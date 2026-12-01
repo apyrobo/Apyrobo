@@ -1,6 +1,6 @@
 # Hardware Adapter Pattern — APYROBO Universal Robot Interface
 
-**What it is:** A URI-based adapter system that lets the same APYROBO code run on any robot. Change `mock://` to `unitree://go2@192.168.1.10` and your code runs on a real Unitree Go2 without any changes to your agent, skills, or safety policies.
+**What it is:** A URI-based adapter system that lets the same APYROBO code run on any robot. Change `mock://` to `ros2://turtlebot4` and the same agent, skills and safety policies drive a ROS 2 robot through Nav2.
 
 **When to use it:** Always. The adapter pattern is the core of APYROBO's hardware abstraction. Develop with `mock://`, test in simulation with `ros2://` against a running Gazebo, deploy to real hardware with a hardware-specific URI. (`gazebo://` is a physics-flavoured mock: it does not connect to Gazebo.)
 
@@ -28,7 +28,9 @@ print(robot.get_position())   # (2.0, 3.0)
 
 **Swap to real hardware — only the line that makes the robot changes:**
 ```python
-# Unitree Go2 quadruped (importing the module registers unitree://)
+# Unitree Go2 quadruped (importing the module registers unitree://).
+# stop() and the adapter's stand/sit/wave work; move and rotate are refused
+# for now: the SDK's Move() is a velocity with no end, not a target.
 import apyrobo.core.unitree_adapter  # noqa: F401
 robot = Robot.discover("unitree://go2@192.168.1.10")
 
@@ -49,8 +51,8 @@ robot = Robot("isaac_sim://sim_robot_0", IsaacSimAdapter("sim_robot_0", host="lo
 | `mock://` | `MockAdapter` | Simulation / testing — no hardware |
 | `gazebo://` | `GazeboAdapter` | Physics-flavoured mock; does not connect to Gazebo |
 | `ros2://` | ROS 2 adapter | Any ROS 2 robot; drives Nav2 when it runs (needs rclpy) |
-| `unitree://go2@...` | `UnitreeAdapter` (`apyrobo.core.unitree_adapter`) | Unitree Go2 quadruped (opt-in import) |
-| `unitree://h1@...` | `UnitreeAdapter` (`apyrobo.core.unitree_adapter`) | Unitree H1 humanoid (opt-in import) |
+| `unitree://go2@...` | `UnitreeAdapter` (`apyrobo.core.unitree_adapter`) | Unitree Go2 quadruped (opt-in import); `move` and `rotate` are not supported yet and raise `NotImplementedError` |
+| `unitree://h1@...` | `UnitreeAdapter` (`apyrobo.core.unitree_adapter`) | Unitree H1 humanoid (opt-in import); `move` and `rotate` are not supported yet |
 | `isaac://...` | `IsaacSimAdapter` (`apyrobo.sim.adapters`) | In-memory stand-in, no Isaac Sim |
 | `isaac_sim://...` | `IsaacSimAdapter` (`apyrobo.core.isaac_adapter`) | NVIDIA Isaac Sim via SDK or REST (opt-in import) |
 | `mqtt://` | MQTT adapter | MQTT-capable robots |
