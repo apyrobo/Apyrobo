@@ -130,3 +130,26 @@ def test_every_server_in_mcp_md_has_a_comparison_row() -> None:
             linked.add(match.group(1))
     missing = [repo for repo in repos if repo not in linked]
     assert not missing, f"in docs/mcp.md but not in comparison.md: {missing}"
+
+
+def _mcp_md_server_row(repo: str) -> str:
+    text = MCP_DOC.read_text(encoding="utf-8")
+    section = text.split("## How APYROBO fits with other robot MCP servers", 1)[1]
+    section = section.split("\n## ", 1)[0]
+    rows = [line for line in section.splitlines() if f"]({repo})" in line]
+    assert len(rows) == 1, f"expected one row for {repo}"
+    return rows[0]
+
+
+def test_mcp_md_nav2_row_says_out_of_range_speeds_are_refused() -> None:
+    # nav2_mcp_server's validate_numeric_range raises on a back-up speed
+    # above max_backup_speed (1.0 m/s); it does not clamp it.
+    row = _mcp_md_server_row("https://github.com/ajtudela/nav2_mcp_server")
+    assert "capped" not in row
+    assert "refused" in row and "1.0 m/s" in row
+
+
+def test_mcp_md_amazing_row_says_the_clamp_covers_publish_message_only() -> None:
+    row = _mcp_md_server_row("https://github.com/proxi666/amazing-ros2-mcp")
+    assert "`publish_message`" in row
+    assert "`call_service`" in row and "`send_action_goal`" in row
