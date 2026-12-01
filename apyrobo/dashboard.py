@@ -12,7 +12,7 @@ Requires: pip install fastapi uvicorn (optional — dashboard degrades gracefull
 Usage (standalone):
     from apyrobo.dashboard import create_app
     app = create_app(router=router, metrics=metrics, state_store=store)
-    uvicorn.run(app, host="0.0.0.0", port=8080)
+    uvicorn.run(app, host="127.0.0.1", port=8080)
 
 Usage (embedded):
     dashboard = Dashboard(router=router, metrics=metrics, state_store=store)
@@ -210,8 +210,12 @@ class Dashboard:
     # FastAPI app factory
     # ------------------------------------------------------------------
 
-    def start(self, host: str = "0.0.0.0", port: int = 8080) -> None:
-        """Start the dashboard in a background thread."""
+    def start(self, host: str = "127.0.0.1", port: int = 8080) -> None:
+        """Start the dashboard in a background thread.
+
+        Listens on this machine only by default; the app has no login, so
+        pass ``host="0.0.0.0"`` only on a network you trust.
+        """
         def run() -> None:
             try:
                 import uvicorn
@@ -254,7 +258,7 @@ class RobotDashboard:
         robot = Robot.discover("mock://turtlebot4")
         dash = RobotDashboard(robot)
         app = dash.create_fastapi_app()
-        uvicorn.run(app, host="0.0.0.0", port=8000)
+        uvicorn.run(app, host="127.0.0.1", port=8000)
     """
 
     def __init__(self, robot: Any, robot_uri: str = "") -> None:
