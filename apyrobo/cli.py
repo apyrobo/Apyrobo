@@ -2070,6 +2070,22 @@ def cmd_conformance(args: argparse.Namespace) -> None:
 _DEFAULT_POLICY_DB = "./apyrobo_policies.db"
 
 
+def _policy_not_applied_note(policy: Any) -> str:
+    """Say that a stored policy is not applied to motion, and what is."""
+    note = (
+        "  Applied to motion: no. Only 'apyrobo policy check' reads this store; "
+        "apyrobo execute and apyrobo mcp do not."
+    )
+    params = policy.parameters or {}
+    if policy.constraint_type == "speed_limit" and params.get("max_speed_ms"):
+        hint = f"apyrobo mcp --max-speed {float(params['max_speed_ms']):g}"
+    elif policy.constraint_type == "no_go_zone":
+        hint = "apyrobo mcp --no-go X_MIN,Y_MIN,X_MAX,Y_MAX (or --policy-file)"
+    else:
+        return note
+    return f"{note}\n  To enforce it on every move: {hint}"
+
+
 def cmd_policy(args: argparse.Namespace) -> None:
     """apyrobo policy — manage natural language safety policies."""
     from apyrobo.safety.nl_policy import (
@@ -2092,12 +2108,16 @@ def cmd_policy(args: argparse.Namespace) -> None:
             store.add(policy)
             checked = policy.constraint_type in CHECKED_CONSTRAINT_TYPES
             if as_json:
-                print(json.dumps({**policy.to_dict(), "checked": checked}, indent=2))
+                print(json.dumps(
+                    {**policy.to_dict(), "checked": checked, "applied_to_motion": False},
+                    indent=2,
+                ))
             else:
                 print(f"✓ Added policy [{policy.policy_id}]")
                 print(f"  Type: {policy.constraint_type}")
                 print(f"  Params: {policy.parameters}")
                 print(f"  Severity: {policy.severity}")
+                print(_policy_not_applied_note(policy))
             if not checked:
                 print(
                     f"⚠️  Not checked: 'apyrobo policy check' never reports a "
@@ -3651,7 +3671,9 @@ def main() -> None:
     p_pol_add = policy_sub.add_parser("add", help="Add a natural language safety policy")
     p_pol_add.add_argument("description", help="Natural language safety rule")
     p_pol_add.add_argument("--severity", choices=["hard", "soft"], default="hard",
-                           help="Policy severity: 'hard' blocks, 'soft' warns (default: hard)")
+                           help="Label stored with the policy (default: hard); "
+                                "'apyrobo policy check' reports both the same "
+                                "way and nothing blocks motion on it")
     p_pol_add.add_argument("--db", default=_DEFAULT_POLICY_DB, help=_db_help)
     p_pol_add.add_argument("--json", action="store_true", help="Output policy JSON")
 

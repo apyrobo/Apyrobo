@@ -49,6 +49,8 @@ apyrobo policy check "navigate at 2 m/s to warehouse"
 # exits 1 with violation message (also with --json) — usable in CI or pre-flight scripts
 ```
 
+`apyrobo policy add` ends with `Applied to motion: no` (and `"applied_to_motion": false` with `--json`), plus the `apyrobo mcp` flag that enforces a speed limit or a zone on every move.
+
 ---
 
 ## How parsing works
