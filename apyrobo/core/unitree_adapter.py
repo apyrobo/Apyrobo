@@ -135,10 +135,17 @@ class UnitreeAdapter(CapabilityAdapter):
 
     Usage::
 
+        import apyrobo.core.unitree_adapter  # registers unitree://
         from apyrobo.core.robot import Robot
-        robot = await Robot.discover("unitree://go2@192.168.1.100")
-        await robot.move(1.0, 0.0)           # walk forward 1 m
-        await robot.stand()
+        robot = Robot.discover("unitree://go2@192.168.1.100")
+        robot.connect()                      # opens the DDS channel; needed before any move
+        robot.move(1.0, 0.0)                 # walk forward 1 m
+
+    Unitree-only actions (``stand``, ``sit_down``, ``wave_hand``) are methods
+    of this adapter, not of ``Robot``.
+
+    ``move`` and ``rotate`` raise ``ConnectionError`` until ``connect()`` has
+    succeeded, so a command never reports success while the robot stays still.
     """
 
     def __init__(self, robot_name: str, **kwargs: Any) -> None:
@@ -353,8 +360,10 @@ class UnitreeAdapter(CapabilityAdapter):
 
         Raises:
             ImportError: if unitree_sdk2py is not installed.
+            ConnectionError: if ``connect()`` has not succeeded.
         """
         self._require_sdk()
+        self._require_connection("move")
         max_speed = 1.5 if self._model == "go2" else 1.2
         vx = min(abs(x), max_speed) * (1.0 if x >= 0 else -1.0)
         vy = min(abs(y), max_speed) * (1.0 if y >= 0 else -1.0)
@@ -448,8 +457,13 @@ class UnitreeAdapter(CapabilityAdapter):
 
         Calls ``SportClient.Move(0, 0, vyaw)`` with the angular velocity
         derived from the requested angle and speed.
+
+        Raises:
+            ImportError: if unitree_sdk2py is not installed.
+            ConnectionError: if ``connect()`` has not succeeded.
         """
         self._require_sdk()
+        self._require_connection("rotate")
         max_omega = 1.0  # rad/s, conservative limit for both Go2 and H1
         omega = min(abs(angle_rad), max_omega) * (1.0 if angle_rad >= 0 else -1.0)
         if speed is not None:
@@ -625,6 +639,23 @@ class UnitreeAdapter(CapabilityAdapter):
         """
         if not _UNITREE_SDK_AVAILABLE:
             raise ImportError(_UNITREE_SDK_IMPORT_ERROR)
+
+    def _require_connection(self, action: str) -> None:
+        """Refuse a motion command before ``connect()`` has opened the SDK client.
+
+        Without this, a move sent before ``connect()`` sent nothing to the
+        robot, still updated the reported position and returned normally, so
+        the caller saw success while the robot stood still.
+
+        Raises:
+            ConnectionError: naming the fix; the robot did not move.
+        """
+        if self._sport_client is None:
+            raise ConnectionError(
+                f"UnitreeAdapter {self.robot_name!r}: not connected, so {action} "
+                "was not sent and the robot did not move. Call robot.connect() "
+                "(or adapter.connect()) first."
+            )
 
     @property
     def _state_data(self) -> UnitreeState:
