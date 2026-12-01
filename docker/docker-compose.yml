@@ -448,6 +448,8 @@ services:
       - serve
       - --transport
       - websocket
+      - --ws-host
+      - 0.0.0.0
       - --execute
       - --robot
       - ros2://burger

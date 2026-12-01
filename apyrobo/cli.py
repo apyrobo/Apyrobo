@@ -1840,6 +1840,9 @@ def cmd_pkg(args: argparse.Namespace) -> None:
 # Serve command
 # ---------------------------------------------------------------------------
 
+_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
 def cmd_serve(args: argparse.Namespace) -> None:
     """Start an orchestration server (stdio adapter by default)."""
     from apyrobo.orchestration import (
@@ -1855,6 +1858,7 @@ def cmd_serve(args: argparse.Namespace) -> None:
     transport: str = getattr(args, "transport", "stdio")
     execute_tasks: bool = getattr(args, "execute", False)
     ws_port: int = getattr(args, "ws_port", 8765)
+    ws_host: str = getattr(args, "ws_host", "127.0.0.1")
     slack_port: int = getattr(args, "slack_port", 3000)
     slack_command: str = getattr(args, "slack_command", "/apyrobo")
     max_speed = getattr(args, "max_speed", 1.5)
@@ -1881,15 +1885,24 @@ def cmd_serve(args: argparse.Namespace) -> None:
 
     if transport == "websocket":
         try:
-            adapter = WebSocketOrchestrationAdapter(port=ws_port)
+            adapter = WebSocketOrchestrationAdapter(host=ws_host, port=ws_port)
         except ImportError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             sys.exit(1)
         print(
             f"apyrobo serve — robot={robot_uri} provider={provider} "
-            f"transport=websocket port={ws_port}{mode_note}",
+            f"transport=websocket host={ws_host} port={ws_port}{mode_note}",
             file=sys.stderr, flush=True,
         )
+        if ws_host not in _LOOPBACK_HOSTS:
+            what = "send tasks that drive the robot" if execute_tasks else "send tasks"
+            print(
+                f"warning: --ws-host {ws_host} accepts connections from other "
+                f"machines, and the WebSocket server has no authentication: anyone "
+                f"who can reach port {ws_port} can {what}. Use the default "
+                f"--ws-host 127.0.0.1 unless you need remote clients.",
+                file=sys.stderr, flush=True,
+            )
     elif transport == "slack":
         try:
             from apyrobo.orchestration.slack_adapter import SlackOrchestrationAdapter
@@ -3531,6 +3544,12 @@ def main() -> None:
     p_serve.add_argument(
         "--ws-port", dest="ws_port", type=int, default=8765, metavar="PORT",
         help="WebSocket port when --transport websocket is used (default: 8765)",
+    )
+    p_serve.add_argument(
+        "--ws-host", dest="ws_host", default="127.0.0.1", metavar="HOST",
+        help="Address the WebSocket server listens on (default: 127.0.0.1, "
+             "this machine only). The server has no authentication, so "
+             "0.0.0.0 lets anyone on the network send tasks",
     )
     p_serve.add_argument(
         "--slack-port", dest="slack_port", type=int, default=3000, metavar="PORT",
