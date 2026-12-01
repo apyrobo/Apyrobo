@@ -18,7 +18,11 @@ FROM ros:humble-ros-base
 # carries the gazebo_ros diff-drive plugin (publishes /odom, subscribes
 # /cmd_vel) — exactly the interface ROS2Adapter speaks. See the integration
 # Dockerfile for why rclpy / tf-transformations are apt-pinned explicitly.
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Retry apt downloads: a short Ubuntu archive or packages.ros.org outage
+# should not fail the image build before any test runs.
+RUN apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 update \
+    && apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 \
+    install -y --no-install-recommends \
     ros-humble-rclpy \
     ros-humble-nav2-msgs \
     ros-humble-tf2 \

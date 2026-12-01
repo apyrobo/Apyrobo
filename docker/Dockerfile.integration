@@ -18,7 +18,11 @@ FROM ros:humble-ros-base
 # imported by apyrobo.core.ros2_bridge (ros-humble-tf2 does NOT include it);
 # without it the bridge's import guard silently sets _HAS_ROS2=False and the
 # ros2:// adapter never registers.
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Retry apt downloads: a short Ubuntu archive or packages.ros.org outage
+# should not fail the image build before any test runs.
+RUN apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 update \
+    && apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 \
+    install -y --no-install-recommends \
     ros-humble-rclpy \
     ros-humble-nav2-msgs \
     ros-humble-tf2 \
