@@ -31,7 +31,11 @@ FROM ros:jazzy-ros-base
 # turtlebot3-gazebo models carry the gz DiffDrive plugin (/cmd_vel, /odom).
 # Nav2, slam_toolbox and TurtleBot3's Jazzy Nav2 parameters serve
 # gz_nav_boot.sh.
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Retry apt downloads: a short Ubuntu archive or packages.ros.org outage
+# should not fail the image build before any test runs.
+RUN apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 update \
+    && apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 \
+    install -y --no-install-recommends \
     ros-jazzy-rclpy \
     ros-jazzy-nav2-msgs \
     ros-jazzy-tf2-ros \
