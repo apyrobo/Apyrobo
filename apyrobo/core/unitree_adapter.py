@@ -21,7 +21,6 @@ v6.0.0 — APYROBO Ecosystem Integrations
 from __future__ import annotations
 
 import logging
-import math
 import re
 import time
 from dataclasses import dataclass, field
@@ -119,7 +118,8 @@ class UnitreeAdapter(CapabilityAdapter):
     Wraps the ``unitree_sdk2py`` SportClient to expose APYROBO's standard
     move / stop / gripper interface for Unitree legged robots.
 
-    **Go2** (quadruped): navigate, rotate, scan, stand, sit, wave.
+    **Go2** (quadruped): stand, sit, wave, stop. Walking to a target and
+    turning by an angle are not supported yet (see ``move``).
     **H1** (humanoid): all Go2 capabilities + manipulate, pick, place,
     gripper open/close via the arm DexHand or gripper module.
 
@@ -138,14 +138,16 @@ class UnitreeAdapter(CapabilityAdapter):
         import apyrobo.core.unitree_adapter  # registers unitree://
         from apyrobo.core.robot import Robot
         robot = Robot.discover("unitree://go2@192.168.1.100")
-        robot.connect()                      # opens the DDS channel; needed before any move
-        robot.move(1.0, 0.0)                 # walk forward 1 m
+        robot.connect()                      # opens the DDS channel
+        robot.stop()
 
     Unitree-only actions (``stand``, ``sit_down``, ``wave_hand``) are methods
     of this adapter, not of ``Robot``.
 
-    ``move`` and ``rotate`` raise ``ConnectionError`` until ``connect()`` has
-    succeeded, so a command never reports success while the robot stays still.
+    ``move`` and ``rotate`` are not supported yet and raise
+    ``NotImplementedError`` before sending anything: the SDK's ``Move()`` is a
+    velocity with no end, and this adapter does not yet stop the robot at a
+    target or an angle. ``stop()`` works.
     """
 
     def __init__(self, robot_name: str, **kwargs: Any) -> None:
@@ -347,47 +349,19 @@ class UnitreeAdapter(CapabilityAdapter):
 
     def move(self, x: float, y: float, speed: float | None = None) -> None:
         """
-        Walk the robot toward (x, y) in the robot's local frame.
+        Refused: unitree:// cannot walk to a target yet.
 
-        Calls ``SportClient.Move(vx, vy, vyaw)`` with the displacement mapped
-        to velocity commands.  The robot will walk until ``stop()`` is called
-        or the controller reaches the target.
-
-        Args:
-            x: Forward displacement in metres (robot frame).
-            y: Lateral displacement in metres (robot frame).
-            speed: Maximum translational speed m/s (clamped to model limit).
+        ``Robot.move(x, y)`` and the safety checks around it treat (x, y) as a
+        target to reach. The Go2 SDK call this would send,
+        ``SportClient.Move(vx, vy, vyaw)``, is a velocity with no end: the
+        robot keeps walking until ``stop()``. Until move walks to the target
+        and stops there on its own, it raises before sending anything.
 
         Raises:
-            ImportError: if unitree_sdk2py is not installed.
-            ConnectionError: if ``connect()`` has not succeeded.
+            NotImplementedError: always; nothing is sent and the reported
+                position does not change. ``stop()`` still works.
         """
-        self._require_sdk()
-        self._require_connection("move")
-        max_speed = 1.5 if self._model == "go2" else 1.2
-        vx = min(abs(x), max_speed) * (1.0 if x >= 0 else -1.0)
-        vy = min(abs(y), max_speed) * (1.0 if y >= 0 else -1.0)
-        if speed is not None:
-            # A speed is a magnitude; the direction comes from x and y. A
-            # negative one used to reverse the walk and, below -max_speed,
-            # skip the model's cap.
-            scale = min(abs(speed), max_speed) / max_speed
-            vx *= scale
-            vy *= scale
-
-        if self._sport_client is not None:
-            try:
-                self._sport_client.Move(vx, vy, 0.0)
-            except Exception as exc:
-                logger.warning("UnitreeAdapter %r: Move() failed: %s", self.robot_name, exc)
-
-        # Update internal stub state (mirrors what hardware would do)
-        self._state_data.x += x
-        self._state_data.y += y
-        logger.info(
-            "UnitreeAdapter %r: move vx=%.2f vy=%.2f (target x=%.2f y=%.2f)",
-            self.robot_name, vx, vy, x, y,
-        )
+        self._refuse_open_ended("move")
 
     def stop(self) -> None:
         """
@@ -415,7 +389,7 @@ class UnitreeAdapter(CapabilityAdapter):
         Return the robot's current (x, y) position.
 
         Queries ``SportClient.GetState()`` when connected; falls back to
-        the last known position from move() calls.
+        the adapter's last known position.
 
         Returns:
             (x, y) in metres (world frame from DDS state estimator).
@@ -453,35 +427,18 @@ class UnitreeAdapter(CapabilityAdapter):
 
     def rotate(self, angle_rad: float, speed: float | None = None) -> None:
         """
-        Rotate the robot body by *angle_rad* radians about the yaw axis.
+        Refused: unitree:// cannot turn by a given angle yet.
 
-        Calls ``SportClient.Move(0, 0, vyaw)`` with the angular velocity
-        derived from the requested angle and speed.
+        The SDK call this would send, ``SportClient.Move(0, 0, vyaw)``, is a
+        turn rate with no end, not an angle, so the robot would keep turning
+        until ``stop()``. Until rotate stops at the angle on its own, it
+        raises before sending anything.
 
         Raises:
-            ImportError: if unitree_sdk2py is not installed.
-            ConnectionError: if ``connect()`` has not succeeded.
+            NotImplementedError: always; nothing is sent and the reported
+                heading does not change. ``stop()`` still works.
         """
-        self._require_sdk()
-        self._require_connection("rotate")
-        max_omega = 1.0  # rad/s, conservative limit for both Go2 and H1
-        omega = min(abs(angle_rad), max_omega) * (1.0 if angle_rad >= 0 else -1.0)
-        if speed is not None:
-            # The turn direction comes from angle_rad: a negative speed used to
-            # turn the other way and, below -1 rad/s, skip max_omega.
-            omega = min(abs(speed), max_omega) * (1.0 if angle_rad >= 0 else -1.0)
-
-        if self._sport_client is not None:
-            try:
-                self._sport_client.Move(0.0, 0.0, omega)
-            except Exception as exc:
-                logger.warning("UnitreeAdapter %r: rotate Move() failed: %s", self.robot_name, exc)
-
-        self._state_data.yaw = (self._state_data.yaw + angle_rad) % (2 * math.pi)
-        logger.info(
-            "UnitreeAdapter %r: rotate %.2f rad → heading %.2f rad",
-            self.robot_name, angle_rad, self._state_data.yaw,
-        )
+        self._refuse_open_ended("rotate")
 
     def stand(self) -> bool:
         """
@@ -640,22 +597,20 @@ class UnitreeAdapter(CapabilityAdapter):
         if not _UNITREE_SDK_AVAILABLE:
             raise ImportError(_UNITREE_SDK_IMPORT_ERROR)
 
-    def _require_connection(self, action: str) -> None:
-        """Refuse a motion command before ``connect()`` has opened the SDK client.
-
-        Without this, a move sent before ``connect()`` sent nothing to the
-        robot, still updated the reported position and returned normally, so
-        the caller saw success while the robot stood still.
+    def _refuse_open_ended(self, action: str) -> None:
+        """Refuse move/rotate: the Go2 SDK call is a velocity with no end.
 
         Raises:
-            ConnectionError: naming the fix; the robot did not move.
+            NotImplementedError: naming why; the robot was sent nothing.
         """
-        if self._sport_client is None:
-            raise ConnectionError(
-                f"UnitreeAdapter {self.robot_name!r}: not connected, so {action} "
-                "was not sent and the robot did not move. Call robot.connect() "
-                "(or adapter.connect()) first."
-            )
+        raise NotImplementedError(
+            f"UnitreeAdapter {self.robot_name!r}: {action} is not supported on "
+            "unitree:// yet, so nothing was sent and the robot did not move. "
+            "The Unitree SDK's Move() call is a velocity with no end (the robot "
+            "keeps going until stop()), not a target, and this adapter does not "
+            "yet stop it at the target. stop(), stand(), sit_down() and "
+            "wave_hand() still work."
+        )
 
     @property
     def _state_data(self) -> UnitreeState:
