@@ -41,7 +41,9 @@ What it doesn't guarantee:
   Keep hardware e-stops and site safety measures in place.
 - It checks policy, not live sensors. Nothing refuses a move because of what a scanner or
   camera sees now, and the human-proximity check does not run under `apyrobo mcp`.
-- The stop and cancel behaviour is tested on `mock://` and a slow test adapter, not on Nav2.
+- Stop and cancel are tested on `mock://`, a slow test adapter and, in CI, during a real
+  Nav2 goal in Gazebo: the robot stops short and Nav2 reports the goal cancelled. That is
+  a simulator, not your robot.
 
 Full guide: [docs/mcp.md](docs/mcp.md). First real robot: [docs/first-real-robot.md](docs/first-real-robot.md).
 
