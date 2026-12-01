@@ -359,6 +359,12 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `unitree://`: `move` and `rotate` sent before `connect()` raise
+  `ConnectionError` ("not connected ... the robot did not move") instead of
+  returning normally and moving the reported position while nothing reached
+  the robot. The `UnitreeAdapter` usage example no longer `await`s the
+  synchronous `Robot.discover` and `Robot.move`, and calls `robot.connect()`
+  first. Checked against a fake SDK client; not run on a Unitree robot.
 - `rotate` has no default angle. A rotate without `angle_rad` (for example
   `{"angle": 1.57}`) turned 0 rad and reported success, so
   `apyrobo test-skill rotate` said it passed. It is now refused before the
