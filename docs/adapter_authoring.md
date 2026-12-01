@@ -187,6 +187,13 @@ robot = Robot.discover("acme://arm-01")   # just works
 robot.move(1.0, 2.0, speed=0.5)
 ```
 
+To drive it from an AI agent, `apyrobo mcp config <client> --robot acme://arm-01`
+prints a client config for the `apyrobo` install that has your package. It
+does not use `uvx` for an adapter scheme, because `uvx` builds a fresh
+environment with apyrobo alone, where the server would refuse `acme://` at
+start. With `--launcher uvx` it keeps `uvx` and says to add
+`--with apyrobo-adapter-acme` to the arguments.
+
 ---
 
 ## Registering without a package
