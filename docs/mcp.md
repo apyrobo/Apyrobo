@@ -613,6 +613,22 @@ enforcer no live detections, so `dynamic_collision_zone` and
 the violation types the safety enforcer records, plus `safety_violation`, so a
 new code without a row fails CI.
 
+## What the agent can learn about the robot
+
+An agent deciding what to do next needs five things about each action. Here is
+where `apyrobo mcp` gives each one, with the section that has the details.
+Field names are this server's own, not a ROS or MCP convention.
+
+| Question | What the agent gets | Details |
+| --- | --- | --- |
+| What may I call? | A fixed tool list (`listChanged` is false). Each tool carries MCP annotations: `robot_status`, `list_capabilities`, `plan_task` and `safety_report` are read-only; `move_to`, `rotate` and `execute_task` are not; `stop` is marked not destructive. With `--confirm-moves`, every motion call asks the user first and is refused when the client cannot ask | [Tools](#tools), [Confirm every move](#confirm-every-move) |
+| What must hold before a move? | The server's `instructions` name the active limits at the start of the session: speed and turn caps, no-go zones, allowed areas, and a battery floor when the enforcer has a battery monitor (`apyrobo mcp`'s flags set none). `robot_status` returns the full policy, and `plan_task` checks a plan against it without moving | [Tools](#tools), [Check your limits first](#check-your-limits-first) |
+| How long will it run, and can I stop it? | No duration estimate before a move. `--max-move-seconds N` stops a move that runs longer than `N` seconds; a `stop` call or `notifications/cancelled` reaches a running move. A stopped move comes back as an error starting `STOPPED:` with the last known position | [When the client goes away](#when-the-client-goes-away), [Stopping a move](#stopping-a-move) |
+| Is anything else running? | Motion is one call at a time. A `robot_status` call sent during a move is answered at once, ahead of the move's reply | [Stopping a move](#stopping-a-move) |
+| What happened? | A refusal carries a `code` such as `collision_zone`, `outside_allowed_area` or `battery_below_minimum`, and the limit that tripped, beside the sentence the model reads. A clamp is listed in `safety_interventions`. With `--audit-log`, one JSON line per motion decision, written before the robot moves | [Refusal codes](#refusal-codes), [Keep an audit log](#keep-an-audit-log) |
+
+Nothing here covers arms (joint, force or gripper limits).
+
 ## Options
 
 | Flag | Default | Meaning |
