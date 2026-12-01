@@ -1288,6 +1288,15 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   simulated AGV, not hardware.
 
 ### Changed
+- `apyrobo dashboard` and `apyrobo registry start` listen on 127.0.0.1 (this
+  machine only) by default instead of every network interface; neither has a
+  login. `--host` sets the address, and any address other than 127.0.0.1,
+  localhost or ::1 prints a warning saying who can connect. The dashboard's
+  start line now names the address it really listens on (it said
+  `http://localhost` even on 0.0.0.0). `Dashboard.start()` defaults to
+  127.0.0.1 too. The Docker demo passes `--host 0.0.0.0` to the dashboard,
+  which it needs inside its container, so `http://localhost:8000` still works
+  there.
 - `apyrobo serve --transport websocket` listens on 127.0.0.1 (this machine
   only) by default instead of every network interface. The WebSocket server
   has no authentication, so with `--execute` anyone on the same network
