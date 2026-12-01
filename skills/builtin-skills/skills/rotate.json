@@ -6,7 +6,7 @@
   "preconditions": [
     {"name": "robot_idle", "description": "Robot is not currently executing another skill", "check_type": "state"}
   ],
-  "parameters": {"angle_rad": 0.0, "speed": null},
+  "parameters": {"speed": null},
   "timeout_seconds": 30.0,
   "retry_count": 0
 }

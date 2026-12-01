@@ -192,7 +192,9 @@ rotate = _register_builtin(Skill(
     preconditions=[
         Condition(name="robot_idle", description="Robot is not currently executing another skill"),
     ],
-    parameters={"angle_rad": 0.0, "speed": None},
+    # No angle default: the caller names the turn (the handler refuses a
+    # missing angle_rad instead of reporting a 0 rad turn as done).
+    parameters={"speed": None},
     timeout_seconds=30.0,
 ))
 

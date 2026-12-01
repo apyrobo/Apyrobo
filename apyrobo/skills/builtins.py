@@ -50,9 +50,36 @@ def _navigate_to(robot: Any, params: dict[str, Any]) -> bool:
     return True
 
 
+def _rotation_angle(params: dict[str, Any]) -> float:
+    """Return params['angle_rad'] as a float, or raise ValueError saying why."""
+    value = params.get("angle_rad")
+    if value is None:
+        given = ", ".join(sorted(k for k in params if k not in ("angle_rad", "speed")))
+        hint = f" (got {given})" if given else ""
+        raise ValueError(
+            f"rotate needs an angle: 'angle_rad' is missing{hint}; pass the "
+            "turn in radians, e.g. {\"angle_rad\": 1.57} (the robot did not move)"
+        )
+    not_a_number = ValueError(
+        f"rotate 'angle_rad' must be a finite number, got {value!r} "
+        "(the robot did not move)"
+    )
+    if isinstance(value, bool):
+        raise not_a_number
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise not_a_number from None
+    if not math.isfinite(number):
+        raise not_a_number
+    return number
+
+
 @skill_handler("rotate")
 def _rotate(robot: Any, params: dict[str, Any]) -> bool:
-    angle = float(params.get("angle_rad", 0.0))
+    # No default angle: a rotate without angle_rad (for example a misspelled
+    # "angle") is refused instead of reporting success for a 0 rad turn.
+    angle = _rotation_angle(params)
     speed = params.get("speed")
     speed = float(speed) if speed is not None else None
     robot.rotate(angle_rad=angle, speed=speed)
