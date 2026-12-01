@@ -359,6 +359,11 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `rotate` has no default angle. A rotate without `angle_rad` (for example
+  `{"angle": 1.57}`) turned 0 rad and reported success, so
+  `apyrobo test-skill rotate` said it passed. It is now refused before the
+  robot turns, naming the missing key; an explicit `{"angle_rad": 0}` still
+  works.
 - `apyrobo skill compose`: `test <skill>` printed only "failed" when a skill
   failed, with no reason (a move into a no-go zone, or a missing `y`, looked
   the same). It now adds a `Why:` line with the reason the executor recorded,
