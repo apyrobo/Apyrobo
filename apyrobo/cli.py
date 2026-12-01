@@ -381,6 +381,27 @@ def cmd_config(args: argparse.Namespace) -> None:
         else:
             config = ApyroboConfig.from_env()
         print(config)
+    _print_config_scope(config)
+
+
+def _print_config_scope(config: ApyroboConfig) -> None:
+    """Say on stderr which commands read this config, so stdout stays pipeable.
+
+    Only Python code that loads ApyroboConfig uses it; the CLI commands that
+    move a robot take their robot and limits from their own flags.
+    """
+    max_speed = config.get("safety.max_speed", 1.5)
+    print(
+        "Note: apyrobo mcp, execute and plan do not read this config; it is for "
+        "Python code that calls ApyroboConfig.from_file() or from_env().",
+        file=sys.stderr,
+    )
+    print(
+        f"To limit motion from the CLI: apyrobo mcp --max-speed {max_speed} "
+        "(zones: --no-go or --policy-file), apyrobo execute --max-speed "
+        f"{max_speed}",
+        file=sys.stderr,
+    )
 
 
 def _load_config_or_exit(path: str, source: str) -> ApyroboConfig:
@@ -3237,7 +3258,10 @@ def main() -> None:
     p_skills.add_argument("--export", type=str, help="Export a skill as JSON")
 
     # config
-    p_config = sub.add_parser("config", help="Configuration management")
+    p_config = sub.add_parser(
+        "config",
+        help="Show or generate the Python library config (apyrobo mcp and execute do not read it)",
+    )
     p_config.add_argument("--generate", action="store_true", help="Generate default config")
     p_config.add_argument("--file", type=str, help="Load and display a config file")
 

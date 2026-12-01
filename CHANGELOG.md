@@ -359,6 +359,12 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo config` showed `safety.max_speed` and the robot URI from
+  `apyrobo.yaml` (or `APYROBO_CONFIG`) as if they applied, but only Python
+  code that loads `ApyroboConfig` reads that file; `apyrobo mcp`, `execute`
+  and `plan` use their own flags. It now says so on stderr (stdout stays
+  YAML) and names `apyrobo mcp --max-speed` / `apyrobo execute --max-speed`
+  with the file's value.
 - `apyrobo policy add` printed "Severity: hard" and `--severity` said "'hard'
   blocks", but only `apyrobo policy check` reads the policy store;
   `apyrobo execute` and `apyrobo mcp` do not. It now ends with "Applied to
