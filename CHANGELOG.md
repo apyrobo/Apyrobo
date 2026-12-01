@@ -359,6 +359,11 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo mcp config <client> --robot <scheme>://` for a scheme from an
+  installed adapter package (`apyrobo init --adapter`) printed a `uvx` command
+  whose fresh environment lacks that package, so the server stopped at start
+  with "No adapter registered for scheme". It now starts the installed
+  `apyrobo` and says why; `--launcher uvx` says to add `--with <package>`.
 - docs/mcp.md's server table said Nav2 MCP Server caps back-up speed at
   1.0 m/s; its code refuses a back-up or drive-on-heading request outside
   0.01 to 1.0 m/s rather than slowing it. The Amazing ROS 2 MCP row now says
