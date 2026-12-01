@@ -286,6 +286,10 @@ class SkillExecutor:
     def state(self) -> ExecutionState:
         return self._state
 
+    def failure_reason(self, skill_id: str) -> str:
+        """Why the last run of *skill_id* failed, or "" if no reason was recorded."""
+        return self._failure_reasons.get(skill_id, "")
+
     def _skill_failed_error(self, skill: Skill) -> str:
         """TaskResult.error for a graph stopped by *skill*: which skill, then why."""
         reason = self._failure_reasons.get(skill.skill_id, "")
