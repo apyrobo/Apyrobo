@@ -119,3 +119,29 @@ def test_switched_robot_default_policy_clamps() -> None:
     repl.run_command("robot mock://other")
     assert isinstance(repl._robot, SafetyEnforcer)
     assert repl._robot.policy.max_speed == pytest.approx(1.5)
+
+
+def test_test_command_says_why_a_zone_refusal_failed() -> None:
+    robot, calls = _spy_robot()
+    policy = SafetyPolicy(name="zoned", collision_zones=[ZONE])
+    out = _repl(robot, safety_policy=policy).run_command("test navigate_to x=3 y=4 speed=0.5")
+    assert "failed" in out
+    assert "Why:" in out
+    assert "collision zone" in out
+    assert calls == []
+
+
+def test_test_command_says_why_a_missing_target_failed() -> None:
+    robot, calls = _spy_robot()
+    out = _repl(robot).run_command("test navigate_to x=2")
+    assert "failed" in out
+    assert "Why:" in out
+    assert "'y' is missing" in out
+    assert calls == []
+
+
+def test_test_command_prints_no_reason_on_success() -> None:
+    robot, _ = _spy_robot()
+    out = _repl(robot).run_command("test navigate_to x=1 y=1 speed=0.5")
+    assert "completed" in out
+    assert "Why:" not in out

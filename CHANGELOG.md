@@ -359,6 +359,10 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo skill compose`: `test <skill>` printed only "failed" when a skill
+  failed, with no reason (a move into a no-go zone, or a missing `y`, looked
+  the same). It now adds a `Why:` line with the reason the executor recorded,
+  as `run` already did.
 - `apyrobo mcp selftest --max-move-seconds N` failed with "unrecognized
   arguments", although `apyrobo mcp --help` lists the flag and docs/mcp.md
   says selftest takes the server's flags. It is accepted now, on either side

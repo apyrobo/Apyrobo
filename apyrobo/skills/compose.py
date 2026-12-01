@@ -353,6 +353,9 @@ class ComposeREPL:
             elapsed = time.monotonic() - t0
             icon = "✅" if status == SkillStatus.COMPLETED else "❌"
             self._out(f"  {icon} {status.value}  ({elapsed:.3f}s)")
+            reason = executor.failure_reason(skill.skill_id)
+            if status != SkillStatus.COMPLETED and reason:
+                self._out(f"  Why: {reason}")
         except Exception as exc:
             elapsed = time.monotonic() - t0
             self._out(f"  ❌ Error: {exc}  ({elapsed:.3f}s)")
