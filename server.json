@@ -58,6 +58,18 @@
           "name": "--allow-area",
           "description": "Rectangle in metres as X_MIN,Y_MIN,X_MAX,Y_MAX; with any set, move targets outside all of them are refused",
           "isRepeated": true
+        },
+        {
+          "type": "named",
+          "name": "--max-move-seconds",
+          "description": "Stop a move_to, rotate or execute_task still running after N seconds and report it like a stop (default: no limit)",
+          "format": "number"
+        },
+        {
+          "type": "named",
+          "name": "--audit-log",
+          "description": "Append one JSON line per motion decision to this file; if a line cannot be written, motion is refused",
+          "format": "filepath"
         }
       ]
     }
