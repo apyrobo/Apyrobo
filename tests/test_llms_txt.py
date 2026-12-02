@@ -48,7 +48,7 @@ def test_it_makes_no_claim_that_safety_cannot_be_bypassed():
 def test_every_relative_link_resolves():
     links = re.findall(r"\]\((?!https?:)([^)]+)\)", _text())
     assert links
-    missing = [link for link in links if not (ROOT / link).exists()]
+    missing = [link for link in links if not (ROOT / link.split("#")[0]).exists()]
     assert not missing, f"llms.txt links to missing files {missing}"
 
 
@@ -127,3 +127,16 @@ def test_it_never_names_unitree_without_saying_it_cannot_move_yet():
         assert "`move` and `rotate` are not supported yet" in flat, (
             f"llms.txt names Unitree without its motion limit: {flat[:120]!r}"
         )
+
+
+def test_it_tells_agents_plan_task_estimates_how_long_a_plan_takes():
+    # plan_task returns duration_estimate for the drives in a plan; an agent
+    # reading llms.txt should know to ask before it moves, and that ros2://
+    # gives no number.
+    flat = " ".join(_section("## MCP server").split())
+    assert "`duration_estimate`" in flat
+    assert "On `ros2://`, where Nav2 picks the route, it gives no number" in flat
+    assert "(docs/mcp.md#what-the-agent-can-learn-about-the-robot)" in flat
+    docs = (ROOT / "docs" / "mcp.md").read_text(encoding="utf-8")
+    assert "\n## What the agent can learn about the robot\n" in docs
+    assert "`duration_estimate`" in docs
