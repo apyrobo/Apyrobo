@@ -2,7 +2,8 @@
 
 The codes are read from the safety enforcer's source: every violation dict it
 records (``violation = {"type": ...}``) or would record (``move_violation``),
-plus ``safety_violation``, the code apyrobo mcp uses when none was recorded.
+plus ``safety_violation``, the code apyrobo mcp uses when none was recorded,
+plus the codes the server refuses with itself (``robot_in_use``).
 A new violation type without a row in the table fails here.
 """
 
@@ -19,6 +20,8 @@ DOC = ROOT / "docs" / "mcp.md"
 ENFORCER = ROOT / "apyrobo" / "safety" / "enforcer.py"
 
 FALLBACK = "safety_violation"
+# Codes the MCP server itself refuses with, outside the safety enforcer.
+SERVER_CODES = {"robot_in_use": {"robot_uri", "pid", "lock_file"}}
 
 
 def _dict_type(node: ast.AST) -> tuple[str, set[str]] | None:
@@ -104,8 +107,15 @@ def test_the_enforcer_records_the_codes_we_expect_to_find():
 
 
 def test_the_table_lists_exactly_the_enforcer_codes_plus_the_fallback():
-    expected = set(_enforcer_codes()) | {FALLBACK}
+    expected = set(_enforcer_codes()) | {FALLBACK} | set(SERVER_CODES)
     assert set(_doc_rows()) == expected
+
+
+@pytest.mark.parametrize("code", sorted(SERVER_CODES))
+def test_server_code_rows_name_only_fields_the_server_sends(code):
+    _, fields, _ = _doc_rows()[code]
+    assert fields == SERVER_CODES[code]
+    assert code not in _enforcer_codes()
 
 
 def test_the_fallback_code_is_the_one_the_server_uses():
