@@ -27,11 +27,15 @@ graceful degradation — and the shape your finished adapter should have.
 ## Step 1 — Scaffold (2 minutes)
 
 ```bash
-pip install apyrobo
+pip install git+https://github.com/apyrobo/Apyrobo
 apyrobo init acme --adapter
 cd acme
 pip install -e ".[dev]"
 ```
+
+The first line installs from GitHub because the last PyPI release (4.0.0)
+has no `apyrobo init --adapter`, `apyrobo conformance` or `apyrobo mcp`, which
+this guide uses; `pip install apyrobo` works here once a newer release is out.
 
 You now have a pip-installable package:
 
