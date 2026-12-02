@@ -1307,6 +1307,13 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   adapter reported the target as reached at once. `stop()` and the adapter's
   `stand`, `sit_down` and `wave_hand` are unchanged. Walking to a target and
   stopping there is not built yet; tested with a fake SDK only.
+- `unitree://` capabilities now list only what the adapter can carry out:
+  Go2 and B2 advertise `scan_area`; H1 advertises `scan_area`, `pick_object`
+  and `place_object` (gripper close and open). `navigate_to` and `rotate` are
+  no longer listed, since `move` and `rotate` refuse, and H1's `arm_move` is
+  gone, since there is no arm joint method. A planner reading capabilities no
+  longer plans a walk that will be refused: the rule agent's `go to (2, 3)` on
+  a Go2 fails up front with "Robot lacks required capability: navigate".
 - `apyrobo dashboard` and `apyrobo registry start` listen on 127.0.0.1 (this
   machine only) by default instead of every network interface; neither has a
   login. `--host` sets the address, and any address other than 127.0.0.1,
