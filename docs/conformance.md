@@ -11,14 +11,14 @@ Results for every first-party target are published in
 ## Quick start
 
 ```bash
-pip install 'apyrobo[conformance]'   # adds jsonschema for schema checks
+pip install 'apyrobo[conformance] @ git+https://github.com/apyrobo/Apyrobo'   # jsonschema for schema checks
 
 # A capability adapter, addressed by robot URI (runs in-process):
 apyrobo conformance mock://my-robot
 
 # A live orchestration server over WebSocket. ws:// targets also need the
 # websocket extra, and a server must already be listening, for example:
-#   pip install 'apyrobo[conformance,websocket]'
+#   pip install 'apyrobo[conformance,websocket] @ git+https://github.com/apyrobo/Apyrobo'
 #   apyrobo serve --transport websocket &     # listens on port 8765
 apyrobo conformance ws://localhost:8765
 
@@ -26,6 +26,10 @@ apyrobo conformance ws://localhost:8765
 apyrobo conformance "stdio:apyrobo serve"
 apyrobo conformance "stdio:node my-server.js"
 ```
+
+The install lines use GitHub because the last PyPI release (4.0.0) has no
+`apyrobo conformance`; `pip install 'apyrobo[conformance]'` works once a newer
+release is out.
 
 Exit code `0` means conformant, `1` means at least one MUST-level check
 failed (or, with `--strict`, a SHOULD-level warning), `2` means the run

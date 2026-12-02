@@ -53,10 +53,13 @@ them against a conformant server:
 ## Reproduce any row
 
 ```bash
-pip install 'apyrobo[conformance,websocket]'
+pip install 'apyrobo[conformance,websocket] @ git+https://github.com/apyrobo/Apyrobo'
 apyrobo conformance mock://check          # any adapter row
 apyrobo conformance "stdio:apyrobo serve" # the stdio row
 ```
+
+This installs from GitHub because the last PyPI release (4.0.0) has no
+`apyrobo conformance`.
 
 Machine-readable JSON for every CI run is uploaded as the
 `conformance-reports` artifact on the `Conformance (first-party targets)`
