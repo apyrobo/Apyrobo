@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
 
@@ -81,6 +81,45 @@ jobs:
 
       - name: Run smoke test
         run: python scripts/bare_install_smoke.py
+
+  # ------------------------------------------------------------------
+  # MCP server from a built wheel on the desktops most MCP clients run on
+  # (Claude Desktop, Cursor): build the wheel, install it into a fresh
+  # venv and run the same selftest docs/mcp.md tells users to run.
+  # ------------------------------------------------------------------
+  mcp-selftest-desktop:
+    name: MCP selftest from wheel (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build the wheel
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --wheel --outdir dist
+
+      - name: Install the wheel into a fresh venv
+        run: |
+          python -m venv .venv-wheel
+          if [ -x .venv-wheel/Scripts/python.exe ]; then PY=.venv-wheel/Scripts/python.exe; else PY=.venv-wheel/bin/python; fi
+          "$PY" -m pip install dist/*.whl
+
+      - name: apyrobo mcp selftest
+        run: |
+          if [ -x .venv-wheel/Scripts/apyrobo.exe ]; then APY=.venv-wheel/Scripts/apyrobo.exe; else APY=.venv-wheel/bin/apyrobo; fi
+          "$APY" mcp selftest --max-speed 0.5 --no-go 2,2,4,4
 
   # ------------------------------------------------------------------
   # Reference TypeScript client: build, unit tests, and cross-language
