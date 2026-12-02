@@ -83,3 +83,40 @@ def test_named_arguments_are_real_flags(server: dict, mcp_help: str) -> None:
         assert re.search(rf"(?<![\w-]){re.escape(arg['name'])}(?![\w-])", mcp_help), arg["name"]
         if "choices" in arg:
             assert "{" + ",".join(arg["choices"]) + "}" in mcp_help, arg["name"]
+
+
+# Every safety flag of ``apyrobo mcp`` a registry user can set when installing.
+SAFETY_FLAGS = (
+    "--max-speed",
+    "--no-go",
+    "--allow-area",
+    "--policy",
+    "--policy-file",
+    "--max-move-seconds",
+    "--audit-log",
+    "--confirm-moves",
+)
+
+# Flags server.json cannot describe, with the reason. A named argument in the
+# registry schema is rendered as ``--flag=<value>``; it has no form for a flag
+# that takes no value, and ``--confirm-moves=true`` is rejected by argparse.
+NOT_IN_SERVER_JSON = {
+    "--confirm-moves": "no-value flag; the schema's named arguments always carry a value",
+}
+
+
+def test_safety_flags_are_listed_or_explained(server: dict, mcp_help: str) -> None:
+    names = {a["name"] for a in server["packages"][0]["packageArguments"] if a["type"] == "named"}
+    for flag in SAFETY_FLAGS:
+        assert re.search(rf"(?<![\w-]){re.escape(flag)}(?![\w-])", mcp_help), flag
+        if flag in NOT_IN_SERVER_JSON:
+            assert flag not in names, f"{flag} is listed; drop it from NOT_IN_SERVER_JSON"
+        else:
+            assert flag in names, f"server.json is missing the safety flag {flag}"
+
+
+def test_flag_formats_match_their_values(server: dict) -> None:
+    args = server["packages"][0]["packageArguments"]
+    by_name = {a["name"]: a for a in args if a["type"] == "named"}
+    assert by_name["--max-move-seconds"].get("format") == "number"
+    assert by_name["--audit-log"].get("format") == "filepath"

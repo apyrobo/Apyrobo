@@ -365,6 +365,11 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `server.json`, the MCP Registry listing, now offers `--max-move-seconds`
+  and `--audit-log` next to the other safety flags of `apyrobo mcp`.
+  `--confirm-moves` is not listed: the registry format has no way to
+  describe a flag that takes no value. A test fails if a safety flag is
+  neither listed nor explained.
 - `unitree://`: `move` and `rotate` sent before `connect()` raise
   `ConnectionError` ("not connected ... the robot did not move") instead of
   returning normally and moving the reported position while nothing reached
