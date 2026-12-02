@@ -17,6 +17,9 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   `rotate` and `execute_task` with code `robot_in_use` and the first server's
   pid, while its read-only tools and `stop` keep working. One machine only;
   `mock://`, `gazebo://` and `isaac://` take no lock.
+- `examples/06_mcp_client_sdk.py` plans before it moves: each goal goes to
+  `plan_task` first, the example prints the `duration_estimate`, and it skips
+  a goal over its 15 s time budget with the reason, before anything moves.
 - `plan_task` in `apyrobo mcp` returns a `duration_estimate` for a plan's
   drives: the straight-line distance of each drive over the speed the policy
   lets it run at, per drive and in total, labelled an estimate. Over
