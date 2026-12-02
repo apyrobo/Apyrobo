@@ -34,6 +34,11 @@ What it does:
   client also stops the move.
 - Tools: `robot_status`, `list_capabilities`, `move_to`, `rotate`, `stop`, `plan_task`,
   `execute_task`, `safety_report`. There are no raw ROS topic, service or action calls.
+- Call `plan_task` before moving: it checks the plan against the policy without moving and,
+  for a plan with drives, returns a `duration_estimate` (straight-line distance over the
+  speed the policy allows; it says when that is over `--max-move-seconds`). On `ros2://`,
+  where Nav2 picks the route, it gives no number and says why. What else the agent can
+  learn: [docs/mcp.md](docs/mcp.md#what-the-agent-can-learn-about-the-robot).
 
 What it doesn't guarantee:
 
