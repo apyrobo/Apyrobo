@@ -115,3 +115,15 @@ def test_its_stop_claim_matches_what_docs_mcp_says_ci_tests():
     assert "Nav2 goal in Gazebo" in text
     docs = " ".join((ROOT / "docs" / "mcp.md").read_text(encoding="utf-8").split())
     assert "a `stop` during a real Nav2 goal in Gazebo" in docs
+
+
+def test_it_never_names_unitree_without_saying_it_cannot_move_yet():
+    # UnitreeAdapter.move and rotate raise NotImplementedError; an agent told
+    # to walk a Go2 should learn that here, not from the traceback.
+    paragraphs = [p for p in _text().split("\n\n") if re.search(r"unitree://|Unitree Go2", p)]
+    assert paragraphs, "llms.txt no longer names unitree://; drop this test"
+    for paragraph in paragraphs:
+        flat = " ".join(paragraph.split())
+        assert "`move` and `rotate` are not supported yet" in flat, (
+            f"llms.txt names Unitree without its motion limit: {flat[:120]!r}"
+        )

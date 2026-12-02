@@ -75,6 +75,7 @@ print(result.status.value)  # completed
 ### Hardware adapter pattern
 URI-based abstraction: `mock://`, `ros2://`, `mqtt://`, `http://`. `unitree://go2@host` and
 `isaac_sim://my_scene` work after `import apyrobo.core.unitree_adapter` / `import apyrobo.core.isaac_adapter`.
+On `unitree://`, `move` and `rotate` are not supported yet and raise `NotImplementedError`.
 Write once, run on any robot. MockAdapter for CI/testing, real adapters for production.
 
 ### Skill graph engine
@@ -131,7 +132,8 @@ python demos/humanoid_nlp/demo.py        # NL safety policies on a humanoid
 
 ## Supported hardware
 
-ROS 2 (Nav2 + MoveIt), Unitree Go2 + H1, NVIDIA Isaac Sim, Gazebo, MQTT, HTTP.
+ROS 2 (Nav2 + MoveIt), Unitree Go2 + H1 (`move` and `rotate` are not supported yet),
+NVIDIA Isaac Sim, Gazebo, MQTT, HTTP.
 MockAdapter for testing without hardware.
 
 ## What APYROBO is NOT
