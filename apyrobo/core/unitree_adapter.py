@@ -66,25 +66,23 @@ _URI_RE = re.compile(
     r"^(?:unitree://)?(?P<model>[a-z0-9_]+)(?:@(?P<host>[0-9a-zA-Z._-]+))?$"
 )
 
-# Known Unitree models and their default capabilities
+# Known Unitree models and the capabilities this adapter can carry out.
+# Walking to a target (NAVIGATE) and turning by an angle (ROTATE) are left out
+# on purpose: move() and rotate() refuse until the adapter can stop at a target,
+# so advertising them would let a planner or agent plan moves that are refused.
+# H1 arm joint targets (MANIPULATE) are left out too: there is no arm method yet,
+# only gripper_open / gripper_close (PICK / PLACE).
 _MODEL_CAPS: dict[str, set[CapabilityType]] = {
     "go2": {
-        CapabilityType.NAVIGATE,
-        CapabilityType.ROTATE,
         CapabilityType.SCAN,
     },
     "h1": {
-        CapabilityType.NAVIGATE,
-        CapabilityType.ROTATE,
-        CapabilityType.MANIPULATE,
         CapabilityType.PICK,
         CapabilityType.PLACE,
         CapabilityType.SCAN,
     },
     # Future models can be added here
     "b2": {
-        CapabilityType.NAVIGATE,
-        CapabilityType.ROTATE,
         CapabilityType.SCAN,
     },
 }
@@ -120,8 +118,9 @@ class UnitreeAdapter(CapabilityAdapter):
 
     **Go2** (quadruped): stand, sit, wave, stop. Walking to a target and
     turning by an angle are not supported yet (see ``move``).
-    **H1** (humanoid): all Go2 capabilities + manipulate, pick, place,
-    gripper open/close via the arm DexHand or gripper module.
+    **H1** (humanoid): all Go2 capabilities + pick and place, as
+    gripper open/close via the arm DexHand or gripper module. Arm joint
+    targets are not supported yet.
 
     The robot's model and network address are extracted from the URI::
 
@@ -254,46 +253,19 @@ class UnitreeAdapter(CapabilityAdapter):
         """
         Return capabilities based on the robot model extracted from the URI.
 
-        Go2: navigate, rotate, scan.
-        H1:  navigate, rotate, scan, manipulate, pick, place.
+        Go2: scan. H1: scan, pick, place (gripper close / open).
+        Walking to a target and turning by an angle are not listed: ``move``
+        and ``rotate`` are not supported yet and raise ``NotImplementedError``.
         """
-        model_caps = _MODEL_CAPS.get(self._model, {CapabilityType.NAVIGATE})
+        model_caps = _MODEL_CAPS.get(self._model, set())
 
         caps: list[Capability] = []
-
-        if CapabilityType.NAVIGATE in model_caps:
-            caps.append(Capability(
-                capability_type=CapabilityType.NAVIGATE,
-                name="navigate_to",
-                description="Walk to a 2D target position",
-                parameters={
-                    "x": "float — forward displacement (m)",
-                    "y": "float — lateral displacement (m)",
-                    "speed": "float (optional) — max speed m/s",
-                },
-            ))
-
-        if CapabilityType.ROTATE in model_caps:
-            caps.append(Capability(
-                capability_type=CapabilityType.ROTATE,
-                name="rotate",
-                description="Rotate body yaw in place",
-                parameters={"angle_rad": "float", "speed": "float (optional)"},
-            ))
 
         if CapabilityType.SCAN in model_caps:
             caps.append(Capability(
                 capability_type=CapabilityType.SCAN,
                 name="scan_area",
                 description="Point cloud / lidar sweep from onboard sensors",
-            ))
-
-        if CapabilityType.MANIPULATE in model_caps:
-            caps.append(Capability(
-                capability_type=CapabilityType.MANIPULATE,
-                name="arm_move",
-                description="Move the H1 arm to a joint/Cartesian target",
-                parameters={"joint_targets": "list[float]"},
             ))
 
         if CapabilityType.PICK in model_caps:

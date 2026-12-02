@@ -477,14 +477,16 @@ class TestUnitreeCapabilities:
         _remove_fake_unitree()
         yield
 
-    def test_go2_has_navigate_and_scan(self):
+    def test_go2_has_scan_but_not_navigate_or_rotate(self):
+        # move() and rotate() refuse on unitree://, so they are not advertised.
         from apyrobo.core.unitree_adapter import UnitreeAdapter
         from apyrobo.core.schemas import CapabilityType
         adapter = UnitreeAdapter("go2@192.168.1.100")
         caps = adapter.get_capabilities()
         cap_types = {c.capability_type for c in caps.capabilities}
-        assert CapabilityType.NAVIGATE in cap_types
         assert CapabilityType.SCAN in cap_types
+        assert CapabilityType.NAVIGATE not in cap_types
+        assert CapabilityType.ROTATE not in cap_types
 
     def test_go2_has_no_manipulation(self):
         from apyrobo.core.unitree_adapter import UnitreeAdapter
@@ -496,23 +498,48 @@ class TestUnitreeCapabilities:
         assert CapabilityType.PICK not in cap_types
         assert CapabilityType.PLACE not in cap_types
 
-    def test_h1_has_manipulation(self):
+    def test_h1_has_pick_and_place(self):
         from apyrobo.core.unitree_adapter import UnitreeAdapter
         from apyrobo.core.schemas import CapabilityType
         adapter = UnitreeAdapter("h1@10.0.0.5")
         caps = adapter.get_capabilities()
         cap_types = {c.capability_type for c in caps.capabilities}
-        assert CapabilityType.MANIPULATE in cap_types
         assert CapabilityType.PICK in cap_types
         assert CapabilityType.PLACE in cap_types
 
-    def test_h1_also_has_navigate(self):
+    def test_h1_does_not_advertise_what_it_cannot_do(self):
+        # No arm joint method exists (only the gripper), and move()/rotate()
+        # refuse, so none of these are advertised.
         from apyrobo.core.unitree_adapter import UnitreeAdapter
         from apyrobo.core.schemas import CapabilityType
         adapter = UnitreeAdapter("h1@10.0.0.5")
         caps = adapter.get_capabilities()
         cap_types = {c.capability_type for c in caps.capabilities}
-        assert CapabilityType.NAVIGATE in cap_types
+        assert CapabilityType.NAVIGATE not in cap_types
+        assert CapabilityType.ROTATE not in cap_types
+        assert CapabilityType.MANIPULATE not in cap_types
+
+    def test_every_advertised_capability_has_a_method(self):
+        from apyrobo.core.unitree_adapter import UnitreeAdapter
+        backing = {"scan_area": None, "pick_object": "gripper_close",
+                   "place_object": "gripper_open"}
+        for uri in ("go2", "h1", "b2", "unknownmodel"):
+            adapter = UnitreeAdapter(uri)
+            for cap in adapter.get_capabilities().capabilities:
+                assert cap.name in backing, (uri, cap.name)
+                method = backing[cap.name]
+                if method is not None:
+                    assert callable(getattr(adapter, method, None)), (uri, method)
+
+    def test_rule_agent_refuses_a_go_to_with_the_missing_capability(self):
+        import apyrobo.core.unitree_adapter  # noqa: F401  registers unitree://
+        from apyrobo.core.robot import Robot
+        from apyrobo.core.schemas import TaskStatus
+        from apyrobo.skills.agent import Agent
+        robot = Robot.discover("unitree://go2@192.168.1.100")
+        result = Agent(provider="rule").execute("go to (2, 3)", robot)
+        assert result.status == TaskStatus.FAILED
+        assert "lacks required capability: navigate" in str(result.error)
 
     def test_go2_max_speed_higher_than_h1(self):
         from apyrobo.core.unitree_adapter import UnitreeAdapter
