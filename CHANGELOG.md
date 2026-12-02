@@ -1294,6 +1294,13 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   simulated AGV, not hardware.
 
 ### Changed
+- `apyrobo mcp config` pins the git commit apyrobo was installed from: when
+  the running install came from the GitHub repo (`uvx --from git+https://github.com/apyrobo/Apyrobo@<sha>`
+  or `pip install git+...`, recorded in pip's and uv's `direct_url.json`),
+  the printed `--from` carries `@<sha>`, so the client runs the build you just
+  tried instead of whatever `main` is when it next starts. A PyPI release
+  that ships `apyrobo mcp`, an editable checkout, or unreadable metadata
+  prints the same as before.
 - `unitree://` `move` and `rotate` now raise `NotImplementedError` before
   sending anything. They sent the Unitree SDK's `Move()`, a velocity with no
   end, so `Robot.move(3, 0)` asked a Go2 to walk until `stop()` while the
