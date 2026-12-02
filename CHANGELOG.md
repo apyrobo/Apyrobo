@@ -10,6 +10,13 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 ## [Unreleased]
 
 ### Added
+- `apyrobo mcp`: two servers on the same robot (say Claude Desktop and Cursor
+  both set up for `ros2://turtlebot4`) no longer both drive it. The first
+  motion call takes a lock file named from the robot URI in the temp
+  directory; a second server on that URI and machine is refused `move_to`,
+  `rotate` and `execute_task` with code `robot_in_use` and the first server's
+  pid, while its read-only tools and `stop` keep working. One machine only;
+  `mock://`, `gazebo://` and `isaac://` take no lock.
 - `plan_task` in `apyrobo mcp` returns a `duration_estimate` for a plan's
   drives: the straight-line distance of each drive over the speed the policy
   lets it run at, per drive and in total, labelled an estimate. Over

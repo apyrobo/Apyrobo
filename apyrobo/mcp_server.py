@@ -440,6 +440,11 @@ class RobotToolbox:
         self.approved_plan: tuple[str, Any, dict[str, Any]] | None = None
         self.last_refusal: str | None = None
         self.last_refusal_structured: dict[str, Any] | None = None
+        # One server per robot on this machine: taken by the first motion
+        # call, held for the server's life. None for in-process robots.
+        from apyrobo.robot_lock import RobotLock, needs_lock
+
+        self.robot_lock: RobotLock | None = RobotLock(robot_uri) if needs_lock(robot_uri) else None
         self._tools: dict[str, tuple[dict[str, Any], Callable[[dict[str, Any]], Any]]] = {}
         self._register()
 
@@ -614,9 +619,41 @@ class RobotToolbox:
                 "The robot did not move."
             )
 
+    def claim_robot(self, name: str) -> None:
+        """Refuse a motion call while another server drives this robot.
+
+        The first motion call takes the robot's lock (see
+        :mod:`apyrobo.robot_lock`); read-only tools and ``stop`` never need it.
+        """
+        if name not in MOTION_TOOLS or self.robot_lock is None:
+            return
+        from apyrobo.robot_lock import RobotInUseError
+
+        try:
+            self.robot_lock.acquire()
+        except RobotInUseError as exc:
+            who = f"pid {exc.pid}" if exc.pid is not None else "pid unknown"
+            raise ToolError(
+                f"REFUSED: another apyrobo mcp server on this machine ({who}) is "
+                f"driving {self.robot_uri}, so {name} did not run. The robot did not "
+                "move. Send motion through that server, or stop it first; "
+                f"robot_status and stop still work here. Lock file: {exc.path}",
+                structured={
+                    "status": "refused",
+                    "code": "robot_in_use",
+                    "policy": self.enforcer.policy.name,
+                    "violation": {
+                        "robot_uri": self.robot_uri,
+                        "pid": exc.pid,
+                        "lock_file": str(exc.path),
+                    },
+                },
+            ) from exc
+
     def call(self, name: str, arguments: dict[str, Any]) -> Any:
         _, handler = self._tools[name]
         self.check_arguments(name, arguments)
+        self.claim_robot(name)
         return handler(arguments)
 
     def confirmation_prompt(self, name: str, arguments: dict[str, Any]) -> str | None:
@@ -633,6 +670,12 @@ class RobotToolbox:
         Raises ToolError for invalid arguments.
         """
         self.check_arguments(name, arguments)
+        try:
+            self.claim_robot(name)
+        except ToolError:
+            # Refused when it runs (with its code); nothing to ask about.
+            self.last_refusal = self.last_refusal_structured = None
+            return None
         p = self.enforcer.policy
         if name == "move_to":
             x, y = _num(arguments, "x"), _num(arguments, "y")
