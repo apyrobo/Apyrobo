@@ -124,6 +124,17 @@ Run:
 pytest packages/apyrobo-skills-myrobot/tests/
 ```
 
+Running your package's skills with `apyrobo test-skill` needs APYROBO installed from GitHub.
+The last PyPI release (4.0.0), which `pip install apyrobo` and your package's
+`apyrobo>=1.0.0` dependency give you, does not load installed packages: there,
+`apyrobo test-skill go_to_waypoint` stops with "skill 'go_to_waypoint' not found", and a
+`.py` file runs only when it is named after its skill. Until a newer release is out, install
+APYROBO from GitHub first, then your package:
+```bash
+pip install git+https://github.com/apyrobo/Apyrobo
+pip install -e packages/apyrobo-skills-myrobot
+```
+
 `apyrobo test-skill` also runs skills from installed packages. When a skill ID is not a
 built-in skill, it loads every installed `apyrobo.skills` entry point (calling the `register`
 function each one names) and looks again. So once the package is installed

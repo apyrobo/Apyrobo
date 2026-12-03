@@ -234,3 +234,20 @@ def test_search_command_shown_finds_the_published_package(stub_registry, cmd):
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "apyrobo-skills-myrobot" in proc.stdout
     assert stub_registry.requests[-1][1] == "/search?q=myrobot"
+
+
+def test_guide_installs_apyrobo_from_git_before_test_skill():
+    """PyPI 4.0.0's test-skill does not load installed packages, so the guide
+    must install APYROBO from GitHub before the first test-skill command."""
+    guide = _guide()
+    first_test_skill = guide.index("\napyrobo test-skill ")
+    blocks = [
+        (m.start(), m.group(1))
+        for m in re.finditer(r"```bash\n(.*?)```", guide, re.S)
+        if m.end() < first_test_skill
+    ]
+    assert blocks, "no bash block before the first test-skill command"
+    lines = [ln.strip() for ln in blocks[-1][1].splitlines() if ln.strip()]
+    assert lines[0] == "pip install git+https://github.com/apyrobo/Apyrobo"
+    assert lines[1].startswith("pip install -e ")
+    assert "4.0.0" in guide[blocks[-1][0] - 600 : blocks[-1][0]]
