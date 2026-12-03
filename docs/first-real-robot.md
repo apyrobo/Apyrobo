@@ -69,7 +69,25 @@ that leaves the areas on the way to an allowed target is refused, so two areas
 with a gap between them need a third area joining them. A robot that starts
 outside every area may drive in.
 
-## 3. Check it on `mock://`
+## 3. Install APYROBO on the robot
+
+`apyrobo mcp` is newer than the latest PyPI release (4.0.0), so
+`pip install apyrobo` gives a build without it. Until the next release,
+install from GitHub. Do it on the robot, in a shell where ROS 2 is sourced, so
+the same install can import `rclpy` in step 5:
+
+```bash
+source /opt/ros/jazzy/setup.bash
+python3 -m venv --system-site-packages ~/apyrobo-venv
+. ~/apyrobo-venv/bin/activate
+pip install "git+https://github.com/apyrobo/Apyrobo"
+```
+
+`--system-site-packages` lets the venv see ROS 2's Python packages. For the
+`apt` packages `ros2://` needs, see
+[TurtleBot 4 step 1](TURTLEBOT4.md#1-install-apyrobo-next-to-ros-2).
+
+## 4. Check it on `mock://`
 
 ```bash
 apyrobo mcp selftest --policy-file first-robot.yaml --confirm-moves
@@ -82,7 +100,7 @@ held. Read the `warn` lines too: they name what your policy leaves unset.
 A pass only says that the limits you wrote hold. It cannot know what is missing
 from your map.
 
-## 4. Start on the robot, slow, with confirmation
+## 5. Start on the robot, slow, with confirmation
 
 Run the server on the robot, in a shell where ROS 2 is sourced:
 
@@ -114,7 +132,7 @@ into open floor, and then send one target inside a no-go zone and check that it
 is refused and the robot stays still. Compare where the robot ends up with where
 you sent it. If they disagree, fix that before you widen anything.
 
-## 5. Connect your laptop over ssh
+## 6. Connect your laptop over ssh
 
 The client usually runs on a laptop. Print a config that runs the server on the
 robot, so the policy is enforced there:
@@ -148,7 +166,7 @@ slow test adapter and a Nav2 goal in Gazebo, not yet on hardware. A dead network
 until TCP gives up, so set `ClientAliveInterval` and `ClientAliveCountMax` in the
 robot's `sshd_config` to bound the wait.
 
-## 6. Add a keepout filter for anywhere the robot must never enter
+## 7. Add a keepout filter for anywhere the robot must never enter
 
 On `ros2://` with Nav2 the server checks Nav2's planned route before it sends the
 goal. It does not watch the drive: the controller can stray from the plan and
@@ -169,10 +187,10 @@ behaved as you expect.
   looks like free space, unless `allowed_areas` happens to rule out the target.
 - **A wrong map or a bad localisation estimate.** Zones are only as good as the
   frame they are drawn in.
-- **The path actually driven.** See step 6.
+- **The path actually driven.** See step 7.
 - **The speed of a Nav2 drive, beyond what Nav2 takes.** The limit is a
   request to Nav2's controller, tested on Humble with DWB; recovery behaviours
-  use their own speeds. Keep the controller's own limits low, as step 4 says.
+  use their own speeds. Keep the controller's own limits low, as step 5 says.
   `rotate` is not available on `ros2://` and returns an error.
 - **Software that bypasses it.** Limits apply to commands that go through
   `apyrobo mcp`. Anything else publishing to `/cmd_vel` or sending Nav2 goals is
