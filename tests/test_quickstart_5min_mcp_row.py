@@ -21,3 +21,15 @@ def test_whats_next_has_mcp_row_first() -> None:
 
 def test_linked_mcp_guide_exists() -> None:
     assert (DOC.parent / "mcp.md").is_file()
+
+
+def test_mcp_row_runs_without_the_pypi_release() -> None:
+    # ``pip install apyrobo`` gives PyPI 4.0.0, which has no ``apyrobo mcp``,
+    # so a bare ``apyrobo mcp selftest`` fails for anyone who took the first
+    # install line. The row must give a command that fetches a build with it.
+    row = _whats_next_rows()[1]
+    assert (
+        "`uvx --from git+https://github.com/apyrobo/Apyrobo apyrobo mcp selftest "
+        "--max-speed 0.5 --no-go 2,2,4,4`" in row
+    )
+    assert "4.0.0" in row
