@@ -25,8 +25,11 @@ dispatch overhead, not flight time.
 
 **To run on real hardware:** APYROBO ships no drone adapter yet. Scaffold one, implement
 its TODOs against your autopilot's API, and keep the conformance suite green
-([adapter authoring guide](../../docs/adapter_authoring.md)):
+([adapter authoring guide](../../docs/adapter_authoring.md)). `demo.py` runs on the PyPI
+release, but that release (4.0.0) has no `apyrobo init --adapter` or `apyrobo conformance`,
+so install APYROBO from GitHub first:
 ```bash
+pip install git+https://github.com/apyrobo/Apyrobo
 apyrobo init my-drone --adapter
 cd my-drone && pip install -e ".[dev]"
 apyrobo conformance "my-drone://test" --strict
