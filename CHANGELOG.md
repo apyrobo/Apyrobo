@@ -375,6 +375,10 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `demos/drone_survey/README.md`: the "To run on real hardware" block ran
+  `apyrobo init my-drone --adapter` and `apyrobo conformance` after the page's
+  `pip install apyrobo`, which gives 4.0.0 without either command. The block
+  now installs from GitHub first and says why; `demo.py` itself still runs on 4.0.0.
 - `docs/first-real-robot.md` had no install step, so its first command
   (`apyrobo mcp selftest`) failed with "invalid choice: 'mcp'" after
   `pip install apyrobo` (4.0.0). Step 3 now installs from GitHub on the robot
