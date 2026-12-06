@@ -71,6 +71,23 @@ outside every area may drive in.
 
 ## 3. Check it on `mock://`
 
+Install APYROBO from GitHub on the robot, in a shell where ROS 2 is sourced, so
+the same install runs this check and the server in step 4. `apyrobo mcp` is not
+in the PyPI release (4.0.0), so `pip install apyrobo` gives a command without
+it, and a `uvx` try-out leaves nothing installed. The virtual environment sees
+the system's `rclpy`; activate it again in every new shell.
+[`TURTLEBOT4.md` step 1](TURTLEBOT4.md#1-install-apyrobo-next-to-ros-2) also
+lists the Nav2 message packages to install.
+
+```bash
+source /opt/ros/jazzy/setup.bash
+python3 -m venv --system-site-packages ~/apyrobo-venv
+. ~/apyrobo-venv/bin/activate
+pip install "git+https://github.com/apyrobo/Apyrobo"
+```
+
+Then run the check:
+
 ```bash
 apyrobo mcp selftest --policy-file first-robot.yaml --confirm-moves
 ```
@@ -84,10 +101,12 @@ from your map.
 
 ## 4. Start on the robot, slow, with confirmation
 
-Run the server on the robot, in a shell where ROS 2 is sourced:
+Run the server on the robot, in a shell where ROS 2 is sourced and the step 3
+environment is active:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
+. ~/apyrobo-venv/bin/activate
 apyrobo mcp --robot ros2://myrobot --policy-file first-robot.yaml --confirm-moves
 ```
 
@@ -121,11 +140,21 @@ robot, so the policy is enforced there:
 
 ```bash
 apyrobo mcp config claude-desktop --ssh ubuntu@robot.local \
-    --ssh-setup /opt/ros/jazzy/setup.bash \
+    --ssh-setup /home/ubuntu/apyrobo-ros.bash \
     --robot ros2://myrobot --policy-file /home/ubuntu/first-robot.yaml --confirm-moves
 ```
 
-The file path is on the robot, and login must be key-based. See
+Both file paths are on the robot, and login must be key-based. The setup file
+sources ROS 2 and activates the step 3 environment, so the ssh shell finds
+`apyrobo`:
+
+```bash
+# /home/ubuntu/apyrobo-ros.bash on the robot
+source /opt/ros/jazzy/setup.bash
+. /home/ubuntu/apyrobo-venv/bin/activate
+```
+
+See
 [Client on your laptop, robot elsewhere](mcp.md#client-on-your-laptop-robot-elsewhere).
 
 There is no rosbridge to install and no websocket port to open. `ros2://` talks
@@ -133,15 +162,9 @@ to ROS 2 through `rclpy` inside the server's own process, so the server has to
 run where ROS 2 is sourced and on the robot's `ROS_DOMAIN_ID`. On the robot, or
 over `--ssh` as above, that is the robot's own ROS 2.
 
-If your robot uses a domain other than 0, set it in the file you pass to
-`--ssh-setup`. A non-interactive ssh shell may skip `.bashrc`, and an `env` block
-in the client config stays on your laptop:
-
-```bash
-# /home/ubuntu/apyrobo-ros.bash on the robot
-source /opt/ros/jazzy/setup.bash
-export ROS_DOMAIN_ID=30
-```
+If your robot uses a domain other than 0, set it in the same setup file, for
+example `export ROS_DOMAIN_ID=30`. A non-interactive ssh shell may skip
+`.bashrc`, and an `env` block in the client config stays on your laptop.
 
 The server stops the robot when its client goes away, tested on `mock://`, a
 slow test adapter and a Nav2 goal in Gazebo, not yet on hardware. A dead network link is not seen
