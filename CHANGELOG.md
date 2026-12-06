@@ -375,6 +375,11 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `docs/first-real-robot.md` had no install step, so its first command
+  (`apyrobo mcp selftest`) failed with "invalid choice: 'mcp'" after
+  `pip install apyrobo` (4.0.0). Step 3 now installs from GitHub on the robot
+  into a virtual environment that sees `rclpy`, step 4 activates it, and the
+  step 5 ssh setup file activates it too, so the remote shell finds `apyrobo`.
 - `server.json`, the MCP Registry listing, now offers `--max-move-seconds`
   and `--audit-log` next to the other safety flags of `apyrobo mcp`.
   `--confirm-moves` is not listed: the registry format has no way to

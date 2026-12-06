@@ -123,3 +123,66 @@ def test_the_mcp_safety_section_points_to_the_guide():
     mcp = (ROOT / "docs" / "mcp.md").read_text(encoding="utf-8")
     section = mcp[mcp.index("## What this does and doesn't guarantee") :]
     assert "(first-real-robot.md)" in section
+
+
+def _bash_lines():
+    return [
+        [ln.strip() for ln in block.splitlines() if ln.strip()]
+        for block in blocks("bash")
+    ]
+
+
+def test_apyrobo_is_installed_from_git_before_the_first_apyrobo_command():
+    """PyPI 4.0.0 has no 'apyrobo mcp', so the guide installs from GitHub first."""
+    installs, first_command = [], None
+    for lines in _bash_lines():
+        for line in lines:
+            if line.startswith("pip install"):
+                installs.append(line)
+            if line.startswith("apyrobo ") and first_command is None:
+                first_command = line
+        if first_command is not None:
+            break
+    assert first_command is not None and " selftest " in first_command
+    assert installs == ['pip install "git+https://github.com/apyrobo/Apyrobo"']
+    assert "pip install apyrobo\n" not in TEXT
+    assert "4.0.0" in TEXT[: TEXT.index(installs[0])]
+
+
+def test_every_robot_shell_activates_the_environment_it_installed_into():
+    install = next(lines for lines in _bash_lines() if any(
+        ln.startswith("pip install") for ln in lines))
+    venv = next(ln.split()[-1] for ln in install if ln.startswith("python3 -m venv"))
+    assert "--system-site-packages" in " ".join(install), "the venv must see rclpy"
+    server = next(lines for lines in _bash_lines() if any(
+        ln.startswith("apyrobo mcp --robot ros2://") for ln in lines))
+    assert f". {venv}/bin/activate" in server
+    setup = next(lines for lines in _bash_lines() if lines[0].startswith(
+        "# /home/ubuntu/apyrobo-ros.bash"))
+    assert f". {venv.replace('~', '/home/ubuntu')}/bin/activate" in setup
+    config = next(c for c in commands() if " config " in c)
+    assert "--ssh-setup /home/ubuntu/apyrobo-ros.bash" in config
+
+
+@pytest.mark.skipif(
+    sys.platform == "win32" or shutil.which("bash") is None,
+    reason="the remote command is run by a POSIX shell on the robot",
+)
+def test_the_setup_file_puts_the_installed_apyrobo_on_the_ssh_path(tmp_path):
+    venv_bin = tmp_path / "apyrobo-venv" / "bin"
+    venv_bin.mkdir(parents=True)
+    (venv_bin / "activate").write_text(f'PATH="{venv_bin}:$PATH"\n', encoding="utf-8")
+    fake = venv_bin / "apyrobo"
+    fake.write_text('#!/bin/sh\necho "apyrobo $*"\n', encoding="utf-8")
+    fake.chmod(0o755)
+    setup = tmp_path / "apyrobo-ros.bash"
+    setup.write_text(f". {venv_bin}/activate\n", encoding="utf-8")
+    done = subprocess.run(
+        remote_command(["--robot", "ros2://myrobot"], "apyrobo", str(setup)),
+        shell=True,
+        env={"PATH": "/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert done.stdout.strip() == "apyrobo mcp --robot ros2://myrobot"
