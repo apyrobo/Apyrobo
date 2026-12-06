@@ -153,3 +153,16 @@ def test_mcp_md_amazing_row_says_the_clamp_covers_publish_message_only() -> None
     row = _mcp_md_server_row("https://github.com/proxi666/amazing-ros2-mcp")
     assert "`publish_message`" in row
     assert "`call_service`" in row and "`send_action_goal`" in row
+
+
+def test_openrua_entry_is_a_terminal_approach_and_quotes_its_safety_line() -> None:
+    text = DOC.read_text(encoding="utf-8")
+    section = text.split("## Which robot MCP server fits you", 1)[1]
+    section = section.split("\n---", 1)[0]
+    entry = section.split("### Not an MCP server: a coding agent with a terminal", 1)[1]
+    # Not a row of the MCP server table, which starts each row with "| ".
+    assert all("OpenRUA" not in row for row in _table_rows())
+    assert "](https://github.com/terminalworld/OpenRUA)" in entry
+    assert COMMIT.search(entry)
+    assert '"Neither check establishes safe physical operation;' in entry
+    assert "APYROBO cannot bound an\nagent that has a shell" in entry

@@ -37,6 +37,24 @@ For Nav2's own actions as fixed tools, Nav2 MCP Server. For a mobile base where 
 must stay inside speed limits and zones you set, APYROBO, and you can try those
 limits on `mock://` before connecting the robot.
 
+### Not an MCP server: a coding agent with a terminal
+
+[OpenRUA](https://github.com/terminalworld/OpenRUA) (429a0ea; PyPI `openrua`
+0.33.3; Apache-2.0) takes a different route: it "connects off-the-shelf coding
+agents to robots through their native ROS&nbsp;2 interfaces", so Claude Code or
+Codex works in a terminal with the ROS 2 CLI and client library and writes and
+runs its own programs. It is good for exploring an unfamiliar robot, reading
+the ROS graph and building up programs and notes in one project. Its own
+safety line: "Neither check establishes safe physical operation; the robot and
+its independent safety controls need validation on your hardware." Its connect
+guide says the agent "asks you for what only a person can do (power, brakes,
+the vendor's web interface, the emergency stop, cables, `sudo`)". We found
+no speed or workspace limit that it enforces outside the agent at that commit.
+To use both, let OpenRUA explore and read the graph, and send motion through
+`apyrobo mcp` from a client session with no shell on the robot's ROS 2 network. APYROBO cannot bound an
+agent that has a shell: its limits apply only to moves sent through
+`apyrobo mcp`.
+
 ---
 
 ## TL;DR
