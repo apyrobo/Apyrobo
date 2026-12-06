@@ -1,0 +1,95 @@
+{
+  "manifest_version": "0.4",
+  "name": "apyrobo",
+  "display_name": "APYROBO robot safety layer",
+  "version": "0.1.0",
+  "description": "Drive a robot from Claude through a safety policy outside the model: speed cap, no-go zones, optional confirmation of every move.",
+  "long_description": "Runs `apyrobo mcp`, an MCP server that puts every move_to, rotate and execute_task call through a safety policy before it reaches the robot. It starts on mock://turtlebot4, a simulated robot that needs no ROS. Moves faster than the speed cap are clamped and moves into a no-go zone are refused with a reason the model can read. For a real robot (ros2://, through Nav2) the computer running Claude Desktop must also have ROS 2 sourced.",
+  "author": {
+    "name": "APYROBO maintainers",
+    "url": "https://github.com/apyrobo/Apyrobo"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/apyrobo/Apyrobo"
+  },
+  "homepage": "https://github.com/apyrobo/Apyrobo/blob/main/docs/mcp.md",
+  "documentation": "https://github.com/apyrobo/Apyrobo/blob/main/docs/mcp.md",
+  "license": "Apache-2.0",
+  "keywords": ["robotics", "ros2", "nav2", "safety", "mcp"],
+  "server": {
+    "type": "uv",
+    "entry_point": "src/server.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": ["run", "--directory", "${__dirname}", "src/server.py"],
+      "env": {
+        "APYROBO_ROBOT": "${user_config.robot_uri}",
+        "APYROBO_MAX_SPEED": "${user_config.max_speed}",
+        "APYROBO_NO_GO": "${user_config.no_go}",
+        "APYROBO_POLICY_FILE": "${user_config.policy_file}",
+        "APYROBO_CONFIRM_MOVES": "${user_config.confirm_moves}",
+        "APYROBO_AUDIT_LOG": "${user_config.audit_log}"
+      }
+    }
+  },
+  "tools": [
+    {"name": "robot_status", "description": "Position, battery and the active safety limits"},
+    {"name": "list_capabilities", "description": "What the robot can do"},
+    {"name": "move_to", "description": "Drive to x, y through the safety policy"},
+    {"name": "rotate", "description": "Turn in place through the safety policy"},
+    {"name": "stop", "description": "Stop the robot; always allowed"},
+    {"name": "plan_task", "description": "Plan a task in words without moving"},
+    {"name": "execute_task", "description": "Plan and run a task in words, every step through the policy"},
+    {"name": "safety_report", "description": "Every clamped speed and refused move since the server started"}
+  ],
+  "user_config": {
+    "robot_uri": {
+      "type": "string",
+      "title": "Robot URI",
+      "description": "mock://turtlebot4 is a simulated robot that needs no ROS. ros2://<name> drives a ROS 2 robot through Nav2.",
+      "default": "mock://turtlebot4",
+      "required": true
+    },
+    "max_speed": {
+      "type": "number",
+      "title": "Max speed (m/s)",
+      "description": "Every move is clamped to this speed.",
+      "default": 0.5,
+      "min": 0.01,
+      "max": 5,
+      "required": false
+    },
+    "no_go": {
+      "type": "string",
+      "title": "No-go zones",
+      "description": "Rectangles in metres as x_min,y_min,x_max,y_max; separate several with ';'. Example: 2,2,4,4. Leave empty for none.",
+      "required": false
+    },
+    "policy_file": {
+      "type": "file",
+      "title": "Policy file",
+      "description": "Optional JSON or YAML safety policy (named zones, allowed areas, angular speed). The fields above override it.",
+      "required": false
+    },
+    "confirm_moves": {
+      "type": "boolean",
+      "title": "Confirm every move",
+      "description": "Ask you before each move through MCP elicitation. If the client cannot ask, every move is refused, so leave this off unless your Claude Desktop shows the confirmation.",
+      "default": false,
+      "required": false
+    },
+    "audit_log": {
+      "type": "string",
+      "title": "Audit log path",
+      "description": "Optional file path; one JSON line per motion decision is appended there. If a line cannot be written, motion is refused.",
+      "required": false
+    }
+  },
+  "compatibility": {
+    "platforms": ["darwin", "win32"],
+    "runtimes": {
+      "python": ">=3.10"
+    }
+  }
+}

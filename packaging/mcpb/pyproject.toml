@@ -1,0 +1,13 @@
+[project]
+name = "apyrobo-claude-desktop"
+version = "0.1.0"
+description = "Claude Desktop bundle (.mcpb) that runs the apyrobo MCP server"
+requires-python = ">=3.10"
+# Pinned to a tested main commit until a release with `apyrobo mcp` is on PyPI;
+# then this becomes "apyrobo>=4.2".
+dependencies = [
+    "apyrobo @ git+https://github.com/apyrobo/Apyrobo@3b203b6d007002e2b4aee5be6f3056c50ad24e3f",
+]
+
+[tool.uv]
+package = false
