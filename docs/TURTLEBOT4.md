@@ -132,10 +132,10 @@ result = agent.execute("inspect the shelf", robot=robot)
 print(f"Status: {result.status.value}  ({result.steps_completed}/{result.steps_total} steps)")
 ```
 
-Run anywhere with just:
+Save it as `inspect_shelf.py` and run it anywhere with just:
 
 ```bash
-pip install -e .        # from the repo root, one time
+pip install apyrobo     # one time; no clone needed
 python3 inspect_shelf.py
 ```
 
