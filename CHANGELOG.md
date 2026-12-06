@@ -1393,6 +1393,10 @@ Each line links the docs that back it.
   simulated AGV, not hardware.
 
 ### Changed
+- CLI warnings print as `apyrobo: warning: <message>` on stderr instead of
+  logging's `WARNING:apyrobo.safety.enforcer:...` form, so a speed clamp in a
+  `test-skill` report or an `execute` run reads like the rest of the output.
+  `-v` keeps the module-name format for debugging; stdout is unchanged.
 - `apyrobo mcp config` pins the git commit apyrobo was installed from: when
   the running install came from the GitHub repo (`uvx --from git+https://github.com/apyrobo/Apyrobo@<sha>`
   or `pip install git+...`, recorded in pip's and uv's `direct_url.json`),
