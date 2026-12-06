@@ -3225,6 +3225,20 @@ def _bind_rectangle_values(argv: list[str]) -> list[str]:
     return bound
 
 
+class _ShortLogFormatter(logging.Formatter):
+    """Format log records for people: ``apyrobo: warning: <message>``.
+
+    Used unless -v is given; -v keeps logging's default format, which names
+    the module that logged the line.
+    """
+
+    def format(self, record: logging.LogRecord) -> str:
+        message = record.getMessage()
+        if record.exc_info:
+            message = f"{message}\n{self.formatException(record.exc_info)}"
+        return f"apyrobo: {record.levelname.lower()}: {message}"
+
+
 def _apyrobo_version() -> str:
     from apyrobo.__version__ import __version__
     return __version__
@@ -3815,7 +3829,9 @@ def main() -> None:
     if args.verbose:
         logging.basicConfig(level=logging.DEBUG)
     else:
-        logging.basicConfig(level=logging.WARNING)
+        short_handler = logging.StreamHandler()  # stderr, as before
+        short_handler.setFormatter(_ShortLogFormatter())
+        logging.basicConfig(level=logging.WARNING, handlers=[short_handler])
 
     if args.command is None:
         parser.print_help()
