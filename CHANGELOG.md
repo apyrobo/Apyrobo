@@ -9,6 +9,45 @@ and apyrobo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+### Highlights
+
+The short version of what is below, for anyone coming from 4.0.0 on PyPI.
+Each line links the docs that back it.
+
+- `apyrobo mcp`: an MCP server that lets Claude, Cursor or any MCP client
+  drive a robot through a safety policy outside the model (speed limits,
+  no-go zones, allowed areas). It runs on `mock://` with no ROS.
+  [Try it in a minute](docs/mcp.md#try-it-in-a-minute).
+- `apyrobo mcp config <client>` prints the setup for nine clients: Claude
+  Desktop, Claude Code, Cursor, VS Code, Codex CLI, Gemini CLI, Antigravity
+  CLI, Cline and Zed. [Let apyrobo print the snippet](docs/mcp.md#let-apyrobo-print-the-snippet).
+- `apyrobo mcp selftest` shows what your limits do on `mock://` before you
+  touch a client config. [Check your limits first](docs/mcp.md#check-your-limits-first).
+- A refused move carries a code and the limit that tripped, next to the
+  sentence the model reads. [Refusal codes](docs/mcp.md#refusal-codes).
+- `plan_task` checks a plan without moving and estimates how long its drives
+  take (not on `ros2://`, where Nav2 picks the route).
+  [How long a plan would take](docs/mcp.md#how-long-a-plan-would-take).
+- `--confirm-moves` asks a person before each motion command through MCP
+  elicitation; a client that cannot ask gets every motion command refused.
+  [Confirm every move](docs/mcp.md#confirm-every-move).
+- `--max-move-seconds N` stops a move that runs too long, and a `stop` call
+  or an MCP cancel reaches a running move.
+  [When the client goes away](docs/mcp.md#when-the-client-goes-away).
+- `--audit-log PATH` writes one JSON line per motion decision, synced to disk
+  before the server goes on. [Keep an audit log](docs/mcp.md#keep-an-audit-log).
+- One server per robot: a second `apyrobo mcp` on the same robot URI and
+  machine is refused motion with `robot_in_use`.
+  [Refusal codes](docs/mcp.md#refusal-codes).
+- Behaviour changes for library code: `Robot.move` refuses `speed=0` (pass
+  `None` for the default); `navigate_to` needs `x` and `y`; an unknown policy
+  name raises instead of falling back to `default`; the rule planner refuses
+  a task it cannot read instead of guessing a target; `ToolCallingAgent` no
+  longer runs a tool the model did not ask for; `unitree://` `move`
+  and `rotate` raise `NotImplementedError`; `apyrobo dashboard`,
+  `apyrobo registry start` and `apyrobo serve --transport websocket` listen
+  on 127.0.0.1 by default. Details under Fixed and Changed below.
+
 ### Added
 - `apyrobo mcp`: two servers on the same robot (say Claude Desktop and Cursor
   both set up for `ros2://turtlebot4`) no longer both drive it. The first
