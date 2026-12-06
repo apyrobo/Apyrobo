@@ -443,6 +443,10 @@ Each line links the docs that back it.
 - `OrchestrationServer.run()` disconnects the robots it discovered from task
   `robot_uri` fields when it stops; their connections and health threads used
   to keep running. A caller's `default_robot` is never disconnected.
+- `demos/ts_interop/README.md`: "Run it" installed `apyrobo` from PyPI, whose
+  4.0.0 `apyrobo serve` rejects the `--execute` flag the demo spawns, and ran
+  repository paths it never said to clone. It now clones the repository and
+  installs from the clone first.
 - `docs/TURTLEBOT4.md` Path B (mock adapter, no hardware) told readers to
   run `pip install -e .` from the repo root, which fails without a clone. It now
   says `pip install apyrobo`; `inspect_shelf.py` runs on the published package.

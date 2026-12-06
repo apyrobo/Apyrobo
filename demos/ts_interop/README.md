@@ -16,8 +16,12 @@ mode still works unchanged.
 
 ## Run it (mock robot, laptop, seconds)
 
+Execute mode is newer than the 4.0.0 release on PyPI, whose `apyrobo serve`
+rejects `--execute`, and the steps build the client and run the script from
+the repository. So clone it and install APYROBO from the clone:
+
 ```bash
-pip install apyrobo
+git clone https://github.com/apyrobo/Apyrobo && cd Apyrobo && pip install .
 cd packages/apyrobo-client-ts && npm install && npm run build && cd ../..
 node demos/ts_interop/demo.mjs
 ```
