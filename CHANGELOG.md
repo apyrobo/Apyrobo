@@ -49,6 +49,24 @@ Each line links the docs that back it.
   on 127.0.0.1 by default. Details under Fixed and Changed below.
 
 ### Added
+- `apyrobo conformance <target>` checks a capability adapter (`mock://bot`),
+  a WebSocket server (`ws://host:8765`) or a spawned stdio server
+  (`stdio:'apyrobo serve'`) against the APYROBO spec and can write a JSON
+  report (`--json`, `--output`). Needs the `[conformance]` extra. See
+  `docs/conformance.md`.
+- `apyrobo init <name> --adapter` scaffolds a pip-installable adapter package:
+  a template with TODO markers, conformance tests, a README and a CI workflow.
+  Installed adapters register through the new `apyrobo.adapters` entry-point
+  group, so `scheme://robot` resolves with no import. See
+  `docs/adapter_authoring.md`.
+- A reference TypeScript client for the orchestration wire protocol in
+  `packages/apyrobo-client-ts` (WebSocket and stdio transports, no runtime
+  dependencies), built and tested against the Python server in CI. Build it
+  from the repo; it is not published to npm.
+- Two demos: `demos/fleet_view` (a browser view of three drones and three
+  ground robots, driven over the wire protocol through the TypeScript client)
+  and `demos/orchestration_flow` (one task followed through the agent, skill
+  graph, safety enforcer and a simulated robot).
 - `apyrobo mcp`: two servers on the same robot (say Claude Desktop and Cursor
   both set up for `ros2://turtlebot4`) no longer both drive it. The first
   motion call takes a lock file named from the robot URI in the temp
@@ -414,6 +432,17 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo tutorial` runs every code step and prints its output. Steps that
+  showed an expected value were skipped, so `robot` was never defined and later
+  steps failed silently. Step 4 now wraps the robot in `SafetyEnforcer` and says
+  a raw robot moves unchecked.
+- The `ros2://` "adapter is unavailable" error no longer says ROS 2 exists only
+  inside the Docker container. It says to source
+  `/opt/ros/<distro>/setup.bash` first, keeps Docker as another way, and points
+  at `docs/mcp.md`.
+- `OrchestrationServer.run()` disconnects the robots it discovered from task
+  `robot_uri` fields when it stops; their connections and health threads used
+  to keep running. A caller's `default_robot` is never disconnected.
 - `docs/TURTLEBOT4.md` Path B (mock adapter, no hardware) told readers to
   run `pip install -e .` from the repo root, which fails without a clone. It now
   says `pip install apyrobo`; `inspect_shelf.py` runs on the published package.
