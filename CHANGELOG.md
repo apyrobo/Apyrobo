@@ -414,6 +414,9 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `docs/TURTLEBOT4.md` Path B (mock adapter, no hardware) told readers to
+  run `pip install -e .` from the repo root, which fails without a clone. It now
+  says `pip install apyrobo`; `inspect_shelf.py` runs on the published package.
 - `demos/drone_survey/README.md`: the "To run on real hardware" block ran
   `apyrobo init my-drone --adapter` and `apyrobo conformance` after the page's
   `pip install apyrobo`, which gives 4.0.0 without either command. The block
