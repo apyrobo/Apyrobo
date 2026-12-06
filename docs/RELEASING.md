@@ -75,3 +75,37 @@ a local wheel before the upload. It never tags or uploads anything.
 
 After the PyPI release, publish `server.json` to the MCP Registry with
 `mcp-publisher` (the registry checks the `mcp-name` marker on PyPI).
+
+## 6. After PyPI shows the release: switch installs back
+
+PyPI 4.0.0 has no `apyrobo mcp`, so until a newer release is on PyPI the pages
+below install from GitHub (`git+https://github.com/apyrobo/Apyrobo`). Once
+`pip index versions apyrobo` shows the new version, change each one back to
+`pip install apyrobo` (or `uvx apyrobo mcp …` in place of
+`uvx --from git+https://github.com/apyrobo/Apyrobo apyrobo mcp …`), and drop
+the sentence that explains why the page installs from GitHub:
+
+- `README.md`
+- `ROADMAP.md`
+- `llms.txt`
+- `demos/drone_survey/README.md`
+- `docs/QUICKSTART.md`
+- `docs/TURTLEBOT4.md`
+- `docs/adapter_authoring.md`
+- `docs/conformance.md`
+- `docs/conformance_results.md`
+- `docs/first-real-robot.md`
+- `docs/mcp.md`
+- `docs/quickstart_5min.md`
+- `docs/skill_packaging.md`
+
+Then flip `INSTALL_MARKERS` in `tests/test_docs_install_guard.py` to the PyPI
+form and update the page tests that check for the git form
+(`git grep -l "git+https://github.com/apyrobo/Apyrobo" tests/`). `apyrobo mcp
+config` needs no change: it prints the PyPI form by itself for installs at or
+above `FIRST_PYPI_MCP_RELEASE` in `apyrobo/mcp_clients.py`. `CHANGELOG.md`
+keeps its old lines; they describe what shipped.
+
+`tests/test_releasing_after_release.py` fails if a page in `README.md`,
+`ROADMAP.md`, `llms.txt`, `docs/` or `demos/` carries the git install form and
+is missing from this list.
