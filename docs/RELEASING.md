@@ -98,6 +98,20 @@ the sentence that explains why the page installs from GitHub:
 - `docs/mcp.md`
 - `docs/quickstart_5min.md`
 - `docs/skill_packaging.md`
+- `packaging/mcpb/pyproject.toml`
+
+In `packaging/mcpb/pyproject.toml` (the Claude Desktop bundle) the pinned git
+dependency becomes `"apyrobo>=4.2"` (the new release's version). Set the
+bundle's `version` in `packaging/mcpb/manifest.json` if it should match the
+release. Then build the bundle and attach `apyrobo.mcpb` to the GitHub Release
+by hand (nothing publishes it):
+
+```bash
+npx @anthropic-ai/mcpb validate packaging/mcpb/manifest.json
+npx @anthropic-ai/mcpb pack packaging/mcpb apyrobo.mcpb
+```
+
+Try the packed file in Claude Desktop before attaching it.
 
 Then flip `INSTALL_MARKERS` in `tests/test_docs_install_guard.py` to the PyPI
 form and update the page tests that check for the git form
@@ -106,6 +120,6 @@ config` needs no change: it prints the PyPI form by itself for installs at or
 above `FIRST_PYPI_MCP_RELEASE` in `apyrobo/mcp_clients.py`. `CHANGELOG.md`
 keeps its old lines; they describe what shipped.
 
-`tests/test_releasing_after_release.py` fails if a page in `README.md`,
-`ROADMAP.md`, `llms.txt`, `docs/` or `demos/` carries the git install form and
-is missing from this list.
+`tests/test_releasing_after_release.py` fails if a file in `README.md`,
+`ROADMAP.md`, `llms.txt`, `docs/`, `demos/` or `packaging/` carries the git
+install form and is missing from this list.

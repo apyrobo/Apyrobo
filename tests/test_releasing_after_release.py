@@ -32,10 +32,15 @@ def _pages_with_git_form() -> set[str]:
     pages = [ROOT / "README.md", ROOT / "ROADMAP.md", ROOT / "llms.txt"]
     pages += (ROOT / "docs").rglob("*.md")
     pages += (ROOT / "demos").rglob("*.md")
+    # The Claude Desktop bundle pins apyrobo in its own pyproject.toml.
+    pages += (ROOT / "packaging").rglob("*")
     return {
         p.relative_to(ROOT).as_posix()
         for p in pages
-        if p.is_file() and p != RELEASING and GIT_FORM in p.read_text(encoding="utf-8")
+        if p.is_file()
+        and p != RELEASING
+        and p.suffix in {".md", ".toml", ".json", ".txt", ".py"}
+        and GIT_FORM in p.read_text(encoding="utf-8")
     }
 
 
@@ -53,3 +58,11 @@ def test_step6_names_the_guard_test_and_mcp_config():
     step = _step6()
     assert "tests/test_docs_install_guard.py" in step
     assert "FIRST_PYPI_MCP_RELEASE" in step
+
+
+def test_step6_says_how_to_build_the_claude_desktop_bundle():
+    step = _step6()
+    assert "packaging/mcpb/pyproject.toml" in step
+    assert '"apyrobo>=4.2"' in step
+    assert "npx @anthropic-ai/mcpb pack packaging/mcpb" in step
+    assert "GitHub Release" in step
