@@ -167,9 +167,10 @@ class SafetyPolicy:
         - max_speed: Hard cap on movement speed (m/s)
         - max_angular_speed: Hard cap on rotation speed (rad/s); either
           cap that is not a finite number above 0 raises ``ValueError``
-        - collision_zones: List of rectangular zones the robot cannot enter;
-          a zone with min > max or a bound that is not a number raises
-          ``ValueError``
+        - collision_zones: List of zones the robot cannot enter: rectangles
+          (x_min/x_max/y_min/y_max) or simple polygons ({"points": [[x, y], ...]});
+          a zone with min > max, a bound that is not a number, or a polygon
+          that is not simple raises ``ValueError``
         - allowed_areas: Rectangles a move target must fall in; empty means
           anywhere outside the collision zones
         - human_proximity_limit: Minimum distance to maintain from humans (m)
@@ -204,6 +205,11 @@ class SafetyPolicy:
         for zone in self.collision_zones:
             check_area(zone, "collision zone")
         for area in self.allowed_areas:
+            if isinstance(area, dict) and "points" in area:
+                raise ValueError(
+                    "allowed areas must be rectangles (x_min/x_max/y_min/y_max); "
+                    "polygons are supported for collision zones only"
+                )
             check_area(area, "allowed area")
         self.human_proximity_limit = human_proximity_limit
         self.move_timeout = move_timeout
@@ -274,6 +280,10 @@ _SPAN_TOLERANCE = 1e-9
 
 def describe_area(area: dict[str, Any]) -> str:
     """A zone or allowed area in words: ``'dock' (x 2 to 4, y 2 to 4)``."""
+    if "points" in area:
+        corners = ", ".join(f"({x:g}, {y:g})" for x, y in polygon_points(area))
+        name = area.get("name")
+        return f"'{name}' (polygon {corners})" if name else f"(polygon {corners})"
     bounds = (
         f"(x {area.get('x_min', float('-inf')):g} to "
         f"{area.get('x_max', float('inf')):g}, "
@@ -299,7 +309,12 @@ def check_area(area: Any, what: str = "collision zone") -> None:
     exceed its max. An inverted zone would otherwise block nothing.
     """
     if not isinstance(area, dict):
-        raise ValueError(f"{what} must be a dict of x_min/x_max/y_min/y_max, got {area!r}")
+        raise ValueError(
+            f"{what} must be a dict of x_min/x_max/y_min/y_max or points, got {area!r}"
+        )
+    if "points" in area:
+        _check_polygon(area, what)
+        return
     for key, _ in _BOUND_DEFAULTS:
         if key not in area:
             continue
@@ -323,7 +338,10 @@ def segment_enters_zone(
     ``SafetyEnforcer._point_in_zone``. A start strictly inside the zone is
     never "entering": a robot that is already in a zone may drive out of it.
     A start on the edge may leave, but not drive in across the zone.
+    A polygon zone (``points``) follows the same rules.
     """
+    if "points" in zone:
+        return _segment_enters_polygon(start, end, polygon_points(zone))
     x0, y0 = start
     if (
         zone.get("x_min", float("-inf")) < x0 < zone.get("x_max", float("inf"))
@@ -332,6 +350,148 @@ def segment_enters_zone(
         return False
     span = _clip_segment(start, end, zone)
     return span is not None and span[1] > 0.0
+
+
+# -- Polygon zones ----------------------------------------------------------
+# A collision zone may be {"name"?, "points": [[x, y], ...]}: a simple polygon
+# in the map frame, in metres. Edges count as inside, as for rectangles.
+
+#: A point this close (m) to a polygon edge is on it, so inside the zone.
+_EDGE_TOLERANCE = 1e-9
+
+
+def polygon_points(zone: dict[str, Any]) -> list[tuple[float, float]]:
+    """A polygon zone's corners as floats, without a repeated closing point."""
+    points = [(float(x), float(y)) for x, y in zone["points"]]
+    if len(points) > 1 and points[0] == points[-1]:
+        points.pop()
+    return points
+
+
+def _cross(o: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:
+    return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+
+def _edges(
+    points: list[tuple[float, float]],
+) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    return list(zip(points, points[1:] + points[:1], strict=True))
+
+
+def _on_edge(p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> bool:
+    length = math.hypot(b[0] - a[0], b[1] - a[1])
+    if abs(_cross(a, b, p)) > _EDGE_TOLERANCE * length:
+        return False
+    tol = _EDGE_TOLERANCE
+    return (
+        min(a[0], b[0]) - tol <= p[0] <= max(a[0], b[0]) + tol
+        and min(a[1], b[1]) - tol <= p[1] <= max(a[1], b[1]) + tol
+    )
+
+
+def _strictly_inside_polygon(p: tuple[float, float], points: list[tuple[float, float]]) -> bool:
+    """Even-odd ray cast; a point on an edge is not strictly inside."""
+    inside = False
+    for a, b in _edges(points):
+        if _on_edge(p, a, b):
+            return False
+        if (a[1] > p[1]) != (b[1] > p[1]):
+            x_cross = a[0] + (p[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1])
+            if p[0] < x_cross:
+                inside = not inside
+    return inside
+
+
+def point_in_polygon(p: tuple[float, float], points: list[tuple[float, float]]) -> bool:
+    """True if ``p`` is inside the polygon or on its edge."""
+    return any(_on_edge(p, a, b) for a, b in _edges(points)) or _strictly_inside_polygon(
+        p, points
+    )
+
+
+def _segment_enters_polygon(
+    start: tuple[float, float],
+    end: tuple[float, float],
+    points: list[tuple[float, float]],
+) -> bool:
+    """``segment_enters_zone`` for a polygon: touches it anywhere after the start."""
+    if _strictly_inside_polygon(start, points):
+        return False
+    if point_in_polygon(end, points):
+        return True
+    r = (end[0] - start[0], end[1] - start[1])
+    rr = r[0] * r[0] + r[1] * r[1]
+    if rr == 0:
+        return False
+    for a, b in _edges(points):
+        s = (b[0] - a[0], b[1] - a[1])
+        qp = (a[0] - start[0], a[1] - start[1])
+        denom = r[0] * s[1] - r[1] * s[0]
+        if denom != 0:
+            t = (qp[0] * s[1] - qp[1] * s[0]) / denom
+            u = (qp[0] * r[1] - qp[1] * r[0]) / denom
+            if _SPAN_TOLERANCE < t <= 1.0 and -_SPAN_TOLERANCE <= u <= 1.0 + _SPAN_TOLERANCE:
+                return True
+        elif abs(qp[0] * r[1] - qp[1] * r[0]) <= _EDGE_TOLERANCE * math.sqrt(rr):
+            # Collinear: the edge lies on the line; any overlap after the start counts.
+            t0 = (qp[0] * r[0] + qp[1] * r[1]) / rr
+            t1 = ((b[0] - start[0]) * r[0] + (b[1] - start[1]) * r[1]) / rr
+            if max(t0, t1) > _SPAN_TOLERANCE and min(t0, t1) <= 1.0:
+                return True
+    return False
+
+
+def _segments_touch(
+    a: tuple[float, float], b: tuple[float, float],
+    c: tuple[float, float], d: tuple[float, float],
+) -> bool:
+    """True if closed segments a-b and c-d share any point."""
+    d1, d2 = _cross(c, d, a), _cross(c, d, b)
+    d3, d4 = _cross(a, b, c), _cross(a, b, d)
+    if ((d1 > 0) != (d2 > 0)) and d1 != 0 and d2 != 0 and (
+        (d3 > 0) != (d4 > 0)) and d3 != 0 and d4 != 0:
+        return True
+    return (
+        (d1 == 0 and _on_edge(a, c, d)) or (d2 == 0 and _on_edge(b, c, d))
+        or (d3 == 0 and _on_edge(c, a, b)) or (d4 == 0 and _on_edge(d, a, b))
+    )
+
+
+def _check_polygon(area: dict[str, Any], what: str) -> None:
+    """Raise ``ValueError`` unless ``area["points"]`` is a usable simple polygon."""
+    if any(key in area for key, _ in _BOUND_DEFAULTS):
+        raise ValueError(f"{what} gives both points and x_min/x_max/y_min/y_max; use one form")
+    raw = area["points"]
+    if not isinstance(raw, (list, tuple)):
+        raise ValueError(f"{what} points must be a list of [x, y] pairs, got {raw!r}")
+    for point in raw:
+        if not isinstance(point, (list, tuple)) or len(point) != 2 or not all(
+            isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+            for v in point
+        ):
+            raise ValueError(f"{what} point must be [x, y] with finite numbers, got {point!r}")
+    points = polygon_points(area)
+    if len(set(points)) != len(points):
+        raise ValueError(f"{what} repeats a point: {raw!r}")
+    if len(points) < 3:
+        raise ValueError(f"{what} needs at least 3 distinct points, got {raw!r}")
+    area2 = sum(a[0] * b[1] - b[0] * a[1] for a, b in _edges(points))
+    if area2 == 0:
+        raise ValueError(f"{what} has no area (all points on one line): {raw!r}")
+    edges = _edges(points)
+    n = len(edges)
+    for i in range(n):
+        a, b = edges[i]
+        c = edges[(i + 1) % n][1]
+        if _cross(a, b, c) == 0 and (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (
+            c[1] - b[1]
+        ) < 0:
+            raise ValueError(f"{what} folds back on itself at {b}: {raw!r}")
+        for j in range(i + 2, n):
+            if i == 0 and j == n - 1:
+                continue  # adjacent through the closing edge
+            if _segments_touch(a, b, *edges[j]):
+                raise ValueError(f"{what} edges cross (not a simple polygon): {raw!r}")
 
 
 def _clip_segment(
@@ -1446,7 +1606,9 @@ class SafetyEnforcer:
 
     @staticmethod
     def _point_in_zone(x: float, y: float, zone: dict[str, float]) -> bool:
-        """Check if (x, y) falls inside a rectangular zone."""
+        """Check if (x, y) falls inside a zone, edges included."""
+        if "points" in zone:
+            return point_in_polygon((x, y), polygon_points(zone))
         x_min = zone.get("x_min", float("-inf"))
         x_max = zone.get("x_max", float("inf"))
         y_min = zone.get("y_min", float("-inf"))

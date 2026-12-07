@@ -271,3 +271,103 @@ class TestSelftest:
         assert first == (0.0, 1.0)
         checks = run_checks(build_server(robot_uri="mock://path", no_go_zones=[wall]))
         assert all(c.ok for c in checks), checks
+
+
+# -- Polygon no-go zones -----------------------------------------------------
+
+# A U shape: the notch (x 2..4, y 2..6) is open to the north, the body is not.
+U_ZONE = {
+    "name": "u-bench",
+    "points": [[0, 0], [6, 0], [6, 6], [4, 6], [4, 2], [2, 2], [2, 6], [0, 6]],
+}
+DIAMOND = {"points": [(0, -5), (5, 0), (0, 5), (-5, 0)]}
+
+
+def polygon_guard(*zones: dict) -> SafetyEnforcer:
+    robot = Robot.discover("mock://polygon")
+    guard = SafetyEnforcer(robot, policy=SafetyPolicy(name="poly", collision_zones=list(zones)))
+    return guard
+
+
+class TestPolygonZone:
+    @pytest.mark.parametrize(
+        "x, y, blocked",
+        [
+            (3, 4, False),  # in the notch of the concave shape
+            (3, 7, False),  # north of the notch, outside
+            (1, 4, True),  # in the left arm
+            (5, 1, True),  # in the base
+            (6, 3, True),  # on the outer edge: edges count
+            (3, 2, True),  # on the notch's floor edge
+            (0, 0, True),  # on a corner
+            (8, 9, False),  # beyond the shape, clear line
+        ],
+    )
+    def test_target_inside_concave_polygon(self, x, y, blocked):
+        guard = polygon_guard(U_ZONE)
+        problem = guard.move_problem(x, y, start=(3, 10))
+        if blocked:
+            assert problem is not None and "inside collision zone 'u-bench'" in problem
+        else:
+            assert problem is None
+
+    def test_refused_move_records_the_points(self):
+        guard = polygon_guard(U_ZONE)
+        with pytest.raises(SafetyViolation, match=r"'u-bench' \(polygon \(0, 0\), \(6, 0\)"):
+            guard.move(1, 4)
+        violation = guard.violations[-1]
+        assert violation["type"] == "collision_zone"
+        assert violation["zone"]["points"] == U_ZONE["points"]
+        assert guard.get_position() == (0.0, 0.0)
+
+    @pytest.mark.parametrize(
+        "start, end, expected",
+        [
+            ((3, 10), (3, 3), False),  # straight down into the notch, touching nothing
+            ((-1, 4), (7, 4), True),  # across both arms
+            ((-1, 7), (7, 7), False),  # passes north of the shape
+            ((-1, 6), (7, 6), True),  # runs along the top edges
+            ((2, 8), (2, 3), True),  # slides down the notch wall (collinear edge)
+            ((8, 8), (8, 8), False),  # no movement, outside
+            ((6, 3), (9, 3), False),  # starts on the edge and moves away
+        ],
+    )
+    def test_segment_cases(self, start, end, expected):
+        assert segment_enters_zone(start, end, U_ZONE) is expected
+
+    def test_line_across_a_corner_with_no_vertex_between_its_ends(self):
+        # Both ends outside the diamond; the box from (4, -2) to (4, 2) holds
+        # none of its corners, yet the line cuts across the (5, 0) corner.
+        assert segment_enters_zone((4, -2), (4, 2), DIAMOND)
+        guard = polygon_guard(DIAMOND)
+        problem = guard.move_problem(4, 2, start=(4, -2))
+        assert problem is not None and "crosses collision zone (polygon" in problem
+
+    def test_start_inside_may_leave_but_not_cross_back(self):
+        assert not segment_enters_zone((1, 1), (-3, -3), U_ZONE)
+        assert not segment_enters_zone((1, 4), (3, 4), U_ZONE)  # left arm into the notch
+        guard = polygon_guard(U_ZONE)
+        assert guard.move_problem(-3, -3, start=(1, 1)) is None
+        # Starting on the edge is not inside: crossing the body is refused.
+        assert segment_enters_zone((0, 3), (7, 3), U_ZONE)
+
+    def test_closing_point_may_repeat(self):
+        closed = {"points": [*U_ZONE["points"], U_ZONE["points"][0]]}
+        guard = polygon_guard(closed)
+        assert guard.move_problem(3, 4, start=(3, 10)) is None
+        assert guard.move_problem(1, 4, start=(3, 10)) is not None
+
+    def test_planned_route_through_the_polygon_is_refused(self):
+        guard, _ = planner_guard([(-1, 4), (-1, 8), (7, 8), (7, 4)], zones=(U_ZONE,))
+        guard.move(7, 4)  # around the top: clear
+        assert guard.get_position() == (7.0, 4.0)
+        guard, _ = planner_guard([(0, 8), (-1, 3), (7, 3)], zones=(U_ZONE,))
+        with pytest.raises(SafetyViolation, match="crosses collision zone 'u-bench'"):
+            guard.move(7, 3)
+        assert guard.get_position() == (0.0, 0.0)
+
+    def test_rectangles_and_polygons_mix(self):
+        guard = polygon_guard(ZONE, DIAMOND)
+        assert "x 2 to 4" in guard.move_problem(3, 3, start=(6, 6))
+        assert "polygon" in guard.move_problem(1, 1, start=(9, 9))
+        assert guard.move_problem(9, -9, start=(9, 9)) is None
