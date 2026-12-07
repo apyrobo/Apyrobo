@@ -14,19 +14,14 @@ built now, and the big arcs that come next.
 
 ---
 
-## What we're actually optimizing for
+## What APYROBO is for today
 
-Technical excellence alone does not make a framework influential. The path from "promising architecture" to "the obvious choice" runs through four compounding unlocks — in order:
-
-1. **Production reliability** — Teams won't build on a framework that fails unpredictably around expensive hardware. Failure handling maturity is the hidden prerequisite for trust.
-
-2. **Five-minute success** — Developers decide in the first 10 minutes whether a tool is worth their time. `git clone → docker compose up → working demo` is the bar. Anything slower loses them.
-
-3. **Ecosystem gravity** — Compatibility wins. Every maintained adapter, every integration, every supported simulator is a reason for a new team to pick APYROBO over starting from scratch. Network effects compound from here.
-
-4. **Category ownership** — The goal is for "AI-native robotics orchestration" to be synonymous with APYROBO the way "container orchestration" is synonymous with Kubernetes. That requires killer demos, repeated contextual visibility, and being easy to discover, understand, and discuss online.
-
-The milestones below are ordered by this logic, not by feature priority.
+APYROBO is the safety layer between an AI agent and a robot. `apyrobo mcp`
+gives any MCP client a small set of robot tools and checks every move against
+limits that live outside the model: a speed cap, no-go zones, allowed areas, a
+battery floor. It runs on `mock://` in a minute with no ROS installed, and on
+`ros2://` it sends goals through Nav2, which CI exercises against a TurtleBot3
+in Gazebo ([docs/mcp.md](docs/mcp.md)).
 
 ---
 
@@ -55,14 +50,26 @@ or a simulator on the other, the safety enforcer in between.
 | Status | Item | Description |
 |--------|------|-------------|
 | :white_check_mark: | **`apyrobo mcp`** | MCP server over stdio: `robot_status`, `list_capabilities`, `move_to`, `rotate`, `stop`, `plan_task`, `execute_task`, `safety_report`. Over-limit speeds clamped and reported, no-go targets refused with a readable error, `stop` always allowed. On `main`, not yet in a PyPI release ([docs/mcp.md](docs/mcp.md)) |
-| :white_check_mark: | **One-command try-out** | `uvx --from git+https://github.com/apyrobo/Apyrobo apyrobo mcp` (or `pipx run --spec git+…`), with Claude Code, Claude Desktop and Cursor configs in [docs/mcp.md](docs/mcp.md); `uvx apyrobo mcp` after the next release |
+| :white_check_mark: | **One-command try-out** | `uvx --from git+https://github.com/apyrobo/Apyrobo apyrobo mcp` (or `pipx run --spec git+…`), with configs for nine clients in [docs/mcp.md](docs/mcp.md); `uvx apyrobo mcp` after the next release |
 | :white_check_mark: | **Scripted demo transcript** | [`examples/05_mcp_safety_demo.py`](examples/05_mcp_safety_demo.py) drives a mock:// session over stdio as a client would; its output is committed as [docs/mcp_demo_transcript.md](docs/mcp_demo_transcript.md) and a test fails if they drift apart |
 | :white_check_mark: | **MCP protocol 2026-07-28** | Stateless clients on the newest spec are served (`server/discover`, `tools/list`, `tools/call` with the version in `_meta`, no `initialize`) alongside clients that open with `initialize` (2025-11-25 and earlier); tested against the spec text and, in CI, the official MCP Python SDK client (both eras); not yet with a desktop host on 2026-07-28 |
-| :clipboard: | **Human approval for over-limit moves** | Opt-in: ask the user through MCP elicitation instead of clamping silently; clamp when the client can't ask |
-| :clipboard: | **Real robot over MCP** | `apyrobo mcp --robot ros2://…` driving the TurtleBot3/Nav2 Gazebo stack, with an integration test |
+| :white_check_mark: | **Human approval for every move** | `--confirm-moves` asks the user through MCP elicitation before each motion call, and refuses the move when the client can't ask ([Confirm every move](docs/mcp.md#confirm-every-move)) |
+| :white_check_mark: | **Robot over MCP via Nav2** | `apyrobo mcp --robot ros2://…` sends goals through Nav2; CI drives the TurtleBot3/Nav2 Gazebo stack with it ([On a ROS 2 robot or a Gazebo sim](docs/mcp.md#on-a-ros-2-robot-or-a-gazebo-sim)) |
+| :white_check_mark: | **Audit log** | `--audit-log FILE` writes one JSON line per motion decision, before the move ([Keep an audit log](docs/mcp.md#keep-an-audit-log)) |
+| :white_check_mark: | **Move time limit** | `--max-move-seconds N` stops a move still running after `N` seconds and reports it like a stop ([When the client goes away](docs/mcp.md#when-the-client-goes-away)) |
+| :white_check_mark: | **Client configs** | `apyrobo mcp config <client>` prints the snippet for nine clients, from Claude Desktop to Zed ([Let apyrobo print the snippet](docs/mcp.md#let-apyrobo-print-the-snippet)) |
+| :white_check_mark: | **One server per robot** | A second `apyrobo mcp` on the same robot URI and machine is refused motion with code `robot_in_use` ([Refusal codes](docs/mcp.md#refusal-codes)) |
+| :white_check_mark: | **Agents that also have a shell** | What MCP limits can't stop, and the ROS 2 layers that still hold ([If your agent also has a shell](docs/mcp.md#if-your-agent-also-has-a-shell)) |
 
 **Gate:** someone outside the project drives a robot (sim or real) through
 `apyrobo mcp` and tells us about it.
+
+**Next** (no dates):
+
+- Polygon no-go zones, for walls and rooms that aren't axis-aligned rectangles
+- A worked example with a real LeRobot checkpoint driving `mock://` through the safety enforcer
+- CI on macOS and Windows, where most desktop MCP clients run
+- The next PyPI release, so `uvx apyrobo mcp` works without the git URL
 
 ---
 
