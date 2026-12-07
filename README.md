@@ -486,22 +486,25 @@ The `apyrobo-api` service in that file is the REST gateway
 
 ## Roadmap
 
-The path from pre-alpha to category-defining runs through four compounding unlocks: **trust → developer velocity → ecosystem gravity → discoverability**.
+What's next, without dates:
 
-| Milestone | Unlock | Focus | Status |
-|-----------|--------|-------|--------|
-| **v0.1.0–v3.0.0** | Foundation | Core framework, skill packages, compute profiles, orchestration server | ✅ Done |
-| **v4.0.0–v7.0.0** | Trust → Discoverability | Production hardening, five-minute success, ecosystem integrations, category-defining demos & docs — shipped together as the `4.0.0` package release | ✅ Done |
-| **v8.0.0** | Permanence | The standard protocol — spec **1.0 (frozen)**, conformance suite & badge, TypeScript reference client, RFC governance | 🚧 In progress |
+- **The safety layer, released.** `apyrobo mcp` (speed cap, no-go zones,
+  allowed areas, `--confirm-moves`, audit log) is on `main`; the next PyPI
+  release makes `uvx apyrobo mcp` work without the git URL.
+- **Polygon no-go zones**, for walls and rooms that aren't axis-aligned
+  rectangles.
+- **Agents that also have a shell.** What MCP limits can't stop, and the ROS 2
+  layers that still hold:
+  [If your agent also has a shell](docs/mcp.md#if-your-agent-also-has-a-shell).
+- **A real LeRobot checkpoint** driving `mock://` through the safety enforcer,
+  as a worked example.
 
 > **Milestone numbers are planning labels, not package versions.** The
 > published `apyrobo` package advances by [SemVer](https://semver.org) on its
 > own (PyPI is currently the 4.x line) — see
 > [API_STABILITY.md](API_STABILITY.md) for the guarantees.
 
-See [ROADMAP.md](ROADMAP.md) for what shipped, what's in flight (v8 Phase 3),
-and the four post-v8 arcs — hardware proof, the second implementation, modern
-simulation, fleet-scale operations — each with mentored contribution entry points.
+See [ROADMAP.md](ROADMAP.md) for shipped history, v8 and the longer arcs.
 
 ---
 
