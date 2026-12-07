@@ -1066,7 +1066,8 @@ stays with Nav2's costmaps and the robot's own protection.
 
 The tool list is the fixed one under [Tools](#tools). The server exposes no raw
 ROS topic, service or action call, so a model cannot publish to a topic through
-it.
+it. An agent that also has a terminal can, around this server; see
+[If your agent also has a shell](#if-your-agent-also-has-a-shell).
 
 No-go zones are checked at the target on every adapter. The route is checked
 too where the robot drives a straight line: `mock://`, `gazebo_native://`,
@@ -1132,3 +1133,49 @@ refusal carries the same fields with `steps_completed` 0. Unit-tested on
 Python SDK client receives them, on 2025-11-25 and 2026-07-28
 (`tests/test_mcp_official_client.py`); whether a desktop host shows
 `structuredContent` on an error has not been checked.
+
+### If your agent also has a shell
+
+`apyrobo mcp` limits what reaches the robot through its tools. An agent that
+also has a terminal can run `ros2 topic pub` or an rclpy script that publishes
+to the base's velocity topic or sends a Nav2 or controller goal, and none of
+that passes through this server or any other MCP server. What can still hold is
+the ROS 2 graph itself. We have not tested these layers in CI; the links are
+the ROS 2 and Nav2 docs they come from.
+
+- **SROS2 access control.** Give the agent's process its own enclave whose
+  permissions do not allow publishing on the base's velocity topic or calling
+  the actions you want to keep from it. Grants end in `<default>DENY</default>`
+  ([access controls tutorial](https://docs.ros.org/en/jazzy/Tutorials/Advanced/Security/Access-Controls.html)),
+  and an action is callable only if the policy lists it under
+  `<actions call="ALLOW">` ([sros2 permissions template](https://github.com/ros2/sros2/blob/rolling/sros2/sros2/policy/templates/dds/permissions.xsl)).
+- **It holds only if the robot's nodes run secured.** Security is off unless
+  `ROS_SECURITY_ENABLE=true`, and by default a node whose security files are
+  missing still starts, without security
+  ([about security](https://docs.ros.org/en/jazzy/Concepts/Intermediate/About-Security.html)).
+  Set `ROS_SECURITY_STRATEGY=Enforce` on every robot-side node. Secured
+  participants "will not communicate with participants that don't"
+  ([design](https://design.ros2.org/articles/ros2_dds_security.html)), so an
+  agent that starts without security sees nothing. Run the agent as a user that
+  cannot read the keystore: whoever can read an enclave's `key.pem` can run as
+  that enclave (same design page).
+- **`ROS_DOMAIN_ID` separates, it does not guard.** Nodes on one domain "can
+  freely discover and send messages to each other"
+  ([about domain ID](https://docs.ros.org/en/jazzy/Concepts/Intermediate/About-Domain-ID.html)),
+  and any process can set its own. Use it against crosstalk, not to keep an
+  agent out.
+- **Nav2's collision monitor and velocity smoother limit what passes through
+  them.** The collision monitor "acts as a filter for the cmd_vel messages from
+  the controller", reading `cmd_vel_in_topic` and writing `cmd_vel_out_topic`
+  ([tutorial](https://docs.nav2.org/jazzy/tutorials/general_tutorials/using_collision_monitor/using_collision_monitor/),
+  [parameters](https://docs.nav2.org/jazzy/configuration_and_development/configuration_guide/core_servers/collision_monitor/configuring_collision_monitor_node/));
+  the velocity smoother caps `max_velocity` on the commands it smooths
+  ([parameters](https://docs.nav2.org/jazzy/configuration_and_development/configuration_guide/core_servers/configuring_velocity_smoother/)).
+  As we read that design, a message published straight to the base's input
+  topic skips both, so pair them with an SROS2 rule that keeps the agent off
+  that topic.
+- **A keepout mask** from `apyrobo mcp keepout` (see
+  [Write a Nav2 keepout mask](#write-a-nav2-keepout-mask)) holds for Nav2's own
+  planning and driving, not for velocity commands sent around Nav2.
+
+None of these is a certified safety system. Keep the hardware e-stop.
