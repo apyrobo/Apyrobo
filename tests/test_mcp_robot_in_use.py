@@ -5,6 +5,7 @@ server at a time on a machine, for robots outside the process.
 """
 from __future__ import annotations
 
+import gc
 import os
 import subprocess
 import sys
@@ -126,7 +127,11 @@ def test_released_lock_lets_the_other_server_drive(uri):
 
 
 def test_confirm_moves_does_not_ask_when_another_server_drives(uri):
-    make(uri).handle(call("move_to", x=1.0, y=0.0))
+    # Keep the first server referenced: once it is garbage collected its lock
+    # goes with it, and the second server would be free to drive.
+    first = make(uri)
+    first.handle(call("move_to", x=1.0, y=0.0))
+    gc.collect()
     second = make(uri, confirm_moves=True)
     assert second.toolbox.confirmation_prompt("move_to", {"x": 2.0, "y": 0.0}) is None
 
