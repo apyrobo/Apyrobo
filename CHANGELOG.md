@@ -49,6 +49,11 @@ Each line links the docs that back it.
   on 127.0.0.1 by default. Details under Fixed and Changed below.
 
 ### Added
+- docs/mcp.md: "If your agent also has a shell" says plainly that an agent
+  with a terminal can reach the robot around any MCP server, and lists the
+  ROS 2 layers that can still hold (SROS2 access control run in Enforce mode,
+  Nav2's collision monitor and velocity smoother, a keepout mask), each linked
+  to the ROS 2 or Nav2 docs. Not tested in CI.
 - `apyrobo conformance <target>` checks a capability adapter (`mock://bot`),
   a WebSocket server (`ws://host:8765`) or a spawned stdio server
   (`stdio:'apyrobo serve'`) against the APYROBO spec and can write a JSON

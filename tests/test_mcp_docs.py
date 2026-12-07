@@ -314,3 +314,40 @@ def test_the_zed_block_matches_mcp_config(monkeypatch):
     assert documented["env"] == printed["env"] == {}
     assert _without_uvx_source(documented["args"]) == _without_uvx_source(printed["args"])
     assert "zed: open settings file" in _doc()
+
+
+def _section(text: str, heading: str) -> str:
+    start = text.index(heading)
+    rest = text[start + len(heading):]
+    nxt = re.search(r"^#{1,3} ", rest, flags=re.M)
+    return rest[: nxt.start()] if nxt else rest
+
+
+def test_every_nav2_docs_link_uses_the_jazzy_form():
+    # The old docs.nav2.org/configuration/packages/... URLs now 404.
+    links = re.findall(r"https://docs\.nav2\.org/[^\s)>\"]*", _doc())
+    assert links, "expected docs.nav2.org links in docs/mcp.md"
+    stale = [link for link in links if not link.startswith("https://docs.nav2.org/jazzy/")]
+    assert not stale, f"docs.nav2.org links without /jazzy/: {stale}"
+
+
+def test_the_shell_section_is_honest_about_what_it_covers():
+    text = _doc()
+    section = " ".join(_section(text, "### If your agent also has a shell").split())
+    # It must say the server cannot bound a shell, and that CI does not test these layers.
+    assert "none of that passes through this server or any other MCP server" in section
+    assert "We have not tested these layers in CI" in section
+    assert "None of these is a certified safety system." in section
+    # Every claim carries a first-party link.
+    hosts = (
+        "docs.ros.org/en/jazzy/",
+        "design.ros2.org/",
+        "github.com/ros2/sros2/",
+        "docs.nav2.org/jazzy/",
+    )
+    for host in hosts:
+        assert f"https://{host}" in section, host
+    # The guarantee section points readers at it, and its keepout link resolves.
+    assert "(#if-your-agent-also-has-a-shell)" in text
+    assert "(#write-a-nav2-keepout-mask)" in section
+    assert "### Write a Nav2 keepout mask" in text
