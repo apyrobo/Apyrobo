@@ -305,6 +305,22 @@ class TestSensorQos:
 # ===========================================================================
 
 class TestROS2NodeManager:
+    @pytest.fixture
+    def rclpy(self, monkeypatch):
+        """A fresh rclpy for each test, patched where the bridge looks it up.
+
+        The module-level rclpy mock is shared by the whole session: its
+        create_node / MultiThreadedExecutor return values and its call
+        records persist across tests, and the bridge may have bound another
+        file's rclpy mock at import (sys.modules.setdefault). Asserting call
+        counts on it made these tests depend on what ran before them.
+        """
+        fresh = MagicMock()
+        fresh.create_node.side_effect = lambda *a, **k: MagicMock()
+        fresh.executors.MultiThreadedExecutor.side_effect = lambda *a, **k: MagicMock()
+        monkeypatch.setattr(bridge_module, "rclpy", fresh)
+        return fresh
+
     def test_get_node_without_ros2_raises(self):
         original = bridge_module._HAS_ROS2
         bridge_module._HAS_ROS2 = False
@@ -314,38 +330,36 @@ class TestROS2NodeManager:
         finally:
             bridge_module._HAS_ROS2 = original
 
-    def test_get_node_creates_singleton(self):
-        _rclpy_mock.ok.return_value = False
-        executor_inst = MagicMock()
-        _rclpy_mock.executors.MultiThreadedExecutor.return_value = executor_inst
+    def test_get_node_creates_singleton(self, rclpy):
+        rclpy.ok.return_value = False
 
         node = _ROS2NodeManager.get_node()
-        _rclpy_mock.init.assert_called()
+        rclpy.init.assert_called_once()
         assert node is _ROS2NodeManager._node
 
         # Second call returns same node without re-init
-        _rclpy_mock.init.reset_mock()
         node2 = _ROS2NodeManager.get_node()
-        _rclpy_mock.init.assert_not_called()
+        rclpy.init.assert_called_once()
+        rclpy.create_node.assert_called_once()
         assert node2 is node
 
-    def test_get_node_skips_init_when_rclpy_already_ok(self):
-        _rclpy_mock.ok.return_value = True
+    def test_get_node_skips_init_when_rclpy_already_ok(self, rclpy):
+        rclpy.ok.return_value = True
         _ROS2NodeManager.get_node()
-        _rclpy_mock.init.assert_not_called()
+        rclpy.init.assert_not_called()
 
-    def test_shutdown_cleans_up(self):
-        _rclpy_mock.ok.return_value = False
+    def test_shutdown_cleans_up(self, rclpy):
+        rclpy.ok.return_value = False
         _ROS2NodeManager.get_node()
         executor = _ROS2NodeManager._executor
         node = _ROS2NodeManager._node
 
-        _rclpy_mock.ok.return_value = True
+        rclpy.ok.return_value = True
         _ROS2NodeManager.shutdown()
 
         executor.shutdown.assert_called_once()
         node.destroy_node.assert_called_once()
-        _rclpy_mock.shutdown.assert_called()
+        rclpy.shutdown.assert_called_once()
         assert _ROS2NodeManager._instance is None
 
     def test_shutdown_with_nothing_initialized(self):
