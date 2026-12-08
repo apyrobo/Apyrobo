@@ -8,7 +8,12 @@ import pytest
 
 from apyrobo.config import ApyroboConfig
 from apyrobo.core.robot import Robot
-from apyrobo.safety.enforcer import SafetyEnforcer, SafetyPolicy, SafetyViolation
+from apyrobo.safety.enforcer import (
+    FormalConstraintExporter,
+    SafetyEnforcer,
+    SafetyPolicy,
+    SafetyViolation,
+)
 
 ZONE = {"x_min": 0, "x_max": 2, "y_min": 0, "y_max": 2}
 NUM = "must be a number"
@@ -133,3 +138,14 @@ def test_valid_polygon_zone_is_kept_and_blocks():
         guard.move(2, 1)
     guard.move(0, 3)  # beside the wedge, on a line that never touches it
     assert guard.get_position() == (0.0, 3.0)
+
+
+@pytest.mark.parametrize("export", ["to_tlaplus", "to_uppaal"])
+def test_formal_export_refuses_polygon_zone(export):
+    # Read as x/y bounds, a polygon would export as the whole plane or a point.
+    zone = {"name": "wedge", "points": [(1, 0), (4, 0), (1, 3)]}
+    exporter = FormalConstraintExporter(SafetyPolicy(name="t", collision_zones=[ZONE, zone]))
+    with pytest.raises(ValueError, match="'wedge'.*rectangle zones only"):
+        getattr(exporter, export)()
+    rectangles_only = FormalConstraintExporter(SafetyPolicy(name="t", collision_zones=[ZONE]))
+    assert getattr(rectangles_only, export)()  # rectangles still export

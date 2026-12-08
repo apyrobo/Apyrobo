@@ -1656,8 +1656,19 @@ class FormalConstraintExporter:
     def __init__(self, policy: SafetyPolicy) -> None:
         self._policy = policy
 
+    def _rectangle_zones(self) -> None:
+        # Both formats describe zones as x/y bounds. A polygon read as bounds
+        # would export as the whole plane (TLA+) or a point (UPPAAL).
+        for zone in self._policy.collision_zones:
+            if "points" in zone:
+                raise ValueError(
+                    f"collision zone {describe_area(zone)} is a polygon; the TLA+ and "
+                    "UPPAAL exports support rectangle zones only"
+                )
+
     def to_tlaplus(self) -> str:
         """Generate a TLA+ specification from the safety policy."""
+        self._rectangle_zones()
         p = self._policy
         zones_tla = "{"
         for i, z in enumerate(p.collision_zones):
@@ -1746,6 +1757,7 @@ SafetyInvariant ==
 
     def to_uppaal(self) -> str:
         """Generate a UPPAAL timed automaton XML from the safety policy."""
+        self._rectangle_zones()
         p = self._policy
         zones_xml = ""
         for i, z in enumerate(p.collision_zones):
