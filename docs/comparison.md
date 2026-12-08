@@ -10,7 +10,7 @@ If you want a model (through MCP) to drive a robot, these are the projects we
 know of that sit between the model and ROS. Each cell is what the project's own
 README or code states at the commit named, read 18 November 2026
 (rde-mcp-ros-2: 24 November 2026; Nav2 MCP Server and Amazing ROS 2 MCP:
-30 November 2026, raw-calls column included); "not stated"
+30 November 2026, raw-calls column included; mjguard: 8 December 2026); "not stated"
 means we could not find it there. The raw-calls column was read from each
 project's tool list in its code, at the same commits, on 25 November 2026.
 Open an issue if a row has gone stale.
@@ -26,12 +26,14 @@ Open an issue if a row has gone stale.
 | [rde-mcp-ros-2](https://github.com/ranch-hand-robotics/rde-mcp-ros-2) by Ranch Hand Robotics (a29277e; [PyPI](https://pypi.org/project/rde-mcp-ros-2/) 1.0.1) | Any ROS 2 graph: "30+ tools" for nodes, topics (including publish), services, parameters (including set), actions (including send goal), bags, launch files, lifecycle | "Humble, Iron, Jazzy, or later" | None stated; we found no speed, zone, stop, confirmation, read-only or audit option in its README or server code | Yes: `publish_to_topic`, `call_service`, `send_action_goal`, also `set_parameter`, `launch_file`, `run_package_executable` (`src/rde_mcp_ros2/server.py`) | CI builds the package and runs `twine check`; the README says "Run tests (when available)" | MIT |
 | [Nav2 MCP Server](https://github.com/ajtudela/nav2_mcp_server) (7cf6321) | Mobile robots running Nav2: navigate to a pose, follow waypoints, spin, back up, drive on a heading, dock and undock, costmaps, Nav2 lifecycle | ROS 2 Jazzy (README badge; CI container `ros:jazzy-ros-base-noble`) | Back-up and drive-on-heading requests outside 0.01 to 10 m or 0.01 to 1.0 m/s are refused, and at most 100 waypoints (`config.py`); navigation speed is whatever Nav2's controller is set to; no zones, confirmation or audit stated | No: fixed Nav2 tools only, from `navigate_to_pose` to `nav2_lifecycle` (`src/nav2_mcp_server/tools.py`) | Unit tests with mocked ROS interfaces, run in CI in `ros:jazzy-ros-base-noble`; hardware not stated | Apache-2.0 |
 | [Amazing ROS 2 MCP](https://github.com/proxi666/amazing-ros2-mcp) (69c7aca) | Any ROS 2 graph through native `rclpy`, no rosbridge: topics, services, actions, nodes, parameters, camera images, Nav2 goals and waypoints | ROS 2; the README's examples source Humble; supported distros not stated | `/cmd_vel` values clamped (defaults 1.0 m/s linear x, 1.5 rad/s angular z), a topic blocklist and a dry-run mode, set by editing `config.py`; all three apply to `publish_message` only, not to `call_service` or `send_action_goal` (`core/node.py`); confirmation and audit not stated | Yes: `publish_message` to any topic, `call_service`, `send_action_goal` (`src/amazing_ros2_mcp/tools/`) | No tests or CI in the repository at that commit | Apache-2.0 |
+| [mjguard](https://github.com/SamKo88927/mjguard) (55f15b6; [PyPI](https://pypi.org/project/mjguard/) 0.6.0) | Robot arms with a MuJoCo model: 13 MuJoCo Menagerie presets or "your own robot.toml" | Not ROS: it ships "the MuJoCo simulator transport"; "A real arm needs a transport for its driver" | "every waypoint" checked in the model before anything moves: joint ranges, collisions, floor and obstacle clearance, self-clearance, "An optional workspace box for the tool point"; `--require-confirmation` makes every motion tool only preview until `execute`, and a `preview_sequence` of up to 10 steps is "one preview and one approval"; "Dynamics (speed, torque, payload) are not checked; the envelope is geometric"; audit not stated | No: fixed tools from `get_state` and `move_to` to `stop`, `execute` and `preview_sequence`, and no ROS (`src/mjguard/server.py`) | CI runs every preset "end to end with its own servos under gravity" in simulation; "These are simulated servos; a real arm needs its own measurement" | Apache-2.0 |
 
 A server with raw calls lets any text that reaches the model publish to any
 topic, call any service or send any action goal the robot exposes, so check
 whether yours has an allowlist or a read-only mode.
 
-In short: for an arm, look at armguard-mcp. For full access to any topic or
+In short: for an arm on ROS 2, look at armguard-mcp; for an arm you have a
+MuJoCo model of, mjguard. For full access to any topic or
 service, ros-mcp-server, WiseVision's ros2_mcp, rde-mcp-ros-2 or Amazing ROS 2 MCP.
 For Nav2's own actions as fixed tools, Nav2 MCP Server. For a mobile base where the model
 must stay inside speed limits and zones you set, APYROBO, and you can try those
@@ -54,6 +56,21 @@ To use both, let OpenRUA explore and read the graph, and send motion through
 `apyrobo mcp` from a client session with no shell on the robot's ROS 2 network. APYROBO cannot bound an
 agent that has a shell: its limits apply only to moves sent through
 `apyrobo mcp`.
+
+### Not open source: MoveIt Pro's MCP server
+
+PickNik's MoveIt Pro, a commercial product whose source is not public, has its
+own [MCP server](https://docs.picknik.ai/how_to/programmatic_sdks/mcp_server/)
+(docs version 10, read 8 December 2026): "This feature requires MoveIt Pro
+version 10.2 or newer." It runs over local stdio, stdio over SSH, or
+authenticated HTTPS; an agent can list MoveIt Pro Objectives and, in a stdio
+session on the host, create and run them: "`run_objective` and `orchestrate`
+can move the robot". On approval
+its docs say: "Configure your AI client's tool approvals before allowing
+Objective execution: clients may auto-approve calls, and the server adds no
+confirmation prompt." On stopping: "`cancel_objective` is best effort, not an
+emergency stop." We found no speed or zone limit stated for the MCP server
+itself on that page.
 
 ---
 
