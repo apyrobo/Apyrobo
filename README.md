@@ -491,8 +491,6 @@ What's next, without dates:
 - **The safety layer, released.** `apyrobo mcp` (speed cap, no-go zones,
   allowed areas, `--confirm-moves`, audit log) is on `main`; the next PyPI
   release makes `uvx apyrobo mcp` work without the git URL.
-- **Polygon no-go zones**, for walls and rooms that aren't axis-aligned
-  rectangles.
 - **Agents that also have a shell.** What MCP limits can't stop, and the ROS 2
   layers that still hold:
   [If your agent also has a shell](docs/mcp.md#if-your-agent-also-has-a-shell).
