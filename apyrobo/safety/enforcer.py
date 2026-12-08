@@ -368,6 +368,35 @@ def polygon_points(zone: dict[str, Any]) -> list[tuple[float, float]]:
     return points
 
 
+def zone_bounds(zone: dict[str, Any]) -> tuple[float, float, float, float]:
+    """``x_min, y_min, x_max, y_max`` of a rectangle, or of a polygon's corners."""
+    if "points" in zone:
+        xs, ys = zip(*polygon_points(zone), strict=True)
+        return min(xs), min(ys), max(xs), max(ys)
+    return (
+        float(zone["x_min"]), float(zone["y_min"]),
+        float(zone["x_max"]), float(zone["y_max"]),
+    )
+
+
+def zone_inner_point(zone: dict[str, Any]) -> tuple[float, float]:
+    """A point strictly inside the zone: a rectangle's centre, or for a polygon
+    (which may be concave, so its centre may lie outside) the middle of the first
+    stretch inside it along a line between its two lowest corner heights."""
+    if "points" not in zone:
+        x_min, y_min, x_max, y_max = zone_bounds(zone)
+        return (x_min + x_max) / 2, (y_min + y_max) / 2
+    points = polygon_points(zone)
+    low, next_low = sorted({y for _, y in points})[:2]
+    y = (low + next_low) / 2  # no corner lies at this height
+    xs = sorted(
+        a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1])
+        for a, b in _edges(points)
+        if (a[1] > y) != (b[1] > y)
+    )
+    return (xs[0] + xs[1]) / 2, y
+
+
 def _cross(o: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:
     return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
 

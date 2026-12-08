@@ -160,7 +160,7 @@ from apyrobo import SafetyPolicy
 | `name` | `str` | `"default"` | Policy name |
 | `max_speed` | `float` | `1.5` | Speed cap (m/s); must be finite and above 0, else `ValueError` |
 | `max_angular_speed` | `float` | `2.0` | Angular speed cap (rad/s); must be finite and above 0, else `ValueError` |
-| `collision_zones` | `list[dict]` | `[]` | No-go rectangles (`x_min`, `x_max`, `y_min`, `y_max`; a bound left out is open); `ValueError` if min > max or a bound is not a number |
+| `collision_zones` | `list[dict]` | `[]` | No-go rectangles (`x_min`, `x_max`, `y_min`, `y_max`; a bound left out is open) or simple polygons (`points`: `[[x, y], ...]`); `ValueError` if min > max, a bound is not a number, or a polygon is not simple |
 | `human_proximity_limit` | `float` | `0.5` | Min human distance (m) |
 | `move_timeout` | `float` | `120.0` | Auto-stop after (s) |
 | `watchdog_tolerance` | `float` | `2.0` | Max odometry divergence (m): how far the robot may fall back from its closest approach to the commanded position before the watchdog stops it. A robot still driving toward a distant goal is not stopped. The watchdog checks every `watchdog_interval` (2 s) after a move until `stop()`, `cancel()` or `disconnect()`, or until the enforcer is no longer referenced and its `move_timeout` has passed |

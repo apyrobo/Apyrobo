@@ -17,7 +17,9 @@ robot, so CI does not run them.
 ## 1. Find your coordinates in the map frame
 
 No-go zones and allowed areas are axis-aligned rectangles in metres, in the map
-frame: goals go to Nav2 in `map`, and Nav2's route comes back in it.
+frame (a no-go zone in a `--policy-file` may also be a polygon,
+`points: [[x, y], ...]`): goals go to Nav2 in `map`, and Nav2's route comes
+back in it.
 
 Check `position_frame` in `robot_status`. On `ros2://` the position comes from
 the map-to-base transform when TF has a fresh one, and the field says `map`. If

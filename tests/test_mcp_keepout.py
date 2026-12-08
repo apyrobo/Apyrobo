@@ -144,3 +144,35 @@ def test_cli_errors_are_one_readable_line(tmp_path):
     assert no_folder.returncode == 1
     assert no_folder.stderr.startswith("Error: ")
     assert "Traceback" not in no_folder.stderr
+
+
+def test_a_polygon_zone_marks_the_pixels_it_touches_and_no_others(tmp_path):
+    # An L shape: a rectangle drawn over its bounding box would black out the
+    # free square at (1..2, 1..2).
+    shape = {"name": "L", "points": [[0, 0], [2, 0], [2, 1], [1, 1], [1, 2], [0, 2]]}
+    mask = build_mask([shape], resolution=0.5)
+    _, yaml_path = write_mask(mask, tmp_path)
+    cells = black_cells(yaml_path)
+    assert cells == {
+        (0, 0), (0.5, 0), (1, 0), (1.5, 0), (0, 0.5), (0.5, 0.5), (1, 0.5), (1.5, 0.5),
+        (0, 1), (0.5, 1), (0, 1.5), (0.5, 1.5),
+    }
+
+
+def test_a_polygon_is_grown_not_shrunk_and_a_square_matches_its_rectangle(tmp_path):
+    # A triangle whose slope cuts through pixels: every pixel it touches is black.
+    tri = {"points": [[0, 0], [1.2, 0], [0, 1.2]]}
+    mask = build_mask([tri], resolution=0.5)
+    _, yaml_path = write_mask(mask, tmp_path)
+    assert black_cells(yaml_path) == {(0, 0), (0.5, 0), (1, 0), (0, 0.5), (0.5, 0.5), (0, 1)}
+    square = {"points": [[0.1, 0.1], [2.3, 0.1], [2.3, 1.7], [0.1, 1.7]]}
+    assert build_mask([square], 0.05).rows == build_mask([zone(0.1, 0.1, 2.3, 1.7)], 0.05).rows
+
+
+def test_cli_draws_a_policy_file_polygon(tmp_path):
+    policy = tmp_path / "p.yaml"
+    policy.write_text("no_go_zones:\n  - {name: wedge, points: [[0, 0], [1, 0], [0, 1]]}\n")
+    out = tmp_path / "maps"
+    result = run_cli("--policy-file", str(policy), "--out", str(out), "--resolution", "0.5")
+    assert result.returncode == 0, result.stderr
+    assert black_cells(out / "keepout_mask.yaml") == {(0, 0), (0.5, 0), (0, 0.5)}

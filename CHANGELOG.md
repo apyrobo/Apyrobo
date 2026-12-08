@@ -53,8 +53,15 @@ Each line links the docs that back it.
   `SafetyEnforcer.add_collision_zone()` accept `{"name": ..., "points": [[x, y], ...]}`
   (a simple polygon, 3 or more corners, map frame, metres) next to rectangles. Targets
   and straight or planned routes are checked against it like a rectangle, edges
-  included; a polygon that crosses itself is refused. Allowed areas, dynamic zones,
-  policy files and `apyrobo mcp` stay rectangle-only for now.
+  included; a polygon that crosses itself is refused. Allowed areas and dynamic
+  zones stay rectangle-only.
+- Polygon no-go zones in policy files: `apyrobo mcp --policy-file` takes
+  `{name: ..., points: [[x, y], ...]}` under `no_go_zones`, the server's
+  instructions and refusals list the polygon's corners, `apyrobo mcp selftest`
+  checks a point inside the shape (also for concave ones), and
+  `apyrobo mcp keepout` draws it into the Nav2 mask, blacking every pixel the
+  polygon touches. `examples/policies/home_stairs.yaml` adds a tilted kitchen
+  island. `--no-go`, `--allow-area` and allowed areas stay rectangles.
 - docs/mcp.md: "If your agent also has a shell" says plainly that an agent
   with a terminal can reach the robot around any MCP server, and lists the
   ROS 2 layers that can still hold (SROS2 access control run in Enforce mode,

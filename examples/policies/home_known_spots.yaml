@@ -7,7 +7,8 @@
 #
 # How the checks work (read this before you rely on it):
 #   - Every zone and area is an axis-aligned rectangle in the robot's map frame,
-#     in metres. Circles, polygons and rotated rectangles are not supported.
+#     in metres. A no-go zone may also be a polygon (points: a list of [x, y]
+#     corners); allowed areas are rectangles only. Circles are not supported.
 #   - A move is refused when its TARGET point is inside a no-go zone, or outside
 #     every allowed area. On adapters that drive straight (mock://,
 #     gazebo_native://, mujoco://, ros2:// without Nav2) it is also refused when

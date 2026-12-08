@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from apyrobo.mcp_server import build_server, load_policy_file
+from apyrobo.safety.enforcer import zone_inner_point
 
 POLICY_DIR = Path(__file__).resolve().parent.parent / "examples" / "policies"
 POLICIES = sorted(POLICY_DIR.glob("*.yaml"))
@@ -22,7 +23,7 @@ def call(server, name, arguments=None):
 
 
 def zone_center(zone):
-    return (zone["x_min"] + zone["x_max"]) / 2, (zone["y_min"] + zone["y_max"]) / 2
+    return zone_inner_point(zone)
 
 
 def test_four_example_policies_ship():
@@ -39,9 +40,11 @@ def test_example_loads_with_named_zones_and_limits(path):
     assert 0 < cfg["max_speed"] < 1.0
     assert cfg["max_angular_speed"] > 0
     assert any("name" in z for z in cfg["no_go_zones"])
-    # Each file explains the rectangle-only, target-only behaviour.
+    # Each file explains the zone shapes and the target-only behaviour.
     text = path.read_text()
     assert "axis-aligned rectangle" in text
+    assert "polygon (points:" in text
+    assert "polygons are not supported" not in text
     assert "TARGET point" in text
 
 
@@ -111,3 +114,26 @@ def test_home_known_spots_keeps_moves_in_the_named_rooms():
     # stop is always allowed.
     res = call(srv, "stop")
     assert not res.get("isError"), res
+
+
+def test_home_stairs_polygon_zone_refuses_inside_and_allows_beside():
+    path = POLICY_DIR / "home_stairs.yaml"
+    cfg = load_policy_file(path)
+    island = next(z for z in cfg["no_go_zones"] if z["name"] == "kitchen-island")
+    assert island["points"] == [[1.0, -3.0], [3.0, -2.0], [2.5, -1.0], [0.5, -2.0]]
+    srv = build_server(policy_file=path)
+    # Inside the island's bounding box but outside the tilted shape: allowed,
+    # by a route that goes around it.
+    for x, y in [(3.5, 0.0), (2.9, -2.9)]:
+        res = call(srv, "move_to", {"x": x, "y": y})
+        assert not res.get("isError"), res
+    # The straight line back to the dock cuts across the island: refused.
+    res = call(srv, "move_to", {"x": 0.0, "y": 0.0})
+    assert res["isError"] is True
+    assert "crosses collision zone 'kitchen-island'" in res["content"][0]["text"]
+    # Inside the shape: refused, and the refusal names the corners.
+    res = call(srv, "move_to", {"x": 1.8, "y": -2.0})
+    assert res["isError"] is True
+    text = res["content"][0]["text"]
+    assert "kitchen-island" in text
+    assert "polygon (1, -3), (3, -2), (2.5, -1), (0.5, -2)" in text
