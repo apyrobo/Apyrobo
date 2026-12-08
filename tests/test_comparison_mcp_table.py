@@ -184,3 +184,11 @@ def test_moveit_pro_section_names_version_and_quotes_its_limits() -> None:
     assert "10.2 or newer" in section
     assert "the server adds no\nconfirmation prompt" in section
     assert "best effort, not an\nemergency stop" in section
+
+
+def test_apyrobo_limits_cell_says_no_go_zones_can_be_polygons() -> None:
+    row = _table_rows()[0]
+    limits = row.split(" | ")[3]
+    assert "rectangular no-go zones" not in limits
+    assert "polygons in a `--policy-file`" in limits
+    assert "rectangular allowed areas" in limits
