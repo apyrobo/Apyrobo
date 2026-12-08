@@ -504,8 +504,7 @@ def _check_polygon(area: dict[str, Any], what: str) -> None:
         raise ValueError(f"{what} repeats a point: {raw!r}")
     if len(points) < 3:
         raise ValueError(f"{what} needs at least 3 distinct points, got {raw!r}")
-    area2 = sum(a[0] * b[1] - b[0] * a[1] for a, b in _edges(points))
-    if area2 == 0:
+    if all(_cross(points[0], points[1], p) == 0 for p in points[2:]):
         raise ValueError(f"{what} has no area (all points on one line): {raw!r}")
     edges = _edges(points)
     n = len(edges)
@@ -521,6 +520,8 @@ def _check_polygon(area: dict[str, Any], what: str) -> None:
                 continue  # adjacent through the closing edge
             if _segments_touch(a, b, *edges[j]):
                 raise ValueError(f"{what} edges cross (not a simple polygon): {raw!r}")
+    if sum(a[0] * b[1] - b[0] * a[1] for a, b in edges) == 0:
+        raise ValueError(f"{what} has no area: {raw!r}")
 
 
 def _clip_segment(

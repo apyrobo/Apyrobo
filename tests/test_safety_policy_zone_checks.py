@@ -106,6 +106,9 @@ BAD_POLYGONS = [
     pytest.param({"points": [[0, 0], [1, 0], [0, 0], [0, 1]]}, "repeats a point", id="repeat"),
     pytest.param({"points": [[0, 0], [1, 1], [2, 2]]}, "no area", id="collinear"),
     pytest.param({"points": [[0, 0], [4, 2], [4, 0], [0, 3]]}, "edges cross", id="bowtie"),
+    pytest.param(
+        {"points": [[0, 0], [1, 1], [1, 0], [0, 1]]}, "edges cross", id="bowtie-zero-area"
+    ),
     pytest.param({"points": [[0, 0], [4, 0], [2, 0], [2, 2]]}, "folds back", id="spike"),
     pytest.param({"points": [[0, 0], [1, math.nan], [0, 1]]}, "finite numbers", id="nan"),
     pytest.param({"points": [[0, 0], [1, 0], ["0", 1]]}, "finite numbers", id="string"),
