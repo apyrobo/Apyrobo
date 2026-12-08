@@ -8,7 +8,12 @@ import pytest
 
 from apyrobo.config import ApyroboConfig
 from apyrobo.core.robot import Robot
-from apyrobo.safety.enforcer import SafetyEnforcer, SafetyPolicy, SafetyViolation
+from apyrobo.safety.enforcer import (
+    FormalConstraintExporter,
+    SafetyEnforcer,
+    SafetyPolicy,
+    SafetyViolation,
+)
 
 ZONE = {"x_min": 0, "x_max": 2, "y_min": 0, "y_max": 2}
 NUM = "must be a number"
@@ -93,3 +98,54 @@ def test_config_file_with_inverted_zone_is_refused(tmp_path):
     config = ApyroboConfig.from_file(path)
     with pytest.raises(ValueError, match="min > max"):
         config.safety_policy()
+
+
+POLY = "collision zone"
+BAD_POLYGONS = [
+    pytest.param({"points": [[0, 0], [1, 0]]}, "at least 3 distinct points", id="two-points"),
+    pytest.param({"points": [[0, 0], [1, 0], [0, 0], [0, 1]]}, "repeats a point", id="repeat"),
+    pytest.param({"points": [[0, 0], [1, 1], [2, 2]]}, "no area", id="collinear"),
+    pytest.param({"points": [[0, 0], [4, 2], [4, 0], [0, 3]]}, "edges cross", id="bowtie"),
+    pytest.param({"points": [[0, 0], [4, 0], [2, 0], [2, 2]]}, "folds back", id="spike"),
+    pytest.param({"points": [[0, 0], [1, math.nan], [0, 1]]}, "finite numbers", id="nan"),
+    pytest.param({"points": [[0, 0], [1, 0], ["0", 1]]}, "finite numbers", id="string"),
+    pytest.param({"points": [[0, 0], [1, 0, 2], [0, 1]]}, "finite numbers", id="triple"),
+    pytest.param({"points": "0,0 1,0 0,1"}, "list of", id="not-a-list"),
+    pytest.param({"points": [[0, 0], [1, 0], [0, 1]], "x_min": 0}, "use one form", id="both"),
+]
+
+
+@pytest.mark.parametrize("zone, message", BAD_POLYGONS)
+def test_policy_refuses_bad_polygon_zone(zone, message):
+    with pytest.raises(ValueError, match=message):
+        SafetyPolicy(name="t", collision_zones=[zone])
+    guard = SafetyEnforcer(_robot(), policy=SafetyPolicy(name="t"))
+    with pytest.raises(ValueError, match=message):
+        guard.add_collision_zone(zone)
+    assert guard.policy.collision_zones == []
+
+
+def test_polygon_allowed_area_is_refused():
+    with pytest.raises(ValueError, match="allowed areas must be rectangles"):
+        SafetyPolicy(name="t", allowed_areas=[{"points": [[0, 0], [4, 0], [0, 4]]}])
+
+
+def test_valid_polygon_zone_is_kept_and_blocks():
+    zone = {"name": "wedge", "points": [(1, 0), (4, 0), (1, 3)]}
+    guard = SafetyEnforcer(_robot(), policy=SafetyPolicy(name="t", collision_zones=[zone]))
+    assert guard.policy.collision_zones == [zone]
+    with pytest.raises(SafetyViolation, match="wedge"):
+        guard.move(2, 1)
+    guard.move(0, 3)  # beside the wedge, on a line that never touches it
+    assert guard.get_position() == (0.0, 3.0)
+
+
+@pytest.mark.parametrize("export", ["to_tlaplus", "to_uppaal"])
+def test_formal_export_refuses_polygon_zone(export):
+    # Read as x/y bounds, a polygon would export as the whole plane or a point.
+    zone = {"name": "wedge", "points": [(1, 0), (4, 0), (1, 3)]}
+    exporter = FormalConstraintExporter(SafetyPolicy(name="t", collision_zones=[ZONE, zone]))
+    with pytest.raises(ValueError, match="'wedge'.*rectangle zones only"):
+        getattr(exporter, export)()
+    rectangles_only = FormalConstraintExporter(SafetyPolicy(name="t", collision_zones=[ZONE]))
+    assert getattr(rectangles_only, export)()  # rectangles still export
