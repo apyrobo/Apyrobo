@@ -166,3 +166,21 @@ def test_openrua_entry_is_a_terminal_approach_and_quotes_its_safety_line() -> No
     assert COMMIT.search(entry)
     assert '"Neither check establishes safe physical operation;' in entry
     assert "APYROBO cannot bound an\nagent that has a shell" in entry
+
+
+def test_mjguard_row_quotes_its_geometric_envelope() -> None:
+    rows = [r for r in _table_rows() if r.startswith("| [mjguard]")]
+    assert len(rows) == 1
+    assert "https://pypi.org/project/mjguard/)" in rows[0]
+    assert "the envelope is geometric" in rows[0]
+    assert rows[0].rstrip().endswith("| Apache-2.0 |")
+
+
+def test_moveit_pro_section_names_version_and_quotes_its_limits() -> None:
+    text = DOC.read_text(encoding="utf-8")
+    section = text.split("### Not open source: MoveIt Pro's MCP server", 1)[1]
+    section = section.split("\n---", 1)[0]
+    assert "https://docs.picknik.ai/how_to/programmatic_sdks/mcp_server/" in section
+    assert "10.2 or newer" in section
+    assert "the server adds no\nconfirmation prompt" in section
+    assert "best effort, not an\nemergency stop" in section
