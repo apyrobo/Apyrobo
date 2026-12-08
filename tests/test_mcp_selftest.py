@@ -336,3 +336,18 @@ def test_audit_log_flag_works_on_either_side_of_selftest(monkeypatch, capsys, tm
         cli.main()
     assert exc.value.code == 1
     assert "FAIL  audit log" in capsys.readouterr().out
+
+
+def test_policy_file_polygon_zone_is_checked_inside_its_shape(tmp_path):
+    # A U shape: its bounding-box centre (2, 2) is outside it, in the notch.
+    path = tmp_path / "policy.yaml"
+    path.write_text(
+        "no_go_zones:\n"
+        "  - name: u-bench\n"
+        "    points: [[1, 1], [4, 1], [4, 4], [3, 4], [3, 2], [2, 2], [2, 4], [1, 4]]\n"
+    )
+    code, out, _ = _run(_args(st_policy_file=str(path)))
+    assert code == 0, out
+    assert "PASS  no-go zone u-bench: move to (2.5, 1.5) refused" in out
+    assert "PASS  move across no-go zone u-bench" in out
+    assert "5/5 checks passed" in out

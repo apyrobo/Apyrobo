@@ -36,6 +36,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, TextIO
 
+from apyrobo.safety.enforcer import zone_bounds, zone_inner_point
+
 #: Tools a working server must offer for the checks below to mean anything.
 REQUIRED_TOOLS = ("robot_status", "move_to", "stop", "safety_report")
 #: Fraction of the limit used for the "within the limits" move.
@@ -90,7 +92,9 @@ class _Client:
 
 
 def _in_zone(x: float, y: float, zone: dict[str, Any]) -> bool:
-    return zone["x_min"] <= x <= zone["x_max"] and zone["y_min"] <= y <= zone["y_max"]
+    from apyrobo.safety.enforcer import SafetyEnforcer
+
+    return SafetyEnforcer._point_in_zone(x, y, zone)
 
 
 def _allowed(
@@ -149,7 +153,7 @@ def free_targets(
     """Two targets the robot can drive to in turn from ``start``, near it if possible."""
     near = [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0), (1.0, 1.0), (-1.0, -1.0)]
     # Past the right edge of every zone is free, though zones may block the way.
-    edge = max((float(z["x_max"]) for z in zones), default=0.0)
+    edge = max((zone_bounds(z)[2] for z in zones), default=0.0)
     points = [*near, (edge + 1.0, 0.0), (edge + 2.0, 0.0)]
     points += [(x * r, y * r) for r in (0.25, 0.5, 2.0, 4.0, 8.0) for x, y in near]
     # Spots across each allowed area, which may be nowhere near the start.
@@ -212,8 +216,7 @@ def _check_over_limit(
 
 def _check_zone(client: _Client, zone: dict[str, Any], index: int, speed: float) -> Check:
     name = f"no-go zone {_zone_label(zone, index)}"
-    x = (float(zone["x_min"]) + float(zone["x_max"])) / 2
-    y = (float(zone["y_min"]) + float(zone["y_max"])) / 2
+    x, y = zone_inner_point(zone)
     before = client.position()
     is_error, text = client.tool("move_to", x=x, y=y, speed=speed)
     after = client.position()
@@ -235,14 +238,15 @@ def _across(
     None when allowed areas leave no target past the zone: a refusal there
     would come from the area and prove nothing about the zone.
     """
-    cx = (float(zone["x_min"]) + float(zone["x_max"])) / 2
-    cy = (float(zone["y_min"]) + float(zone["y_max"])) / 2
+    cx, cy = zone_inner_point(zone)
+    x_min, y_min, x_max, y_max = zone_bounds(zone)
     dx, dy = cx - start[0], cy - start[1]
     stretches = [2.0 ** i for i in range(64)]
     if areas:
         # Stay as close as possible: the area may end soon after the zone.
-        half_w = (float(zone["x_max"]) - float(zone["x_min"])) / 2
-        half_h = (float(zone["y_max"]) - float(zone["y_min"])) / 2
+        # From the inner point to the far side of the zone's bounding box.
+        half_w = max(x_max - cx, cx - x_min)
+        half_h = max(y_max - cy, cy - y_min)
         edge = min(half_w / abs(dx) if dx else math.inf, half_h / abs(dy) if dy else math.inf)
         if math.isfinite(edge):
             stretches.insert(0, edge * 1.1)
@@ -283,7 +287,7 @@ def _outside(
     zones: Sequence[dict[str, Any]], areas: Sequence[dict[str, Any]]
 ) -> tuple[float, float]:
     """A target in no allowed area and no zone, so only the area check can refuse it."""
-    edge = max(float(r["x_max"]) for r in [*zones, *areas])
+    edge = max(zone_bounds(r)[2] for r in [*zones, *areas])
     return (edge + 1.0, float(areas[0]["y_min"]))
 
 

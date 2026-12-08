@@ -654,7 +654,7 @@ Nothing here covers arms (joint, force or gripper limits).
 | --- | --- | --- |
 | `--robot URI` | `mock://turtlebot4` | Any APYROBO robot URI (`ros2://…`, `gazebo://…`, `mujoco://…`, `vda5050://…`) |
 | `--policy` | the policy file's `base`, else `default` | Base policy: `default` (1.5 m/s) or `strict` (0.5 m/s); the flag wins over the file's `base` |
-| `--policy-file PATH` | none | JSON or YAML policy (`name`, `base`, `max_speed`, `max_angular_speed`, `no_go_zones`, `allowed_areas`); flags on the command line override it |
+| `--policy-file PATH` | none | JSON or YAML policy (`name`, `base`, `max_speed`, `max_angular_speed`, `no_go_zones`, `allowed_areas`); a no-go zone is a rectangle (`x_min`, `y_min`, `x_max`, `y_max`) or a polygon (`points: [[x, y], ...]`, 3 or more corners in order, not crossing itself); allowed areas are rectangles only; flags on the command line override it |
 | `--max-speed M_S` | from policy | Override the speed limit |
 | `--no-go X_MIN,Y_MIN,X_MAX,Y_MAX` | none | Add a rectangular no-go zone in metres; repeat for more |
 | `--allow-area X_MIN,Y_MIN,X_MAX,Y_MAX` | none | Add a rectangle move targets may be in; with any set, a target outside all of them is refused; repeat for more |
@@ -918,8 +918,8 @@ parameters to paste: two servers, which need a lifecycle manager listing both,
 and the filter for both costmaps. Run it again whenever the zones change, and
 restart those servers.
 
-A pixel goes black if any part of it touches a zone, so a zone can grow by up to
-a pixel on each side but not shrink. The mask is in the map frame, covering the
+A pixel goes black if any part of it touches a zone, rectangle or polygon, so a
+zone can grow by up to a pixel on each side but not shrink. The mask is in the map frame, covering the
 zones plus 1 m. Allowed areas are not drawn.
 
 What has been tested: Nav2's map server on Jazzy and Humble loaded a mask, published
@@ -1034,7 +1034,7 @@ version, see [Which robot MCP server fits you](comparison.md#which-robot-mcp-ser
 | [Nav2 MCP Server](https://github.com/ajtudela/nav2_mcp_server) | Nav2 on ROS 2 Jazzy: `navigate_to_pose`, `follow_waypoints`, spin, back up, dock, costmaps, lifecycle | Back-up and drive-on-heading requests outside 0.01 to 1.0 m/s or 0.01 to 10 m are refused, not slowed; navigation speed is whatever Nav2's controller is configured for | None in the server | No | Needs ROS 2 and Nav2 (robot or sim) | `git clone` + `uv sync`, or its Docker image |
 | [Amazing ROS 2 MCP](https://github.com/proxi666/amazing-ros2-mcp) | Any ROS 2 robot through native `rclpy`, no rosbridge: topics, services, actions, parameters, camera images, Nav2 goals and waypoints | Values sent with `publish_message` (such as `/cmd_vel`) clamped to limits set in `config.py`; `call_service` and `send_action_goal` are not clamped; Nav2 goals use the controller's speed | None in the server; it can block listed topics and has a dry-run mode | No | Needs ROS 2 (robot or sim) | `git clone` + `pip install -e .` |
 | [armguard-mcp](https://github.com/Lynn-hh/armguard-mcp) | ROS 2 robot arms (MoveIt 2, `ros2_control`; Franka FR3): plan, preview, execute | Speed and step-size caps, plus joint, force and rate limits | Workspace box and keep-out zones, checked along the tool-tip path (not the arm's links) | Yes, via MCP elicitation, for moves outside the envelope | Bundled simulated Franka FR3, no ROS | `uvx armguard-mcp` |
-| APYROBO (`apyrobo mcp`) | Mobile robots: `mock://`, or a ROS 2 robot through Nav2 (`ros2://`) | Clamped to `--max-speed` (and `max_angular_speed` in a `--policy-file`); on a Nav2 drive sent to Nav2's controller as its speed limit (tested with DWB on Humble) | Rectangles from `--no-go` or `--policy-file`; a move into or across one is refused, and on `ros2://` Nav2's planned route is checked before the goal is sent | Opt-in `--confirm-moves`, via MCP elicitation; refuses motion if the client can't ask | `mock://turtlebot4`, no ROS | `uvx --from git+https://github.com/apyrobo/Apyrobo apyrobo mcp` (`uvx apyrobo mcp` after the next release) |
+| APYROBO (`apyrobo mcp`) | Mobile robots: `mock://`, or a ROS 2 robot through Nav2 (`ros2://`) | Clamped to `--max-speed` (and `max_angular_speed` in a `--policy-file`); on a Nav2 drive sent to Nav2's controller as its speed limit (tested with DWB on Humble) | Rectangles from `--no-go`, rectangles or polygons from `--policy-file`; a move into or across one is refused, and on `ros2://` Nav2's planned route is checked before the goal is sent | Opt-in `--confirm-moves`, via MCP elicitation; refuses motion if the client can't ask | `mock://turtlebot4`, no ROS | `uvx --from git+https://github.com/apyrobo/Apyrobo apyrobo mcp` (`uvx apyrobo mcp` after the next release) |
 
 In short:
 

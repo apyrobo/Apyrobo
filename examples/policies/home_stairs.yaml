@@ -4,8 +4,9 @@
 # Copy it first and replace the numbers with measurements from your own map.
 #
 # How the checks work (read this before you rely on it):
-#   - Every zone is an axis-aligned rectangle in the robot's map frame, in metres.
-#     Circles, polygons and rotated rectangles are not supported.
+#   - Every zone is an axis-aligned rectangle (x_min, y_min, x_max, y_max) or a
+#     polygon (points: a list of [x, y] corners) in the robot's map frame, in
+#     metres. Circles are not supported.
 #   - A move is refused when its TARGET point is inside a zone. On adapters that
 #     drive straight (mock://, gazebo_native://, mujoco://, ros2:// without Nav2)
 #     it is also refused when the straight line to the target enters a zone. On
@@ -39,3 +40,12 @@ no_go_zones:
     y_min: 3.0
     x_max: -1.5
     y_max: 6.0
+  # Kitchen island, which sits at an angle to the map: four corners, not a
+  # rectangle. List the corners in order around the shape; the last one
+  # joins back to the first.
+  - name: kitchen-island
+    points:
+      - [1.0, -3.0]
+      - [3.0, -2.0]
+      - [2.5, -1.0]
+      - [0.5, -2.0]

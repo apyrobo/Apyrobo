@@ -173,3 +173,54 @@ def test_cli_policy_file_reaches_the_server(yaml_file):
     assert "policy=warehouse" in proc.stderr
     assert "no_go_zones=2" in proc.stderr
     assert "loading-dock" in proc.stdout
+
+
+def test_polygon_no_go_zone_loads_and_is_refused_and_described(tmp_path):
+    p = tmp_path / "p.yaml"
+    p.write_text(
+        "no_go_zones:\n"
+        "  - name: island\n"
+        "    points: [[1, 1], [3, 1], [3, 2], [2, 2], [2, 3], [1, 3], [1, 1]]\n"
+        "  - 5,5,6,6\n"
+    )
+    cfg = load_policy_file(p)
+    assert cfg["no_go_zones"][0] == {
+        "name": "island",
+        "points": [[1.0, 1.0], [3.0, 1.0], [3.0, 2.0], [2.0, 2.0], [2.0, 3.0], [1.0, 3.0],
+                   [1.0, 1.0]],
+    }
+    srv = build_server(policy_file=p)
+    assert "or polygon corners in metres: island polygon (1, 1), (3, 1)" in (
+        srv.instructions()
+    )
+    # Round the L into its notch, which is free though inside its bounding box.
+    for x, y in [(4.0, 0.0), (4.0, 4.0), (2.5, 2.5)]:
+        res = call(srv, "move_to", {"x": x, "y": y})
+        assert not res.get("isError"), res
+    res = call(srv, "move_to", {"x": 1.5, "y": 2.5})
+    assert res["isError"] is True
+    assert "'island' (polygon (1, 1), (3, 1), (3, 2), (2, 2), (2, 3), (1, 3))" in (
+        res["content"][0]["text"]
+    )
+
+
+@pytest.mark.parametrize("zone, message", [
+    ("{points: [[0, 0], [1, 0]]}", "at least 3 distinct points"),
+    ("{points: [[0, 0], [2, 2], [2, 0], [0, 1]]}", "edges cross"),
+    ("{points: [[0, 0], [1, 0], [0, 1]], x_min: 0}", "unknown keys ['x_min']"),
+    ("{points: [[0, 0], [1, 0], [0, 'a']]}", "finite numbers"),
+    ("{points: [[0, 0], [1, 0], [0, 1]], name: ''}", "name must be a non-empty string"),
+])
+def test_bad_polygon_zone_is_a_readable_error(tmp_path, zone, message):
+    p = tmp_path / "p.yaml"
+    p.write_text(f"no_go_zones:\n  - {zone}\n")
+    with pytest.raises(ValueError, match="no_go_zones\\[0\\]") as err:
+        load_policy_file(p)
+    assert message in str(err.value)
+
+
+def test_polygon_allowed_area_is_refused_with_the_reason(tmp_path):
+    p = tmp_path / "p.yaml"
+    p.write_text("allowed_areas:\n  - {points: [[0, 0], [4, 0], [0, 4]]}\n")
+    with pytest.raises(ValueError, match="allowed areas must be rectangles"):
+        load_policy_file(p)

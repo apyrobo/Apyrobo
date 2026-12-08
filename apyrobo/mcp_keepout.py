@@ -6,8 +6,9 @@ around a zone. This writes that filter's mask from the same zones (``--no-go``
 and ``--policy-file``), and prints the config to paste into Nav2, so one list
 feeds both layers.
 
-Pure Python, no ROS. A pixel goes black if any part of it touches a zone, so
-the mask can only be a little larger than the zones, never smaller.
+Pure Python, no ROS. A pixel goes black if any part of it touches a zone
+(rectangle or polygon), so the mask can only be a little larger than the
+zones, never smaller.
 """
 
 from __future__ import annotations
@@ -52,15 +53,18 @@ class Mask:
 def build_mask(
     zones: Sequence[dict[str, Any]], resolution: float = DEFAULT_RESOLUTION
 ) -> Mask:
-    """Draw ``zones`` (rectangles in the map frame, metres) on a grid."""
+    """Draw ``zones`` (rectangles or polygons in the map frame, metres) on a grid."""
+    from apyrobo.safety.enforcer import polygon_points, zone_bounds
+
     if not zones:
         raise ValueError("no no-go zones to draw; give --no-go or a --policy-file with zones")
     if not math.isfinite(resolution) or resolution <= 0:
         raise ValueError(f"resolution must be a positive number, got {resolution!r}")
-    origin_x = round(min(z["x_min"] for z in zones) - MARGIN_M, 6)
-    origin_y = round(min(z["y_min"] for z in zones) - MARGIN_M, 6)
-    x_end = max(z["x_max"] for z in zones) + MARGIN_M
-    y_end = max(z["y_max"] for z in zones) + MARGIN_M
+    bounds = [zone_bounds(z) for z in zones]
+    origin_x = round(min(b[0] for b in bounds) - MARGIN_M, 6)
+    origin_y = round(min(b[1] for b in bounds) - MARGIN_M, 6)
+    x_end = max(b[2] for b in bounds) + MARGIN_M
+    y_end = max(b[3] for b in bounds) + MARGIN_M
     width = math.ceil((x_end - origin_x) / resolution - _EPS)
     height = math.ceil((y_end - origin_y) / resolution - _EPS)
     if width * height > MAX_PIXELS:
@@ -69,13 +73,38 @@ def build_mask(
             "check the zones, or raise --resolution"
         )
     grid = [bytearray([FREE]) * width for _ in range(height)]
-    for zone in zones:
-        first_col, end_col = _span(zone["x_min"], zone["x_max"], origin_x, resolution)
-        first_row, end_row = _span(zone["y_min"], zone["y_max"], origin_y, resolution)
+    for zone, (x_min, y_min, x_max, y_max) in zip(zones, bounds, strict=True):
+        first_col, end_col = _span(x_min, x_max, origin_x, resolution)
+        first_row, end_row = _span(y_min, y_max, origin_y, resolution)
         for row in range(first_row, end_row):
             # The image's first row is the top of the map, so y counts up from the end.
-            grid[height - 1 - row][first_col:end_col] = bytes([KEEPOUT]) * (end_col - first_col)
+            line = grid[height - 1 - row]
+            if "points" not in zone:
+                line[first_col:end_col] = bytes([KEEPOUT]) * (end_col - first_col)
+                continue
+            points = polygon_points(zone)
+            y0 = origin_y + row * resolution
+            for col in range(first_col, end_col):
+                x0 = origin_x + col * resolution
+                if _pixel_touches_polygon(points, x0, y0, x0 + resolution, y0 + resolution):
+                    line[col] = KEEPOUT
     return Mask(width, height, origin_x, origin_y, resolution, tuple(bytes(r) for r in grid))
+
+
+def _pixel_touches_polygon(
+    points: list[tuple[float, float]], x0: float, y0: float, x1: float, y1: float
+) -> bool:
+    """True if the pixel square shares any point with the polygon, edges included."""
+    from apyrobo.safety.enforcer import _edges, _segments_touch, point_in_polygon
+
+    # Shrunk by float noise: a zone edge on a pixel edge does not spill over it.
+    x0, y0, x1, y1 = x0 + _EPS, y0 + _EPS, x1 - _EPS, y1 - _EPS
+    if point_in_polygon(((x0 + x1) / 2, (y0 + y1) / 2), points):
+        return True  # the pixel's centre is inside the polygon or on its edge
+    if any(x0 <= x <= x1 and y0 <= y <= y1 for x, y in points):
+        return True  # a corner lies in the pixel
+    sides = [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))]
+    return any(_segments_touch(a, b, c, d) for a, b in _edges(points) for c, d in sides)
 
 
 def _span(low: float, high: float, origin: float, resolution: float) -> tuple[int, int]:
