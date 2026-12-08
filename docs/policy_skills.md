@@ -91,9 +91,39 @@ one-off 25 m runaway action clamped to a single 0.5 m step, and a drift
 into a keep-out zone that the `SafetyEnforcer` rejects, ending the episode
 with the robot stopped. `tests/test_example_learned_policy.py` checks all three.
 
+## A real checkpoint: `lerobot/vqbet_pusht`
+
+[`examples/08_lerobot_checkpoint.py`](../examples/08_lerobot_checkpoint.py)
+loads a trained LeRobot checkpoint,
+[`lerobot/vqbet_pusht`](https://huggingface.co/lerobot/vqbet_pusht) (VQ-BeT
+trained on PushT, Apache-2.0, ~158 MB downloaded on first run), and drives
+`mock://` with it through the same wrapper, `PolicyRunner` and
+`SafetyEnforcer`. PushT's action is the agent's absolute target in pixels
+(0 to 512); the example maps one pixel to 0.01 m, so each action becomes an
+absolute `{"x", "y"}` target on a 5.12 m square. `observation.state` is the
+mock robot's pose in the same pixels and `observation.image` is a blank
+96x96 frame. The targets are the checkpoint's real outputs for those
+inputs, not a solved task: nothing is being pushed. One episode drives 15
+ticks on an open floor; the other puts a no-go rectangle across that path,
+and the enforcer refuses the move into it and the robot is stopped outside.
+
+It needs Python 3.12 or newer (lerobot 0.7.0 requires it). On a CPU-only
+machine:
+
+```bash
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+pip install -e ".[lerobot]"
+python examples/08_lerobot_checkpoint.py
+```
+
+Its tests in `tests/test_example_learned_policy.py` replace the loader with a
+stub of the same `select_action` shape and skip where lerobot is not
+installed, which includes CI; the real checkpoint has only been run by hand.
+
 ## Honesty line
 
 Verified with deterministic mock policies, including an adversarial
 runaway policy that the bounds must contain (`tests/test_policy_skills.py`).
-Not yet run against a real VLA checkpoint — that worked example is the
-remaining piece of this roadmap wedge.
+Run by hand against one real LeRobot checkpoint (VQ-BeT on PushT, above),
+on `mock://` with a blank camera frame; not in CI, and not yet against a VLA
+checkpoint.

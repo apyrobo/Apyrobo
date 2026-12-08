@@ -72,6 +72,7 @@ conformance = [
 vda5050 = [
     "paho-mqtt>=2.0",      # MQTT transport for the vda5050:// master-control adapter
 ]
+lerobot = ["lerobot==0.7.0; python_version >= '3.12'"]   # examples/08_lerobot_checkpoint.py
 mujoco = [
     "mujoco>=3.0",         # real physics for the mujoco:// bridge
 ]
