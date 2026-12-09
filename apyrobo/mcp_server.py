@@ -284,6 +284,13 @@ class AuditLog:
     survives a crash, and the file is opened for each line, so it can be
     rotated while the server runs. :meth:`record` raises ``OSError`` when the
     line could not be written.
+
+    Each line ends with ``prev``, the SHA-256 (hex) of the line before it in
+    the same file, without its newline; the first line of a file chains to
+    the hash of nothing, so a rotated file starts a new chain. ``apyrobo mcp
+    audit verify`` checks the chain. The previous line is read back from the
+    file, so a file another process appended to still chains; a pipe, which
+    cannot be read back, chains to the last line this server wrote.
     """
 
     def __init__(self, path: str | Path) -> None:
@@ -301,18 +308,63 @@ class AuditLog:
             )
             err.errno = exc.errno
             raise err from exc
+        # Only used when the file cannot be read back (a pipe).
+        self._last_line: bytes | None = None
 
     def record(self, entry: dict[str, Any]) -> None:
-        data = (json.dumps(_finite(entry), separators=(",", ":")) + "\n").encode()
-        with open(self.path, "ab", buffering=0) as log:
+        # "a+": appends like "a", and the last line can be read back.
+        with open(self.path, "a+b", buffering=0) as log:
+            last = _last_line(log)
+            if last is None:
+                last = self._last_line if self._last_line is not None else b""
+                torn = False
+            else:
+                # A line cut short by a crash stays a line of its own.
+                last, torn = last
+            entry = dict(entry, prev=hashlib.sha256(last).hexdigest())
+            line = json.dumps(_finite(entry), separators=(",", ":")).encode()
+            data = (b"\n" if torn else b"") + line + b"\n"
             if log.write(data) != len(data):
                 raise OSError(errno.EIO, "short write")
+            self._last_line = line
             try:
                 os.fsync(log.fileno())
             except OSError as exc:
                 # Pipes and character devices have nothing to sync.
                 if exc.errno not in (errno.EINVAL, errno.ENOTSUP):
                     raise
+
+
+#: How far back from the end of an audit log to look for the last line.
+_TAIL_CHUNK = 64 * 1024
+
+
+def _last_line(log: IO[bytes]) -> tuple[bytes, bool] | None:
+    """The last line of the file *log* is open on, without its newline, and
+    whether that line was cut short (no newline at the end of the file).
+
+    ``(b"", False)`` for an empty file; None if the file cannot be read back.
+    """
+    try:
+        with open(log.fileno(), "rb", closefd=False) as reader:
+            end = reader.seek(0, os.SEEK_END)
+            if end == 0:
+                return b"", False
+            tail = b""
+            pos = end
+            while True:
+                step = min(_TAIL_CHUNK, pos)
+                pos -= step
+                reader.seek(pos)
+                tail = reader.read(step) + tail
+                body = tail[:-1] if tail.endswith(b"\n") else tail
+                if b"\n" in body or pos == 0:
+                    break
+    except (OSError, ValueError):
+        return None
+    torn = not tail.endswith(b"\n")
+    body = tail if torn else tail[:-1]
+    return body.rsplit(b"\n", 1)[-1], torn
 
 
 def _finite(value: Any) -> Any:

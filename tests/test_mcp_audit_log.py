@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import errno
+import hashlib
 import json
 import os
 import subprocess
@@ -26,6 +27,10 @@ def initialize(capabilities=None):
         "params": {"protocolVersion": "2025-06-18", "capabilities": capabilities or {},
                    "clientInfo": {"name": "t", "version": "0"}},
     }
+
+
+#: ``prev`` on the first line of a file: the hash of nothing.
+FIRST_PREV = hashlib.sha256(b"").hexdigest()
 
 
 def lines(path):
@@ -331,7 +336,7 @@ def test_a_file_that_cannot_sync_is_still_logged(log, monkeypatch, code):
 
     monkeypatch.setattr(os, "fsync", refuse)
     AuditLog(log).record({"tool": "stop"})
-    assert lines(log) == [{"tool": "stop"}]
+    assert lines(log) == [{"tool": "stop", "prev": FIRST_PREV}]
 
 
 def test_a_failed_sync_is_a_failed_record(log, monkeypatch):
@@ -350,7 +355,7 @@ def test_a_pipe_needs_no_sync(tmp_path):
         audit = AuditLog(f"/dev/fd/{write_end}")
         audit.record({"tool": "stop"})
         os.close(write_end)
-        assert json.loads(reader.readline()) == {"tool": "stop"}
+        assert json.loads(reader.readline()) == {"tool": "stop", "prev": FIRST_PREV}
 
 
 def test_a_real_server_writes_the_log_and_reports_it_at_start(tmp_path, log):

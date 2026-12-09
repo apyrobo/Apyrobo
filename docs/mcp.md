@@ -777,14 +777,15 @@ apyrobo mcp --max-speed 0.5 --no-go 2,2,4,4 --audit-log ~/apyrobo-audit.jsonl
 ```
 
 ```json
-{"time":"2026-11-04T10:15:02.114+00:00","tool":"move_to","arguments":{"x":1.0,"y":0.0,"speed":9},"decision":"started","enforced_speed":null,"policy":"default+cli"}
-{"time":"2026-11-04T10:15:02.931+00:00","tool":"move_to","arguments":{"x":1.0,"y":0.0,"speed":9},"decision":"clamped","enforced_speed":0.5,"policy":"default+cli"}
+{"time":"2026-11-04T10:15:02.114+00:00","tool":"move_to","arguments":{"x":1.0,"y":0.0,"speed":9},"decision":"started","enforced_speed":null,"policy":"default+cli","prev":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+{"time":"2026-11-04T10:15:02.931+00:00","tool":"move_to","arguments":{"x":1.0,"y":0.0,"speed":9},"decision":"clamped","enforced_speed":0.5,"policy":"default+cli","prev":"070e500fb602423a9be84b11ac2ae5e17f7ccd3a5cab02a41849d74f70c9b8da"}
 ```
 
 Each line has `time` (UTC), `tool` (`move_to`, `rotate`, `execute_task` or
 `stop`), `arguments` as the client sent them, `decision`, `enforced_speed`, the
 speed the server passed to the robot adapter where one applies (null on a Nav2
-drive whose controller does not take the limit, see [Speed on `ros2://`](#speed-on-ros2)), and `policy`. A
+drive whose controller does not take the limit, see [Speed on `ros2://`](#speed-on-ros2)), `policy`, and
+`prev` (see [Check the log](#check-the-log)). A
 refusal, a failure or a `not_limited` drive adds `detail`, cut to 500 characters. Read-only tools are not logged.
 
 | `decision` | Meaning |
@@ -808,9 +809,34 @@ move shows at the next one: that move has already run and only its closing line
 is lost, and the next motion command is refused. `stop` always runs, logged or
 not.
 
-The log is a plain file on the machine that runs the server, with no signature
-or hash chain, so whoever can write there can change it. `apyrobo mcp config
-<client> --audit-log PATH` puts the flag in the generated config.
+`apyrobo mcp config <client> --audit-log PATH` puts the flag in the generated
+config.
+
+#### Check the log
+
+Each line ends with `prev`, the SHA-256 of the line before it in the same file
+(the bytes of that line, without its newline). The first line of a file chains
+to the hash of nothing, so a rotated file starts a new chain. A line cut short
+by a crash stays a line of its own, and the next line chains to it.
+
+```bash
+apyrobo mcp audit verify ~/apyrobo-audit.jsonl
+```
+
+This prints `OK` and exits 0 when the chain is intact, or `BROKEN` with the
+first line where it breaks and exits 1: a line that was changed, removed,
+added or moved breaks the chain at the line after it. Lines written by an
+older version have no `prev`; they are counted as unchained and not checked.
+It also lists every `started` line that no later line closes as `not
+observed`: the server wrote that the move was about to run and never wrote how
+it ended (a crash, a kill, a power cut). The log cannot say more than that, so
+the verifier never calls such a move cancelled.
+
+What the chain does not stop: it has no key, so whoever can write the file can
+rewrite every line and its hashes, and a changed last line, or lines cut off
+the end, leave nothing after them to break. The log is a plain file on the
+machine that runs the server; copy it to a machine the robot cannot write to if
+you need to keep it as evidence.
 
 ## On a ROS 2 robot or a Gazebo sim
 
