@@ -441,7 +441,9 @@ what they do on `mock://`, before you touch a client config. It lists the
 tools, runs a normal move, shows an over-limit move clamped to your limit, and
 tries a move into each no-go zone. With allowed areas set, it also tries a
 target outside them, and with more than one area, a move from one to another
-through the space between them. It exits 0 if all of that held, 1 if not.
+through the space between them; with a polygon area, a move whose straight line
+leaves it, such as across the inside corner of an L (it may first drive to a
+spot inside the area to find one). It exits 0 if all of that held, 1 if not.
 
 ```bash
 apyrobo mcp selftest --max-speed 0.5 --no-go 2,2,4,4
@@ -654,7 +656,7 @@ Nothing here covers arms (joint, force or gripper limits).
 | --- | --- | --- |
 | `--robot URI` | `mock://turtlebot4` | Any APYROBO robot URI (`ros2://…`, `gazebo://…`, `mujoco://…`, `vda5050://…`) |
 | `--policy` | the policy file's `base`, else `default` | Base policy: `default` (1.5 m/s) or `strict` (0.5 m/s); the flag wins over the file's `base` |
-| `--policy-file PATH` | none | JSON or YAML policy (`name`, `base`, `max_speed`, `max_angular_speed`, `no_go_zones`, `allowed_areas`); a no-go zone is a rectangle (`x_min`, `y_min`, `x_max`, `y_max`) or a polygon (`points: [[x, y], ...]`, 3 or more corners in order, not crossing itself); allowed areas are rectangles only; flags on the command line override it |
+| `--policy-file PATH` | none | JSON or YAML policy (`name`, `base`, `max_speed`, `max_angular_speed`, `no_go_zones`, `allowed_areas`); a no-go zone is a rectangle (`x_min`, `y_min`, `x_max`, `y_max`) or a polygon (`points: [[x, y], ...]`, 3 or more corners in order, not crossing itself), and so is an allowed area; flags on the command line override it |
 | `--max-speed M_S` | from policy | Override the speed limit |
 | `--no-go X_MIN,Y_MIN,X_MAX,Y_MAX` | none | Add a rectangular no-go zone in metres; repeat for more |
 | `--allow-area X_MIN,Y_MIN,X_MAX,Y_MAX` | none | Add a rectangle move targets may be in; with any set, a target outside all of them is refused; repeat for more |
@@ -682,6 +684,18 @@ The route is held to the areas too: a straight line, or a Nav2 plan on `ros2://`
 that leaves them on the way to an allowed target is refused. Areas that touch or
 overlap count as one space. A robot that starts outside every area may drive in;
 the check starts where the route first enters one.
+
+In a policy file an area may be a polygon, for a space that is not one
+rectangle (an L-shaped flat, a room at an angle to the map). A straight line
+across its inside corner leaves it, so it is refused:
+
+```yaml
+allowed_areas:
+  - name: flat
+    points: [[0, 0], [8, 0], [8, 3], [3, 3], [3, 7], [0, 7]]
+```
+
+`--allow-area` takes rectangles only.
 
 ```bash
 apyrobo mcp --max-speed 0.5 --allow-area 0,0,10,6 --no-go 2,2,4,4
