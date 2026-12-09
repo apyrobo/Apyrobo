@@ -165,6 +165,7 @@ from apyrobo import SafetyPolicy
 | `move_timeout` | `float` | `120.0` | Auto-stop after (s) |
 | `watchdog_tolerance` | `float` | `2.0` | Max odometry divergence (m): how far the robot may fall back from its closest approach to the commanded position before the watchdog stops it. A robot still driving toward a distant goal is not stopped. The watchdog checks every `watchdog_interval` (2 s) after a move until `stop()`, `cancel()` or `disconnect()`, or until the enforcer is no longer referenced and its `move_timeout` has passed |
 | `min_battery_pct` | `float` | `15.0` | Min battery to accept tasks |
+| `check_zones_during_move` | `bool` | `False` | When `True`, each watchdog tick during a move (every `watchdog_interval`) also checks the robot's reported position: entering a collision zone, or leaving every allowed area, stops the robot and records `zone_entered_during_move` or `left_allowed_area_during_move`. It checks the odometry the adapter reports, not sensors, and only as often as the watchdog runs; a zone or area the robot was already in when the move started counts only after it has left it once. Python API only for now (not yet an `apyrobo mcp` flag) |
 
 **Built-in policies:** `"default"`, `"strict"`
 
