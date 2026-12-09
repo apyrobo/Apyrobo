@@ -171,7 +171,8 @@ class SafetyPolicy:
           (x_min/x_max/y_min/y_max) or simple polygons ({"points": [[x, y], ...]});
           a zone with min > max, a bound that is not a number, or a polygon
           that is not simple raises ``ValueError``
-        - allowed_areas: Rectangles a move target must fall in; empty means
+        - allowed_areas: Areas a move target must fall in, rectangles or simple
+          polygons in the same two forms as collision_zones; empty means
           anywhere outside the collision zones
         - human_proximity_limit: Minimum distance to maintain from humans (m)
         - move_timeout: Max seconds a move command can run before auto-stop
@@ -205,11 +206,6 @@ class SafetyPolicy:
         for zone in self.collision_zones:
             check_area(zone, "collision zone")
         for area in self.allowed_areas:
-            if isinstance(area, dict) and "points" in area:
-                raise ValueError(
-                    "allowed areas must be rectangles (x_min/x_max/y_min/y_max); "
-                    "polygons are supported for collision zones only"
-                )
             check_area(area, "allowed area")
         self.human_proximity_limit = human_proximity_limit
         self.move_timeout = move_timeout
@@ -554,6 +550,52 @@ def _clip_segment(
     return t_in, t_out
 
 
+def _area_spans(
+    start: tuple[float, float],
+    end: tuple[float, float],
+    area: dict[str, Any],
+) -> list[tuple[float, float]]:
+    """The stretches of ``start``->``end`` inside ``area``, as fractions, edges included."""
+    if "points" not in area:
+        span = _clip_segment(start, end, area)
+        return [] if span is None else [span]
+    points = polygon_points(area)
+
+    def at(t: float) -> tuple[float, float]:
+        return start[0] + (end[0] - start[0]) * t, start[1] + (end[1] - start[1]) * t
+
+    r = (end[0] - start[0], end[1] - start[1])
+    rr = r[0] * r[0] + r[1] * r[1]
+    if rr == 0:
+        return [(0.0, 1.0)] if point_in_polygon(start, points) else []
+    # Cut the segment where it meets an edge or passes a corner; between two
+    # cuts it is wholly inside or wholly outside, so its middle decides.
+    cuts = {0.0, 1.0}
+    for a, b in _edges(points):
+        s = (b[0] - a[0], b[1] - a[1])
+        qp = (a[0] - start[0], a[1] - start[1])
+        denom = r[0] * s[1] - r[1] * s[0]
+        if denom != 0:
+            t = (qp[0] * s[1] - qp[1] * s[0]) / denom
+            u = (qp[0] * r[1] - qp[1] * r[0]) / denom
+            if -_SPAN_TOLERANCE <= u <= 1.0 + _SPAN_TOLERANCE:
+                cuts.add(t)
+        for corner in (a, b):
+            cuts.add(((corner[0] - start[0]) * r[0] + (corner[1] - start[1]) * r[1]) / rr)
+    ts = sorted(t for t in cuts if 0.0 <= t <= 1.0)
+    spans: list[tuple[float, float]] = []
+    for t0, t1 in zip(ts, ts[1:], strict=False):
+        if point_in_polygon(at((t0 + t1) / 2), points):
+            if spans and spans[-1][1] >= t0 - _SPAN_TOLERANCE:
+                spans[-1] = (spans[-1][0], t1)
+            else:
+                spans.append((t0, t1))
+    for t in ts:  # a corner or edge only touched, like a rectangle's corner
+        if not any(a <= t <= b for a, b in spans) and point_in_polygon(at(t), points):
+            spans.append((t, t))
+    return sorted(spans)
+
+
 def route_leaves_areas(
     route: Sequence[tuple[float, float]],
     areas: Sequence[dict[str, Any]],
@@ -567,8 +609,7 @@ def route_leaves_areas(
     """
     entered = False
     for start, end in zip(route, route[1:], strict=False):
-        clipped = (_clip_segment(start, end, area) for area in areas)
-        spans = sorted(span for span in clipped if span is not None)
+        spans = sorted(span for area in areas for span in _area_spans(start, end, area))
         if not spans:
             if entered:
                 return start

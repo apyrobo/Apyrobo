@@ -60,8 +60,14 @@ Each line links the docs that back it.
   `SafetyEnforcer.add_collision_zone()` accept `{"name": ..., "points": [[x, y], ...]}`
   (a simple polygon, 3 or more corners, map frame, metres) next to rectangles. Targets
   and straight or planned routes are checked against it like a rectangle, edges
-  included; a polygon that crosses itself is refused. Allowed areas and dynamic
-  zones stay rectangle-only.
+  included; a polygon that crosses itself is refused. Dynamic zones stay
+  rectangle-only.
+- Python API: polygon allowed areas. `SafetyPolicy(allowed_areas=[...])` takes
+  the same `{"name": ..., "points": [[x, y], ...]}` form, so an L-shaped flat or
+  a rotated room can be described: a target outside every area is refused
+  (`outside_allowed_area`), and so is a straight or planned route that leaves the
+  areas on the way, for example by cutting a concave corner. Policy files,
+  `--allow-area` and `apyrobo mcp keepout` still take rectangles only.
 - Polygon no-go zones in policy files: `apyrobo mcp --policy-file` takes
   `{name: ..., points: [[x, y], ...]}` under `no_go_zones`, the server's
   instructions and refusals list the polygon's corners, `apyrobo mcp selftest`
