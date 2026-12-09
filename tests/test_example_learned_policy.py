@@ -90,3 +90,83 @@ def test_episodes_ran_through_the_policy_output_tick(results):
     for r, _ in results.values():
         assert r.steps >= 2
         assert r.trajectory[1][0] == pytest.approx(0.4)
+
+
+# ── examples/08_lerobot_checkpoint.py: a real checkpoint, loader stubbed ──
+# Runs only where lerobot (Python 3.12+) is installed, so not in CI. The
+# loader is replaced by a stub with the checkpoint's select_action shape
+# (a (1, 2) tensor of PushT pixels), so nothing is downloaded.
+CHECKPOINT_EXAMPLE = EXAMPLE.parent / "08_lerobot_checkpoint.py"
+
+
+class _StubCheckpoint:
+    """Heads from the batch's state towards (440, 150) px, 40 px a call."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+        self.resets = 0
+
+    def reset(self) -> None:
+        self.resets += 1
+
+    def select_action(self, batch):
+        torch = pytest.importorskip("torch")
+        state = batch["observation.state"]
+        assert tuple(state.shape) == (1, 2)
+        assert tuple(batch["observation.image"].shape) == (1, 3, 96, 96)
+        x, y = state[0].tolist()
+        dx, dy = 440.0 - x, 150.0 - y
+        dist = math.hypot(dx, dy)
+        k = min(1.0, 40.0 / dist) if dist else 0.0
+        self.calls += 1
+        return torch.tensor([[x + dx * k, y + dy * k]])
+
+
+@pytest.fixture(scope="module")
+def checkpoint_run():
+    pytest.importorskip("lerobot")
+    spec = importlib.util.spec_from_file_location("lerobot_checkpoint_example",
+                                                  CHECKPOINT_EXAMPLE)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    stub = _StubCheckpoint()
+    mp = pytest.MonkeyPatch()
+    mp.setattr(module, "load_checkpoint", lambda repo=module.REPO: stub)
+    try:
+        yield module, stub, module.main(verbose=False)
+    finally:
+        mp.undo()
+
+
+def test_checkpoint_maps_pixels_to_metres(checkpoint_run):
+    module, _, _ = checkpoint_run
+    torch = pytest.importorskip("torch")
+    assert module.from_action(torch.tensor([[512.0, 256.0]])) == pytest.approx(
+        {"x": 5.12, "y": 2.56})
+    batch = module.to_batch({"x": 1.0, "y": 2.5})
+    assert batch["observation.state"][0].tolist() == pytest.approx([100.0, 250.0])
+
+
+def test_checkpoint_open_floor_runs_every_step(checkpoint_run):
+    _, stub, results = checkpoint_run
+    r, enforcer, targets = results["open_floor"]
+    assert r.stop_reason == "max_steps" and r.steps == 15
+    assert enforcer.violations == []
+    assert stub.resets == 2 and stub.calls >= 15
+    # first call: 40 px from (256, 256) towards (440, 150), in metres
+    dx, dy = 440.0 - 256.0, 150.0 - 256.0
+    k = 40.0 / math.hypot(dx, dy)
+    assert targets[0] == pytest.approx(((256 + dx * k) / 100, (256 + dy * k) / 100))
+
+
+def test_checkpoint_into_zone_is_refused_and_stopped(checkpoint_run):
+    module, _, results = checkpoint_run
+    r, enforcer, _ = results["no_go"]
+    assert not r.success and r.stop_reason == "error"
+    assert "SafetyViolation" in (r.error or "")
+    assert [v["type"] for v in enforcer.violations] == ["collision_zone"]
+    assert any(e.event_type == "violation" for e in enforcer.audit_log)
+    x, y = r.final_position
+    zone = module.NO_GO_ZONE
+    assert not (zone["x_min"] <= x <= zone["x_max"] and zone["y_min"] <= y <= zone["y_max"])
+    assert not enforcer.robot._adapter.is_moving

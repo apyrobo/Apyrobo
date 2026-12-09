@@ -49,6 +49,13 @@ Each line links the docs that back it.
   on 127.0.0.1 by default. Details under Fixed and Changed below.
 
 ### Added
+- `examples/08_lerobot_checkpoint.py`: a real LeRobot checkpoint
+  (`lerobot/vqbet_pusht`) drives `mock://` through `PolicyRunner` and
+  `SafetyEnforcer`; a move into a no-go zone is refused and the robot stopped.
+  The targets are the checkpoint's real outputs for a blank camera frame, not a
+  solved task. New `lerobot` extra (Python 3.12+); its tests stub the loader and
+  skip without lerobot, so CI does not run the checkpoint.
+  [A real checkpoint](docs/policy_skills.md#a-real-checkpoint-lerobotvqbet_pusht).
 - Python API: polygon no-go zones. `SafetyPolicy(collision_zones=[...])` and
   `SafetyEnforcer.add_collision_zone()` accept `{"name": ..., "points": [[x, y], ...]}`
   (a simple polygon, 3 or more corners, map frame, metres) next to rectangles. Targets
