@@ -17,7 +17,7 @@ robot, so CI does not run them.
 ## 1. Find your coordinates in the map frame
 
 No-go zones and allowed areas are axis-aligned rectangles in metres, in the map
-frame (a no-go zone in a `--policy-file` may also be a polygon,
+frame (in a `--policy-file`, either may also be a polygon,
 `points: [[x, y], ...]`): goals go to Nav2 in `map`, and Nav2's route comes
 back in it.
 
@@ -183,13 +183,76 @@ global and the local costmap. That is the stronger layer.
 your zones and prints the parameters, but it is experimental and the wiring is
 yours: check in simulation that Nav2 routes around the zone.
 
+## 7. Put collision_monitor between Nav2 and the base
+
+APYROBO checks the target and Nav2's planned route against your policy. It
+never reads a sensor. The keepout filter keeps Nav2's plans out of an area.
+Neither stops the robot for a person or a box that is in front of it now.
+Nav2's collision_monitor does: it reads the scan and stops or slows the
+velocity command before it reaches the base.
+
+In Nav2's words ([Collision Monitor, Nav2 docs, Jazzy](https://docs.nav2.org/jazzy/configuration_and_development/configuration_guide/core_servers/collision_monitor/configuring_collision_monitor_node/)),
+it "performs several collision avoidance related tasks using incoming data from
+the sensors, bypassing the costmap and trajectory planners", and it "does not
+provide hard real-time safety certifications".
+
+It sits on the velocity command. It reads `cmd_vel_in_topic` (default
+`cmd_vel_smoothed` on Jazzy, `cmd_vel_raw` before Jazzy) and publishes to
+`cmd_vel_out_topic` (default `cmd_vel`). So the base must listen to
+collision_monitor's output, and Nav2's controller or velocity smoother must
+publish to its input. If the base still takes commands straight from the
+controller, collision_monitor runs and stops nothing.
+
+A minimal stop zone, taken from Nav2's
+[Using Collision Monitor](https://docs.nav2.org/jazzy/tutorials/general_tutorials/using_collision_monitor/using_collision_monitor/)
+tutorial for Jazzy (a box 0.4 m ahead of the base, 0.6 m wide; stop when 4 or
+more scan points fall inside it):
+
+```yaml
+collision_monitor:
+  ros__parameters:
+    base_frame_id: "base_footprint"
+    odom_frame_id: "odom"
+    cmd_vel_in_topic: "cmd_vel_smoothed"
+    cmd_vel_out_topic: "cmd_vel"
+    transform_tolerance: 0.5
+    source_timeout: 5.0
+    stop_pub_timeout: 2.0
+    polygons: ["PolygonStop"]
+    PolygonStop:
+      type: "polygon"
+      points: "[[0.4, 0.3], [0.4, -0.3], [0.0, -0.3], [0.0, 0.3]]"
+      action_type: "stop"
+      min_points: 4  # max_points: 3 for Humble
+      visualize: True
+      polygon_pub_topic: "polygon_stop"
+    observation_sources: ["scan"]
+    scan:
+      type: "scan"
+      topic: "scan"
+```
+
+Size the box to your robot's footprint and speed, and check the topic names
+against your own launch files. Test it in simulation and then at low speed with
+a person at the e-stop: put an object in front of the robot and see that it
+stops.
+
+What each layer catches:
+
+| Layer | Catches | Does not catch |
+| --- | --- | --- |
+| APYROBO (`apyrobo mcp`) | Speed over the cap, a target in a no-go zone or outside the allowed areas, a planned route that enters a zone; keeps an audit log with `--audit-log` | Anything a sensor sees; the path actually driven |
+| Nav2 keepout filter | Plans and replans into a keepout area, on the global and local costmaps | An obstacle in front of the robot now, if the costmaps have not seen it |
+| Nav2 collision_monitor | Scan points inside its zone around the robot, on every velocity command | Areas on the map; anything its sensors do not see |
+
 Only raise `max_speed` or drop `--confirm-moves` once short supervised runs have
 behaved as you expect.
 
 ## What APYROBO does not protect against
 
 - **People and obstacles it was not told about.** It does not read sensors to
-  stop for a person. That is Nav2's costmaps and your robot's own protection.
+  stop for a person. That is Nav2's costmaps, collision_monitor (step 7) and
+  your robot's own protection.
 - **Anything outside the limits you wrote.** A hazard you left off the policy
   looks like free space, unless `allowed_areas` happens to rule out the target.
 - **A wrong map or a bad localisation estimate.** Zones are only as good as the

@@ -49,6 +49,10 @@ Each line links the docs that back it.
   on 127.0.0.1 by default. Details under Fixed and Changed below.
 
 ### Added
+- `docs/first-real-robot.md` step 7: put Nav2's collision_monitor between the
+  controller and the base, with a minimal stop zone from Nav2's Jazzy tutorial
+  and a table of what APYROBO, the keepout filter and collision_monitor each
+  catch. APYROBO itself reads no sensors.
 - `examples/08_lerobot_checkpoint.py`: a real LeRobot checkpoint
   (`lerobot/vqbet_pusht`) drives `mock://` through `PolicyRunner` and
   `SafetyEnforcer`; a move into a no-go zone is refused and the robot stopped.
