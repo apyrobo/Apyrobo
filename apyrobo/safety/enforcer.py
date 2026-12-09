@@ -179,6 +179,13 @@ class SafetyPolicy:
         - watchdog_tolerance: Max divergence (m) between odometry and command
         - min_battery_pct: Minimum battery percentage to accept new tasks
         - speed_profile: Ramp-up/ramp-down speed envelope, not applied to moves
+        - check_zones_during_move: Off by default. When on, every watchdog
+          tick (each watchdog_interval during a move) also checks the
+          robot's reported position: entering a collision zone, or leaving
+          every allowed area, stops the robot. This checks the odometry the
+          adapter reports, not sensors; a zone or area the robot was
+          already in when the move started does not count until it leaves
+          it once
     """
 
     def __init__(
@@ -195,6 +202,7 @@ class SafetyPolicy:
         escalation_timeout: float = 300.0,
         watchdog_interval: float = 2.0,
         allowed_areas: list[dict[str, float]] | None = None,
+        check_zones_during_move: bool = False,
     ) -> None:
         self.name = name
         self.max_speed = check_speed_cap(max_speed, "max_speed")
@@ -214,6 +222,7 @@ class SafetyPolicy:
         self.speed_profile = speed_profile
         self.escalation_timeout = escalation_timeout
         self.watchdog_interval = watchdog_interval
+        self.check_zones_during_move = bool(check_zones_during_move)
 
     @classmethod
     def from_ref(cls, ref: SafetyPolicyRef) -> SafetyPolicy:
@@ -695,6 +704,12 @@ class SafetyEnforcer:
         self._watchdog_active = False
         self._watchdog_timer: threading.Timer | None = None
         self._watchdog_triggered_count = 0
+        # Drive-time zone check (check_zones_during_move): the collision
+        # zones the robot is in, and whether it is outside every allowed
+        # area, as first seen during the current move. Those do not trip
+        # until the robot has left them once. None: not seen yet.
+        self._zones_at_start: set[int] | None = None
+        self._outside_areas_at_start: bool | None = None
 
         # SF-03: Escalation state
         self._escalation_event = threading.Event()
@@ -929,6 +944,7 @@ class SafetyEnforcer:
         self._last_commanded_position = (x, y)
         self._closest_to_target = None
         self._observe_progress()
+        self._note_zones_at_start()
         self._move_start_time = time.time()
 
         # --- SF-01: Start move timeout timer ---
@@ -1272,6 +1288,9 @@ class SafetyEnforcer:
         actual = self._robot.get_position()
         dist = self._divergence(actual)
 
+        if self._policy.check_zones_during_move:
+            self._check_zones_now(actual)
+
         if dist > self._policy.watchdog_tolerance:
             self._watchdog_triggered_count += 1
             logger.error(
@@ -1297,6 +1316,99 @@ class SafetyEnforcer:
             )
 
         self._reschedule_watchdog()
+
+    # ------------------------------------------------------------------
+    # Drive-time zone check (policy.check_zones_during_move)
+    # ------------------------------------------------------------------
+
+    def _zone_state(self, position: Any) -> tuple[set[int], bool] | None:
+        """The collision zones *position* is in and whether it is outside
+        every allowed area, or None if it is not two finite numbers."""
+        try:
+            x, y = float(position[0]), float(position[1])
+        except Exception:
+            return None
+        if not (math.isfinite(x) and math.isfinite(y)):
+            return None
+        inside = {
+            i for i, zone in enumerate(self._policy.collision_zones)
+            if self._point_in_zone(x, y, zone)
+        }
+        return inside, self.outside_allowed_areas(x, y)
+
+    def _note_zones_at_start(self) -> None:
+        """Remember where the robot starts, so starting in a zone never trips.
+
+        If the position cannot be read, the first good read on a watchdog
+        tick takes its place.
+        """
+        self._zones_at_start = None
+        self._outside_areas_at_start = None
+        if not self._policy.check_zones_during_move:
+            return
+        try:
+            state = self._zone_state(self._robot.get_position())
+        except Exception as e:  # a position read must never fail a move
+            logger.warning("Drive-time zone check could not read the start position: %s", e)
+            return
+        if state is not None:
+            self._zones_at_start, self._outside_areas_at_start = state
+
+    def _check_zones_now(self, actual: Any) -> None:
+        """Stop the robot if *actual* has entered a collision zone or left
+        every allowed area since the move started."""
+        state = self._zone_state(actual)
+        if state is None:
+            logger.warning(
+                "Drive-time zone check skipped: position %r is not two finite numbers",
+                actual,
+            )
+            return
+        inside, outside = state
+        if self._zones_at_start is None:
+            self._zones_at_start, self._outside_areas_at_start = inside, outside
+            return
+        # A zone left once is no longer exempt: coming back in trips.
+        self._zones_at_start &= inside
+        if not outside:
+            self._outside_areas_at_start = False
+        entered = sorted(inside - self._zones_at_start)
+        position = (float(actual[0]), float(actual[1]))
+        if entered:
+            zone = self._policy.collision_zones[entered[0]]
+            record: dict[str, Any] = {
+                "type": "zone_entered_during_move",
+                "position": position,
+                "zone": zone,
+                "commanded": self._last_commanded_position,
+            }
+            message = (
+                f"Robot entered collision zone {describe_area(zone)} during the move, "
+                f"at ({position[0]:g}, {position[1]:g}) by odometry"
+            )
+        elif outside and not self._outside_areas_at_start:
+            record = {
+                "type": "left_allowed_area_during_move",
+                "position": position,
+                "allowed_areas": list(self._policy.allowed_areas),
+                "commanded": self._last_commanded_position,
+            }
+            message = (
+                f"Robot left every allowed area during the move, "
+                f"at ({position[0]:g}, {position[1]:g}) by odometry"
+            )
+        else:
+            return
+        logger.error("SAFETY: %s — stopping robot (policy: %s)", message, self._policy.name)
+        try:
+            self._robot.stop()
+        finally:
+            self._cancel_move_timer()
+            self._watchdog_active = False
+            self._violations.append(dict(record, message=message))
+            self._interventions.append(record)
+            self._record_audit("intervention", record)
+        raise SafetyViolation(message)
 
     def check_watchdog(self) -> dict[str, Any] | None:
         """
