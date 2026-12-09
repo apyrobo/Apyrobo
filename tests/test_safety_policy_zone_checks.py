@@ -128,9 +128,10 @@ def test_policy_refuses_bad_polygon_zone(zone, message):
     assert guard.policy.collision_zones == []
 
 
-def test_polygon_allowed_area_is_refused():
-    with pytest.raises(ValueError, match="allowed areas must be rectangles"):
-        SafetyPolicy(name="t", allowed_areas=[{"points": [[0, 0], [4, 0], [0, 4]]}])
+@pytest.mark.parametrize("zone, message", BAD_POLYGONS)
+def test_policy_refuses_bad_polygon_allowed_area(zone, message):
+    with pytest.raises(ValueError, match=message):
+        SafetyPolicy(name="t", allowed_areas=[zone])
 
 
 def test_valid_polygon_zone_is_kept_and_blocks():

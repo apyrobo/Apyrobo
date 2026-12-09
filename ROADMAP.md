@@ -60,7 +60,7 @@ or a simulator on the other, the safety enforcer in between.
 | :white_check_mark: | **Client configs** | `apyrobo mcp config <client>` prints the snippet for nine clients, from Claude Desktop to Zed ([Let apyrobo print the snippet](docs/mcp.md#let-apyrobo-print-the-snippet)) |
 | :white_check_mark: | **One server per robot** | A second `apyrobo mcp` on the same robot URI and machine is refused motion with code `robot_in_use` ([Refusal codes](docs/mcp.md#refusal-codes)) |
 | :white_check_mark: | **Agents that also have a shell** | What MCP limits can't stop, and the ROS 2 layers that still hold ([If your agent also has a shell](docs/mcp.md#if-your-agent-also-has-a-shell)) |
-| :white_check_mark: | **Polygon no-go zones** | A no-go zone can be a polygon (`points: [[x, y], ...]`) in the Python API and in `--policy-file`; `--no-go` and allowed areas stay rectangles ([Options](docs/mcp.md#options)) |
+| :white_check_mark: | **Polygon no-go zones** | A no-go zone can be a polygon (`points: [[x, y], ...]`) in the Python API and in `--policy-file`; `--no-go` stays rectangles ([Options](docs/mcp.md#options)); allowed areas can be polygons in the Python API only |
 
 **Gate:** someone outside the project drives a robot (sim or real) through
 `apyrobo mcp` and tells us about it.
