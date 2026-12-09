@@ -66,8 +66,15 @@ Each line links the docs that back it.
   the same `{"name": ..., "points": [[x, y], ...]}` form, so an L-shaped flat or
   a rotated room can be described: a target outside every area is refused
   (`outside_allowed_area`), and so is a straight or planned route that leaves the
-  areas on the way, for example by cutting a concave corner. Policy files,
-  `--allow-area` and `apyrobo mcp keepout` still take rectangles only.
+  areas on the way, for example by cutting a concave corner. `--allow-area`
+  still takes rectangles only.
+- Polygon allowed areas in policy files: `apyrobo mcp --policy-file` takes
+  `{name: ..., points: [[x, y], ...]}` under `allowed_areas`, checked like a
+  polygon no-go zone at load (a self-crossing one is an error). `apyrobo mcp
+  selftest` aims its checks at points inside the shape and, with a polygon area,
+  tries a straight move that leaves it, such as across the inside corner of an L.
+  `apyrobo mcp keepout` still draws no-go zones only.
+  [Deny by default with allowed areas](docs/mcp.md#deny-by-default-with-allowed-areas).
 - Polygon no-go zones in policy files: `apyrobo mcp --policy-file` takes
   `{name: ..., points: [[x, y], ...]}` under `no_go_zones`, the server's
   instructions and refusals list the polygon's corners, `apyrobo mcp selftest`

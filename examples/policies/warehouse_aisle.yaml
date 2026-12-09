@@ -6,7 +6,7 @@
 # How the checks work (read this before you rely on it):
 #   - Every zone is an axis-aligned rectangle (x_min, y_min, x_max, y_max) or a
 #     polygon (points: a list of [x, y] corners) in the robot's map frame, in
-#     metres. Circles are not supported, and allowed areas are rectangles only.
+#     metres. Circles are not supported. Allowed areas take the same two forms.
 #   - A move is refused when its TARGET point is inside a zone. On adapters that
 #     drive straight (mock://, gazebo_native://, mujoco://, ros2:// without Nav2)
 #     it is also refused when the straight line to the target enters a zone. On

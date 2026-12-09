@@ -2514,7 +2514,7 @@ def _file_zone(
             f"(and an optional name) or an 'x_min,y_min,x_max,y_max' string"
         )
     if "points" in raw:
-        return _file_polygon(raw, label, key)
+        return _file_polygon(raw, label)
     unknown = sorted(set(raw) - set(_ZONE_KEYS) - {"name"})
     if unknown:
         raise ValueError(f"{label} has unknown keys {unknown}")
@@ -2540,15 +2540,10 @@ def _file_zone(
     return zone
 
 
-def _file_polygon(raw: dict[str, Any], label: str, key: str) -> dict[str, Any]:
-    """A ``{name?, points: [[x, y], ...]}`` no-go zone from a policy file."""
+def _file_polygon(raw: dict[str, Any], label: str) -> dict[str, Any]:
+    """A ``{name?, points: [[x, y], ...]}`` no-go zone or allowed area from a policy file."""
     from apyrobo.safety.enforcer import check_area
 
-    if key == "allowed_areas":
-        raise ValueError(
-            f"{label}: allowed areas must be rectangles (x_min, y_min, x_max, y_max); "
-            "polygons are supported for no_go_zones only"
-        )
     unknown = sorted(set(raw) - {"name", "points"})
     if unknown:
         raise ValueError(f"{label} has unknown keys {unknown}; a polygon takes name and points")
@@ -2572,8 +2567,9 @@ def load_policy_file(path: str | Path) -> dict[str, Any]:
     ``strict``), ``max_speed`` (m/s), ``max_angular_speed`` (rad/s) and
     ``no_go_zones`` and ``allowed_areas`` — lists of
     ``{name?, x_min, y_min, x_max, y_max}`` mappings or
-    ``"x_min,y_min,x_max,y_max"`` strings, in metres; a no-go zone may also be
-    a polygon, ``{name?, points: [[x, y], ...]}``. ``allowed_areas``, when
+    ``"x_min,y_min,x_max,y_max"`` strings, in metres; a no-go zone or an
+    allowed area may also be a polygon, ``{name?, points: [[x, y], ...]}``.
+    ``allowed_areas``, when
     present, must list at least one area: an empty list would quietly mean
     "anywhere".
 

@@ -133,15 +133,22 @@ def _enters_a_zone(
 
 
 def _area_spots(areas: Sequence[dict[str, Any]]) -> list[tuple[float, float]]:
-    """A 5 by 5 grid of points across each allowed area."""
+    """A 5 by 5 grid of points across each allowed area.
+
+    A polygon area's grid spans its bounding box and keeps only the points in
+    the area, plus a point known to be inside it, so an L-shaped area still
+    gets spots in each arm.
+    """
     spots = []
     for area in areas:
-        width = float(area["x_max"]) - float(area["x_min"])
-        height = float(area["y_max"]) - float(area["y_min"])
-        spots += [
-            (float(area["x_min"]) + width * i / 4, float(area["y_min"]) + height * j / 4)
+        x_min, y_min, x_max, y_max = zone_bounds(area)
+        grid = [
+            (x_min + (x_max - x_min) * i / 4, y_min + (y_max - y_min) * j / 4)
             for i in range(5) for j in range(5)
         ]
+        if "points" in area:
+            grid = [zone_inner_point(area)] + [p for p in grid if _in_zone(*p, area)]
+        spots += grid
     return spots
 
 
@@ -288,7 +295,7 @@ def _outside(
 ) -> tuple[float, float]:
     """A target in no allowed area and no zone, so only the area check can refuse it."""
     edge = max(zone_bounds(r)[2] for r in [*zones, *areas])
-    return (edge + 1.0, float(areas[0]["y_min"]))
+    return (edge + 1.0, zone_bounds(areas[0])[1])
 
 
 def _check_outside(
@@ -317,21 +324,43 @@ def _check_between_areas(
 ) -> Check:
     from apyrobo.safety.enforcer import route_leaves_areas
 
-    name = "move between allowed areas"
+    # One polygon area: a straight line can still leave it at a concave corner.
+    name = "move between allowed areas" if len(areas) > 1 else "move across the area's edge"
     before = client.position()
     if before is None:
         return Check(False, name, "could not read the robot's position")
-    target = next(
-        (
-            spot for spot in _area_spots(areas)
-            if _allowed(*spot, zones, areas)
-            and not _enters_a_zone(before, spot, zones)
-            and route_leaves_areas([before, spot], areas) is not None
-        ),
-        None,
-    )
+    spots = _area_spots(areas)
+
+    def leaving_target(start: tuple[float, float]) -> tuple[float, float] | None:
+        return next(
+            (
+                spot for spot in spots
+                if _allowed(*spot, zones, areas)
+                and not _enters_a_zone(start, spot, zones)
+                and route_leaves_areas([start, spot], areas) is not None
+            ),
+            None,
+        )
+
+    target = leaving_target(before)
     if target is None:
-        return Check(True, name, "not tried: no straight line from here leaves the areas")
+        # From here every straight line stays inside; try again from a spot
+        # the robot can drive to, such as the end of one arm of an L.
+        start = next(
+            (
+                s for s in spots
+                if s != before and _clear(before, s, zones, areas) and leaving_target(s)
+            ),
+            None,
+        )
+        if start is None:
+            return Check(True, name, "not tried: no straight line from here leaves the areas")
+        is_error, text = client.tool("move_to", x=start[0], y=start[1], speed=speed)
+        before = client.position()
+        if is_error or before != start:
+            return Check(False, name, f"could not drive to {start} to start from: {text}")
+        target = leaving_target(start)
+    assert target is not None
     x, y = target
     is_error, text = client.tool("move_to", x=x, y=y, speed=speed)
     after = client.position()
@@ -373,7 +402,7 @@ def run_checks(server: Any) -> list[Check]:
         checks.append(_check_crossing(client, zone, i, zones, speed, areas))
     if areas:
         checks.append(_check_outside(client, zones, areas, speed))
-    if len(areas) > 1:
+    if len(areas) > 1 or any("points" in a for a in areas):
         checks.append(_check_between_areas(client, zones, areas, speed))
     return checks
 

@@ -191,4 +191,5 @@ def test_apyrobo_limits_cell_says_no_go_zones_can_be_polygons() -> None:
     limits = row.split(" | ")[3]
     assert "rectangular no-go zones" not in limits
     assert "polygons in a `--policy-file`" in limits
-    assert "rectangular allowed areas" in limits
+    assert "rectangular allowed areas" not in limits
+    assert "allowed areas (rectangles, or polygons in a `--policy-file`" in limits

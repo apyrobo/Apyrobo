@@ -219,8 +219,14 @@ def test_bad_polygon_zone_is_a_readable_error(tmp_path, zone, message):
     assert message in str(err.value)
 
 
-def test_polygon_allowed_area_is_refused_with_the_reason(tmp_path):
+@pytest.mark.parametrize("zone, message", [
+    ("{points: [[0, 0], [1, 0]]}", "at least 3 distinct points"),
+    ("{points: [[0, 0], [2, 2], [2, 0], [0, 1]]}", "edges cross"),
+    ("{points: [[0, 0], [1, 0], [0, 1]], x_min: 0}", "unknown keys ['x_min']"),
+])
+def test_bad_polygon_allowed_area_is_a_readable_error(tmp_path, zone, message):
     p = tmp_path / "p.yaml"
-    p.write_text("allowed_areas:\n  - {points: [[0, 0], [4, 0], [0, 4]]}\n")
-    with pytest.raises(ValueError, match="allowed areas must be rectangles"):
+    p.write_text(f"allowed_areas:\n  - {zone}\n")
+    with pytest.raises(ValueError, match="allowed_areas\\[0\\]") as err:
         load_policy_file(p)
+    assert message in str(err.value)
