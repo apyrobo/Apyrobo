@@ -186,3 +186,16 @@ def test_the_setup_file_puts_the_installed_apyrobo_on_the_ssh_path(tmp_path):
         check=True,
     )
     assert done.stdout.strip() == "apyrobo mcp --robot ros2://myrobot"
+
+
+def test_collision_monitor_step_follows_the_keepout_step():
+    keepout = TEXT.index("## 6. Add a keepout filter")
+    monitor = TEXT.index("## 7. Put collision_monitor between Nav2 and the base")
+    assert keepout < monitor < TEXT.index("## What APYROBO does not protect against")
+    step = TEXT[monitor:]
+    assert "docs.nav2.org/jazzy/" in step
+    assert "cmd_vel_in_topic" in step and "cmd_vel_out_topic" in step
+
+
+def test_policy_file_polygons_cover_allowed_areas_too():
+    assert "in a `--policy-file`, either may also be a polygon" in TEXT
