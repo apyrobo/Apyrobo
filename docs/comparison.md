@@ -72,6 +72,23 @@ confirmation prompt." On stopping: "`cancel_objective` is best effort, not an
 emergency stop." We found no speed or zone limit stated for the MCP server
 itself on that page.
 
+### Not ROS: the OPC Foundation's OPC UA robotics MCP tools
+
+The OPC Foundation publishes
+[OPCFoundation.NetStandard.Opc.Ua.Mcp.Robotics](https://www.nuget.org/packages/OPCFoundation.NetStandard.Opc.Ua.Mcp.Robotics/)
+(NuGet 2.0.3-preview.300, a prerelease; MIT; read 10 December 2026), a .NET
+library of MCP tools that you embed in your own MCP server host. Through the
+OPC UA Robotics client it lets an LLM agent discover OPC UA Robot Intent
+controllers, read live controller state, submit intents and missions, and
+take, cancel, pause, resume or retry under command authority. On refusals its
+page says they "are returned with the server's exact `IntentFailureEnum` and
+message", and "the MCP layer does not retry, request authority implicitly, or
+reinterpret server decisions." The page states no speed, zone or
+human-confirmation limit of the MCP layer itself, so its limits are whatever
+the controller enforces. APYROBO differs in where the limits live: in the MCP
+server, in front of a mobile base driven through Nav2 or VDA 5050. APYROBO
+does not speak OPC UA.
+
 ---
 
 ## TL;DR
