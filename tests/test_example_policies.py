@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import io
 import json
+from argparse import Namespace
 from pathlib import Path
 
 import pytest
 
+from apyrobo import mcp_selftest
 from apyrobo.mcp_server import build_server, load_policy_file
 from apyrobo.safety.enforcer import zone_inner_point
 
@@ -26,10 +29,10 @@ def zone_center(zone):
     return zone_inner_point(zone)
 
 
-def test_four_example_policies_ship():
+def test_five_example_policies_ship():
     assert [p.name for p in POLICIES] == [
-        "home_known_spots.yaml", "home_stairs.yaml", "lab_bench.yaml",
-        "warehouse_aisle.yaml",
+        "home_known_spots.yaml", "home_stairs.yaml", "l_shaped_flat.yaml",
+        "lab_bench.yaml", "warehouse_aisle.yaml",
     ]
 
 
@@ -137,3 +140,54 @@ def test_home_stairs_polygon_zone_refuses_inside_and_allows_beside():
     text = res["content"][0]["text"]
     assert "kitchen-island" in text
     assert "polygon (1, -3), (3, -2), (2.5, -1), (0.5, -2)" in text
+
+
+def test_l_shaped_flat_area_is_one_polygon_with_a_door_inside_it():
+    path = POLICY_DIR / "l_shaped_flat.yaml"
+    cfg = load_policy_file(path)
+    assert cfg["max_speed"] == 0.4
+    [flat] = cfg["allowed_areas"]
+    assert flat["name"] == "flat"
+    assert flat["points"] == [
+        [-0.5, -1.0], [2.5, -1.0], [2.5, 0.0], [0.5, 0.0], [0.5, 2.0], [-0.5, 2.0],
+    ]
+    assert [z["name"] for z in cfg["no_go_zones"]] == ["balcony-door"]
+    assert "points" in cfg["no_go_zones"][0]
+
+
+def test_l_shaped_flat_refuses_the_inside_corner_and_the_space_beside_the_l():
+    srv = build_server(policy_file=POLICY_DIR / "l_shaped_flat.yaml")
+    # Along the hallway, then along the living room: both stay inside the L.
+    for x, y in [(0.0, 1.5), (0.0, -0.5), (2.0, -0.5)]:
+        res = call(srv, "move_to", {"x": x, "y": y})
+        assert not res.get("isError"), res
+    # Back to the hallway in one straight line cuts across the inside corner.
+    res = call(srv, "move_to", {"x": 0.0, "y": 1.5})
+    assert res["isError"] is True
+    assert res["structuredContent"]["code"] == "allowed_area_path"
+    assert "leaves the allowed areas at (1.5, 0)" in res["content"][0]["text"]
+    # The empty corner of the bounding box is not part of the flat.
+    res = call(srv, "move_to", {"x": 2.0, "y": 1.0})
+    assert res["isError"] is True
+    assert res["structuredContent"]["code"] == "outside_allowed_area"
+    # The balcony door is refused by name.
+    res = call(srv, "move_to", {"x": 2.4, "y": -0.5})
+    assert res["isError"] is True
+    assert res["structuredContent"]["code"] == "collision_zone"
+    assert "balcony-door" in res["content"][0]["text"]
+
+
+def test_l_shaped_flat_passes_mcp_selftest():
+    args = Namespace(
+        robot="mock://turtlebot4", policy=None, policy_file=None, max_speed=None,
+        no_go=None, allow_area=None, confirm_moves=False, st_robot=None, st_policy=None,
+        st_policy_file=str(POLICY_DIR / "l_shaped_flat.yaml"), st_max_speed=None,
+        st_no_go=None, st_allow_area=None,
+    )
+    out, err = io.StringIO(), io.StringIO()
+    assert mcp_selftest.main(args, stdout=out, stderr=err) == 0, out.getvalue()
+    text = out.getvalue()
+    assert "policy=l-shaped-flat" in text
+    assert "PASS  no-go zone balcony-door" in text
+    assert "PASS  move across the area's edge" in text
+    assert "FAIL" not in text
