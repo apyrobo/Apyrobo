@@ -193,3 +193,17 @@ def test_apyrobo_limits_cell_says_no_go_zones_can_be_polygons() -> None:
     assert "polygons in a `--policy-file`" in limits
     assert "rectangular allowed areas" not in limits
     assert "allowed areas (rectangles, or polygons in a `--policy-file`" in limits
+
+
+def test_opc_ua_robotics_section_links_nuget_and_says_where_limits_live() -> None:
+    text = DOC.read_text(encoding="utf-8")
+    heading = "### Not ROS: the OPC Foundation's OPC UA robotics MCP tools"
+    section = text.split(heading, 1)[1]
+    section = section.split("\n---", 1)[0]
+    # Not a row of the MCP server table: it is a NuGet package, not a repo.
+    assert all("Opc.Ua.Mcp.Robotics" not in row for row in _table_rows())
+    nuget = "https://www.nuget.org/packages/OPCFoundation.NetStandard.Opc.Ua.Mcp.Robotics/"
+    assert nuget in section
+    assert "`IntentFailureEnum`" in section
+    assert "whatever\nthe controller enforces" in section
+    assert "does not speak OPC UA" in section
