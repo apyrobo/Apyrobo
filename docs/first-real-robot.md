@@ -14,6 +14,15 @@ against real hardware. Each step below was run on `mock://` or printed as a
 config. The commands in step 1 and in "Start on the robot" need a live ROS 2
 robot, so CI does not run them.
 
+Tested versions: CI runs the Nav2-in-Gazebo jobs on ROS 2 Humble only
+(`docker/Dockerfile.gazebo`, Gazebo Classic). A Jazzy profile with Gazebo
+Harmonic exists in `docker/docker-compose.yml` (`gz-jazzy-nav`) but is not in
+CI, and Kilted and Lyrical are not tested. From Nav2, `ros2://` uses only the
+NavigateToPose and ComputePathToPose actions and the `speed_limit` topic, and
+reports a goal Nav2 rejects or aborts as failed; with no Nav2 running it drives
+on `/cmd_vel` instead. On another distro, run step 3 and a slow first drive
+before you trust it.
+
 ## 1. Find your coordinates in the map frame
 
 No-go zones and allowed areas are axis-aligned rectangles in metres, in the map

@@ -199,3 +199,20 @@ def test_collision_monitor_step_follows_the_keepout_step():
 
 def test_policy_file_polygons_cover_allowed_areas_too():
     assert "in a `--policy-file`, either may also be a polygon" in TEXT
+
+
+def test_tested_versions_line_names_the_distro_ci_uses():
+    # The Nav2-in-Gazebo CI jobs build docker/Dockerfile.gazebo; the doc must
+    # name that image's ROS 2 distro and the actions the bridge sends.
+    dockerfile = (ROOT / "docker" / "Dockerfile.gazebo").read_text(encoding="utf-8")
+    distro = re.search(r"^FROM ros:(\w+)-", dockerfile, flags=re.M).group(1)
+    workflow = (ROOT / ".github" / "workflows" / "integration.yml").read_text(encoding="utf-8")
+    assert "--profile gazebo-nav " in workflow
+    assert "gz-jazzy" not in workflow
+    line = " ".join(TEXT.split("Tested versions:", 1)[1].split("\n\n", 1)[0].split())
+    assert f"ROS 2 {distro.capitalize()} only" in line
+    assert "docker/Dockerfile.gazebo" in line
+    bridge = (ROOT / "apyrobo" / "core" / "ros2_bridge.py").read_text(encoding="utf-8")
+    for action in ("NavigateToPose", "ComputePathToPose"):
+        assert action in line
+        assert f"{action}.Goal()" in bridge
