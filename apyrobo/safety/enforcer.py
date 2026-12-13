@@ -710,6 +710,11 @@ class SafetyEnforcer:
         # until the robot has left them once. None: not seen yet.
         self._zones_at_start: set[int] | None = None
         self._outside_areas_at_start: bool | None = None
+        # How many moves the drive-time zone check has stopped, and the last
+        # one's record. Counted before the robot is stopped, so a caller
+        # whose move returns because of that stop always sees it.
+        self.drive_time_trips = 0
+        self.last_drive_time_trip: dict[str, Any] | None = None
 
         # SF-03: Escalation state
         self._escalation_event = threading.Event()
@@ -1399,6 +1404,8 @@ class SafetyEnforcer:
             )
         else:
             return
+        self.last_drive_time_trip = dict(record, message=message)
+        self.drive_time_trips += 1
         logger.error("SAFETY: %s — stopping robot (policy: %s)", message, self._policy.name)
         try:
             self._robot.stop()

@@ -830,6 +830,12 @@ class RobotToolbox:
             parts.append(f"targets only inside the allowed areas {areas}")
         if getattr(self.enforcer, "_battery_monitor", None) is not None:
             parts.append(f"no new move below {_limit_num(p.min_battery_pct)}% battery")
+        if getattr(p, "check_zones_during_move", False) and (zones or p.allowed_areas):
+            parts.append(
+                "a move is stopped if the position the robot reports enters a no-go zone "
+                "or leaves the allowed areas while it drives (checked every "
+                f"{_limit_num(p.watchdog_interval)} s)"
+            )
         text = f"Active limits ({p.name} policy): " + "; ".join(parts) + "."
         if confirm_moves:
             text += " Every move and task asks the user to confirm before it runs."
@@ -845,6 +851,7 @@ class RobotToolbox:
         }
         if p.allowed_areas:
             summary["allowed_areas"] = [dict(a) for a in p.allowed_areas]
+        summary["check_zones_during_move"] = bool(getattr(p, "check_zones_during_move", False))
         return summary
 
     def speed_limit_applies(self) -> bool:
@@ -1362,7 +1369,19 @@ class RobotToolbox:
         v_before = len(self.enforcer.violations)
         i_before = len(self.enforcer.interventions)
         moves_before = getattr(self.enforcer, "moves_sent", 0)
-        executor = SkillExecutor(self.enforcer, abort_reason=lambda: self.stop_reason)
+        trips_before = getattr(self.enforcer, "drive_time_trips", 0)
+
+        def abort_reason() -> str | None:
+            if self.stop_reason:
+                return self.stop_reason
+            if getattr(self.enforcer, "drive_time_trips", 0) != trips_before:
+                return (
+                    "The drive-time zone check stopped the robot, so the remaining "
+                    "steps did not run."
+                )
+            return None
+
+        executor = SkillExecutor(self.enforcer, abort_reason=abort_reason)
         result = executor.execute_graph(graph)
         status = getattr(result.status, "value", str(result.status))
         refusals = self.enforcer.violations[v_before:]
@@ -2013,6 +2032,7 @@ class MCPServer:
         done = threading.Event()
         structured: dict[str, Any] | None = None
         timer: threading.Timer | None = None
+        trips_before = getattr(self.toolbox.enforcer, "drive_time_trips", 0)
         if moves:
             counter = confirmed[1] if confirmed is not None and confirmed[0] == msg_id else None
             self._start_progress(params, name, arguments, done, counter=counter)
@@ -2037,6 +2057,13 @@ class MCPServer:
                 with self._write_lock:
                     done.set()
         interrupted = self._interrupted if moves else None
+        trip = self._drive_time_trip(trips_before) if moves and interrupted is None else None
+        if trip is not None:
+            text, structured = self._drive_time_text(name, trip)
+            is_error = True
+            if audited:
+                self._audit_after(name, arguments, "zone_stopped", detail=text)
+                audited = False
         if interrupted is not None:
             text = self._interrupted_text(name, interrupted, text if is_error else None)
             self._audit_after(name, arguments, interrupted, detail=text)
@@ -2150,6 +2177,38 @@ class MCPServer:
                 left = math.hypot(float(x) - here["x"], float(y) - here["y"])
                 text += f", {left:.2f} m from the target"
         return text
+
+    def _drive_time_trip(self, trips_before: int) -> dict[str, Any] | None:
+        """The drive-time zone check's record, if it stopped this motion call."""
+        enforcer = self.toolbox.enforcer
+        if getattr(enforcer, "drive_time_trips", 0) == trips_before:
+            return None
+        trip = getattr(enforcer, "last_drive_time_trip", None)
+        return dict(trip) if isinstance(trip, dict) else None
+
+    def _drive_time_text(
+        self, name: str, trip: dict[str, Any]
+    ) -> tuple[str, dict[str, Any]]:
+        """Say that the drive-time zone check stopped *name*, in words and as data."""
+        record = dict(trip)
+        code = str(record.pop("type", "zone_entered_during_move"))
+        message = record.pop("message", "")
+        text = (
+            f"STOPPED: {name} was stopped by the drive-time zone check: {message}. "
+            "This checks the position the robot reports, not sensors."
+        )
+        try:
+            here = self.toolbox._position()
+            text += f" Last known position: ({here['x']:.3f}, {here['y']:.3f})."
+        except Exception as exc:
+            logger.warning("MCP: could not read the position after a stop: %s", exc)
+        structured = {
+            "status": "stopped",
+            "code": code,
+            "policy": self.toolbox.enforcer.policy.name,
+            "violation": _jsonable(record),
+        }
+        return text, structured
 
     def _interrupted_text(self, name: str, interrupted: str, error: str | None) -> str:
         """Say how a motion call ended after a stop or a cancel reached it."""
@@ -2536,6 +2595,7 @@ def parse_zone(spec: str, what: str = "no-go zone") -> dict[str, float]:
 
 _POLICY_FILE_KEYS = {
     "name", "base", "max_speed", "max_angular_speed", "no_go_zones", "allowed_areas",
+    "check_zones_during_move",
 }
 _ZONE_KEYS = ("x_min", "y_min", "x_max", "y_max")
 
@@ -2621,6 +2681,8 @@ def load_policy_file(path: str | Path) -> dict[str, Any]:
     ``{name?, x_min, y_min, x_max, y_max}`` mappings or
     ``"x_min,y_min,x_max,y_max"`` strings, in metres; a no-go zone or an
     allowed area may also be a polygon, ``{name?, points: [[x, y], ...]}``.
+    ``check_zones_during_move`` (``true`` or ``false``) turns on the
+    drive-time zone check, like ``--check-zones-during-move``.
     ``allowed_areas``, when
     present, must list at least one area: an empty list would quietly mean
     "anywhere".
@@ -2689,6 +2751,11 @@ def load_policy_file(path: str | Path) -> dict[str, Any]:
         out["allowed_areas"] = [
             _file_zone(a, i, where, "allowed_areas") for i, a in enumerate(areas)
         ]
+    if "check_zones_during_move" in data:
+        flag = data["check_zones_during_move"]
+        if not isinstance(flag, bool):
+            raise ValueError(f"{where}: check_zones_during_move must be true or false")
+        out["check_zones_during_move"] = flag
     return out
 
 
@@ -2730,6 +2797,7 @@ def build_server(
     allowed_areas: list[dict[str, float]] | None = None,
     audit_log: str | Path | None = None,
     max_move_seconds: float | None = None,
+    check_zones_during_move: bool = False,
 ) -> MCPServer:
     """Discover the robot, wrap it in a safety enforcer and return the server.
 
@@ -2739,6 +2807,9 @@ def build_server(
     file overrides the base policy (``policy`` or the file's ``base``,
     else ``default``). ``audit_log`` is the path of the ``--audit-log`` file,
     opened here so that a path that cannot be written stops the start.
+    ``check_zones_during_move`` (``--check-zones-during-move``) turns the
+    drive-time zone check on; the file's key can turn it on too, and
+    neither can turn the other off.
     """
     from apyrobo.core.robot import Robot
     from apyrobo.safety.enforcer import POLICY_REGISTRY, SafetyEnforcer, SafetyPolicy
@@ -2776,6 +2847,9 @@ def build_server(
         human_proximity_limit=base.human_proximity_limit,
         move_timeout=base.move_timeout,
         speed_profile=base.speed_profile,
+        check_zones_during_move=(
+            bool(check_zones_during_move) or file_cfg.get("check_zones_during_move", False)
+        ),
     )
     with contextlib.redirect_stdout(sys.stderr):
         robot = Robot.discover(robot_uri)

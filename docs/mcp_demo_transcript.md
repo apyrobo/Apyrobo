@@ -40,7 +40,8 @@ Client calls `robot_status` with `{}`. Server replies: ok.
         "x_max": 4.0,
         "y_max": 4.0
       }
-    ]
+    ],
+    "check_zones_during_move": false
   }
 }
 ```
@@ -131,7 +132,8 @@ Client calls `safety_report` with `{}`. Server replies: ok.
         "x_max": 4.0,
         "y_max": 4.0
       }
-    ]
+    ],
+    "check_zones_during_move": false
   },
   "interventions": [
     {

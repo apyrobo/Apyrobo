@@ -667,13 +667,14 @@ Nothing here covers arms (joint, force or gripper limits).
 | --- | --- | --- |
 | `--robot URI` | `mock://turtlebot4` | Any APYROBO robot URI (`ros2://…`, `gazebo://…`, `mujoco://…`, `vda5050://…`) |
 | `--policy` | the policy file's `base`, else `default` | Base policy: `default` (1.5 m/s) or `strict` (0.5 m/s); the flag wins over the file's `base` |
-| `--policy-file PATH` | none | JSON or YAML policy (`name`, `base`, `max_speed`, `max_angular_speed`, `no_go_zones`, `allowed_areas`); a no-go zone is a rectangle (`x_min`, `y_min`, `x_max`, `y_max`) or a polygon (`points: [[x, y], ...]`, 3 or more corners in order, not crossing itself), and so is an allowed area; flags on the command line override it |
+| `--policy-file PATH` | none | JSON or YAML policy (`name`, `base`, `max_speed`, `max_angular_speed`, `no_go_zones`, `allowed_areas`, `check_zones_during_move`); a no-go zone is a rectangle (`x_min`, `y_min`, `x_max`, `y_max`) or a polygon (`points: [[x, y], ...]`, 3 or more corners in order, not crossing itself), and so is an allowed area; flags on the command line override it |
 | `--max-speed M_S` | from policy | Override the speed limit |
 | `--no-go X_MIN,Y_MIN,X_MAX,Y_MAX` | none | Add a rectangular no-go zone in metres; repeat for more |
 | `--allow-area X_MIN,Y_MIN,X_MAX,Y_MAX` | none | Add a rectangle move targets may be in; with any set, a target outside all of them is refused; repeat for more |
 | `--confirm-moves` | off | Ask the user to confirm every `move_to`, `rotate` and `execute_task` before the robot moves (see below) |
 | `--audit-log PATH` | off | Append one JSON line per motion decision to `PATH`; if a line cannot be written, motion is refused (see below) |
 | `--max-move-seconds N` | off | Stop a `move_to`, `rotate` or `execute_task` still running after `N` seconds and report it like a stop (see [When the client goes away](#when-the-client-goes-away)) |
+| `--check-zones-during-move` | off | While a move runs, also check the position the robot reports every 2 s: entering a no-go zone or leaving the allowed areas stops it (see [Check the drive, not only the plan](#check-the-drive-not-only-the-plan)); `check_zones_during_move: true` in a policy file does the same |
 | `--provider` | `rule` | Planner for `plan_task` / `execute_task`; `llm` needs `pip install 'apyrobo[llm]'`, and without it the server does not start. `apyrobo mcp --provider llm config <client>` adds that extra to the uvx command for you |
 
 For a starting point, copy a commented policy from
@@ -812,6 +813,7 @@ refusal, a failure or a `not_limited` drive adds `detail`, cut to 500 characters
 | `stopped` | A `stop` reached it while it ran |
 | `cancelled` | The client cancelled it, while it ran or before it started |
 | `timed_out` | It was still running after `--max-move-seconds` and the server stopped it |
+| `zone_stopped` | `--check-zones-during-move` stopped it: the position the robot reported entered a no-go zone or left the allowed areas; `detail` says which and where |
 | `client_lost` | The client went away and the server stopped the robot; `detail` says how, and whether the stop failed |
 
 `started` is written before the robot is asked to move, and a move whose line
@@ -1136,8 +1138,10 @@ the allowed areas. If no plan comes back
 non-finite points, the move is refused rather than sent. A robot already inside a zone may
 drive out. With no zones and no allowed areas set, no plan is requested.
 
-This checks the plan, not the drive: Nav2's controller may stray from the plan
-and Nav2 may replan during the move, and those paths are not checked. If the
+Without `--check-zones-during-move`, this checks the plan, not the drive:
+Nav2's controller may stray from the plan and Nav2 may replan during the move,
+and those paths are not checked. With it, see
+[Check the drive, not only the plan](#check-the-drive-not-only-the-plan). If the
 robot must never enter an area, add a Nav2 keepout filter to both the global
 and the local costmap, so that planning and driving both respect it; it is the
 stronger layer. `apyrobo mcp keepout` writes one from the same zones (see
@@ -1146,8 +1150,33 @@ yours to do.
 
 Allowed areas are checked at the target and along the route, the same way: the
 straight line on `mock://`, Nav2's plan on `ros2://`. The same limit applies:
-this checks the plan, not the drive, so only a keepout filter holds a robot
-inside an area that Nav2's controller might stray from.
+without `--check-zones-during-move` this checks the plan, not the drive, so only
+a keepout filter holds a robot inside an area that Nav2's controller might
+stray from.
+
+### Check the drive, not only the plan
+
+With `--check-zones-during-move` (or `check_zones_during_move: true` in a
+policy file), the server also checks the robot while a move runs. Every 2
+seconds (the enforcer's watchdog interval) it reads the position the robot
+reports; if that position is inside a no-go zone, or outside every allowed
+area, it stops the robot. The call comes back as an error starting `STOPPED:`,
+with the last known position, and on MCP 2025-06-18 or later a
+`structuredContent` of `{"status": "stopped", "code": ..., "policy": ...,
+"violation": {...}}`, where `code` is `zone_entered_during_move` or
+`left_allowed_area_during_move` and `violation` holds the zone or areas, the
+position and the commanded target. An `execute_task` skips its remaining steps.
+With `--audit-log`, the closing line says `zone_stopped`. It is off by
+default; `robot_status` says whether it is on.
+
+What it checks, plainly: the odometry or map position the adapter reports,
+not sensors, and only every 2 seconds, so a robot at 0.5 m/s can go up to 1 m
+past a zone edge before the check sees it. A zone the robot was already in
+when the move started does not count until it has left it once, so a robot can
+drive out of a zone. If a position read fails, the check is skipped for that
+tick and the move goes on. It is a second line behind the route check, not a
+replacement for a Nav2 keepout filter and `collision_monitor`, which act on
+the costmap and live sensor data at the controller's rate.
 
 Moving from `mock://` to hardware? [Your first real robot](first-real-robot.md)
 goes through these checks in order, and lists what they do not cover.

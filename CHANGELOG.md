@@ -49,6 +49,17 @@ Each line links the docs that back it.
   on 127.0.0.1 by default. Details under Fixed and Changed below.
 
 ### Added
+- `apyrobo mcp --check-zones-during-move` (or `check_zones_during_move: true`
+  in a policy file) checks the robot while a move runs: every 2 s the position
+  the robot reports is checked, and entering a no-go zone or leaving the allowed
+  areas stops it. The call comes back `STOPPED:` with code
+  `zone_entered_during_move` or `left_allowed_area_during_move`, an
+  `execute_task` skips its remaining steps, and `--audit-log` writes
+  `zone_stopped`. Off by default; `robot_status` says whether it is on. It
+  checks reported odometry, not sensors. [Check the drive, not only the plan](docs/mcp.md#check-the-drive-not-only-the-plan).
+- `SafetyPolicy(check_zones_during_move=True)` in the Python API: each tick of
+  the move watchdog also checks the reported position against the collision
+  zones and allowed areas, and stops the robot on a breach. Off by default.
 - `apyrobo mcp config windsurf` prints the `mcpServers` entry for Windsurf's
   Cascade agent and says where it goes (`~/.codeium/windsurf/mcp_config.json`).
   docs/mcp.md has a Windsurf section and a row in the "Where `--confirm-moves`
