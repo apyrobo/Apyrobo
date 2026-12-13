@@ -49,6 +49,13 @@ Each line links the docs that back it.
   on 127.0.0.1 by default. Details under Fixed and Changed below.
 
 ### Added
+- `apyrobo mcp --watchdog-interval SECONDS` (or `watchdog_interval` in a
+  policy file) sets how often, during a move, the watchdog and the drive-time
+  zone check read the position the robot reports: 0.2 to 10 s, default 2 s
+  unchanged; a value outside that range stops the server at start with a
+  message. A robot can go up to speed times the interval past a zone edge
+  before the check sees it, so 0.5 s at 0.5 m/s means 0.25 m instead of 1 m.
+  `robot_status` reports it as `watchdog_interval_s`. [Check the drive, not only the plan](docs/mcp.md#check-the-drive-not-only-the-plan).
 - `apyrobo mcp --check-zones-during-move` (or `check_zones_during_move: true`
   in a policy file) checks the robot while a move runs: every 2 s the position
   the robot reports is checked, and entering a no-go zone or leaving the allowed
