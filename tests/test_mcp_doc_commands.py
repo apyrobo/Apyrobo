@@ -31,6 +31,8 @@ from pathlib import Path
 
 import pytest
 
+from apyrobo.mcp_audit import verify as verify_audit_log
+
 DOC = Path(__file__).resolve().parent.parent / "docs" / "mcp.md"
 TIMEOUT_S = 60
 
@@ -61,6 +63,9 @@ SKIPPED = {
     f"uvx --no-managed-python --python 3.12 --with 'numpy<2' --with transforms3d "
     f"--from {_GIT} apyrobo mcp --robot ros2://burger":
         "needs a sourced ROS 2 Jazzy and the network",
+    "apyrobo mcp audit verify ~/apyrobo-audit.jsonl":
+        "reads a log written earlier; tests/test_mcp_audit_chain.py runs it on a "
+        "real server's log",
 }
 
 
@@ -289,7 +294,10 @@ def test_audit_log_line_writes_the_lines_the_doc_shows(tmp_path):
     written = [json.loads(ln) for ln in log.read_text(encoding="utf-8").splitlines()]
     for want, got in zip(shown, written[:2], strict=True):
         assert set(got) == set(want), (want, got)
-        assert {k: v for k, v in got.items() if k != "time"} == {
-            k: v for k, v in want.items() if k != "time"
+        # prev hashes the line before, which holds a time, so it differs too.
+        assert {k: v for k, v in got.items() if k not in ("time", "prev")} == {
+            k: v for k, v in want.items() if k not in ("time", "prev")
         }
         assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}\+00:00", got["time"])
+    assert written[0]["prev"] == shown[0]["prev"]  # the first line of a file
+    assert verify_audit_log(log).ok

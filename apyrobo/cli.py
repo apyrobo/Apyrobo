@@ -2001,6 +2001,13 @@ def cmd_mcp(args: argparse.Namespace) -> None:
         from apyrobo.mcp_keepout import main as write_keepout
 
         sys.exit(write_keepout(args))
+    if getattr(args, "mcp_command", None) == "audit":
+        from apyrobo.mcp_audit import main as verify_audit
+
+        if getattr(args, "audit_command", None) != "verify":
+            print("Usage: apyrobo mcp audit verify PATH")
+            sys.exit(2)
+        sys.exit(verify_audit(args))
 
     from apyrobo.mcp_server import build_server, parse_zone
 
@@ -3725,6 +3732,14 @@ def main() -> None:
                                metavar="M", help="Metres per pixel (default: 0.05)")
     p_mcp_keepout.add_argument("--out", dest="ko_out", default=".", metavar="DIR",
                                help="Folder for keepout_mask.pgm and .yaml (default: here)")
+    p_mcp_audit = mcp_sub.add_parser("audit", help="Check an --audit-log file")
+    audit_sub = p_mcp_audit.add_subparsers(dest="audit_command")
+    p_mcp_audit_verify = audit_sub.add_parser(
+        "verify",
+        help="Check the log's hash chain and list moves whose outcome was not observed",
+    )
+    p_mcp_audit_verify.add_argument("audit_path", metavar="PATH",
+                                    help="The file given to --audit-log")
 
     # profiles
     p_profiles = sub.add_parser("profiles", help="List or inspect compute profiles")
