@@ -2027,6 +2027,7 @@ def cmd_mcp(args: argparse.Namespace) -> None:
             confirm_moves=getattr(args, "confirm_moves", False),
             audit_log=getattr(args, "audit_log", None),
             max_move_seconds=getattr(args, "max_move_seconds", None),
+            check_zones_during_move=getattr(args, "check_zones_during_move", False),
         )
     except (ValueError, ImportError, RuntimeError, OSError) as exc:
         # Adapters report a missing ROS 2 install or an unreachable robot as
@@ -2041,6 +2042,7 @@ def cmd_mcp(args: argparse.Namespace) -> None:
         f"confirm_moves={'on' if getattr(server, 'confirm_moves', False) else 'off'} "
         f"audit_log={getattr(args, 'audit_log', None) or 'off'} "
         f"max_move_seconds={getattr(server, 'max_move_seconds', None) or 'off'} "
+        f"check_zones_during_move={'on' if policy.check_zones_during_move else 'off'} "
         "(waiting for an MCP client on stdio)",
         file=sys.stderr, flush=True,
     )
@@ -3633,6 +3635,11 @@ def main() -> None:
                        metavar="N",
                        help="Stop a move_to, rotate or execute_task still running after N "
                             "seconds and report it like a stop (default: no limit)")
+    p_mcp.add_argument("--check-zones-during-move", dest="check_zones_during_move",
+                       action="store_true",
+                       help="Also stop a move if the position the robot reports enters a "
+                            "no-go zone or leaves the allowed areas while it drives "
+                            "(odometry, not sensors; default: off)")
     p_mcp.add_argument("--provider", default="rule",
                        help="Planner for plan_task/execute_task (default: rule, no API key)")
     mcp_sub = p_mcp.add_subparsers(dest="mcp_command")
