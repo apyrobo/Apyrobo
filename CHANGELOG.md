@@ -1456,6 +1456,11 @@ Each line links the docs that back it.
   simulated AGV, not hardware.
 
 ### Changed
+- The `lerobot` extra now accepts `lerobot>=0.7,<0.8` instead of pinning
+  `lerobot==0.7.0`, matching what `docs/policy_skills.md` already says, so
+  `pip install apyrobo[lerobot]` no longer downgrades a lerobot 0.7.1
+  install. `examples/08_lerobot_checkpoint.py` and its tests were run by
+  hand against lerobot 0.7.1 (Python 3.12, CPU); CI still skips them.
 - CLI warnings print as `apyrobo: warning: <message>` on stderr instead of
   logging's `WARNING:apyrobo.safety.enforcer:...` form, so a speed clamp in a
   `test-skill` report or an `execute` run reads like the rest of the output.
