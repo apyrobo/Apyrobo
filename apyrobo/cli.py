@@ -2028,6 +2028,7 @@ def cmd_mcp(args: argparse.Namespace) -> None:
             audit_log=getattr(args, "audit_log", None),
             max_move_seconds=getattr(args, "max_move_seconds", None),
             check_zones_during_move=getattr(args, "check_zones_during_move", False),
+            watchdog_interval=getattr(args, "watchdog_interval", None),
         )
     except (ValueError, ImportError, RuntimeError, OSError) as exc:
         # Adapters report a missing ROS 2 install or an unreachable robot as
@@ -3640,6 +3641,10 @@ def main() -> None:
                        help="Also stop a move if the position the robot reports enters a "
                             "no-go zone or leaves the allowed areas while it drives "
                             "(odometry, not sensors; default: off)")
+    p_mcp.add_argument("--watchdog-interval", dest="watchdog_interval", type=float,
+                       default=None, metavar="SECONDS",
+                       help="How often the watchdog and the drive-time zone check look at "
+                            "the robot's position during a move, 0.2 to 10 (default: 2)")
     p_mcp.add_argument("--provider", default="rule",
                        help="Planner for plan_task/execute_task (default: rule, no API key)")
     mcp_sub = p_mcp.add_subparsers(dest="mcp_command")

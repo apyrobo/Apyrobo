@@ -852,6 +852,7 @@ class RobotToolbox:
         if p.allowed_areas:
             summary["allowed_areas"] = [dict(a) for a in p.allowed_areas]
         summary["check_zones_during_move"] = bool(getattr(p, "check_zones_during_move", False))
+        summary["watchdog_interval_s"] = p.watchdog_interval
         return summary
 
     def speed_limit_applies(self) -> bool:
@@ -2595,7 +2596,7 @@ def parse_zone(spec: str, what: str = "no-go zone") -> dict[str, float]:
 
 _POLICY_FILE_KEYS = {
     "name", "base", "max_speed", "max_angular_speed", "no_go_zones", "allowed_areas",
-    "check_zones_during_move",
+    "check_zones_during_move", "watchdog_interval",
 }
 _ZONE_KEYS = ("x_min", "y_min", "x_max", "y_max")
 
@@ -2683,6 +2684,8 @@ def load_policy_file(path: str | Path) -> dict[str, Any]:
     allowed area may also be a polygon, ``{name?, points: [[x, y], ...]}``.
     ``check_zones_during_move`` (``true`` or ``false``) turns on the
     drive-time zone check, like ``--check-zones-during-move``.
+    ``watchdog_interval`` (seconds, 0.2 to 10) sets how often that check and
+    the watchdog run during a move, like ``--watchdog-interval``.
     ``allowed_areas``, when
     present, must list at least one area: an empty list would quietly mean
     "anywhere".
@@ -2756,7 +2759,33 @@ def load_policy_file(path: str | Path) -> dict[str, Any]:
         if not isinstance(flag, bool):
             raise ValueError(f"{where}: check_zones_during_move must be true or false")
         out["check_zones_during_move"] = flag
+    if "watchdog_interval" in data:
+        out["watchdog_interval"] = watchdog_interval_seconds(
+            data["watchdog_interval"], f"{where}: watchdog_interval"
+        )
     return out
+
+
+WATCHDOG_INTERVAL_MIN = 0.2
+WATCHDOG_INTERVAL_MAX = 10.0
+
+
+def watchdog_interval_seconds(value: Any, where: str = "--watchdog-interval") -> float:
+    """Check a watchdog interval: a number of seconds from 0.2 to 10.
+
+    Below 0.2 s the watchdog would poll the robot's position faster than
+    most adapters update it; above 10 s the drive-time check would let a
+    robot cross most rooms between two looks.
+    """
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        with contextlib.suppress(OverflowError):
+            number = float(value)
+            if math.isfinite(number) and WATCHDOG_INTERVAL_MIN <= number <= WATCHDOG_INTERVAL_MAX:
+                return number
+    raise ValueError(
+        f"{where} must be a number of seconds from {WATCHDOG_INTERVAL_MIN:g} "
+        f"to {WATCHDOG_INTERVAL_MAX:g}, got {value!r}"
+    )
 
 
 # Providers that plan through litellm. Without it they would fall back to
@@ -2798,6 +2827,7 @@ def build_server(
     audit_log: str | Path | None = None,
     max_move_seconds: float | None = None,
     check_zones_during_move: bool = False,
+    watchdog_interval: float | None = None,
 ) -> MCPServer:
     """Discover the robot, wrap it in a safety enforcer and return the server.
 
@@ -2809,7 +2839,9 @@ def build_server(
     opened here so that a path that cannot be written stops the start.
     ``check_zones_during_move`` (``--check-zones-during-move``) turns the
     drive-time zone check on; the file's key can turn it on too, and
-    neither can turn the other off.
+    neither can turn the other off. ``watchdog_interval``
+    (``--watchdog-interval``) overrides the file's ``watchdog_interval``;
+    with neither, the policy's default (2 s) stays.
     """
     from apyrobo.core.robot import Robot
     from apyrobo.safety.enforcer import POLICY_REGISTRY, SafetyEnforcer, SafetyPolicy
@@ -2818,6 +2850,8 @@ def build_server(
         max_speed = _positive(max_speed, "--max-speed")
     if max_move_seconds is not None:
         max_move_seconds = _positive(max_move_seconds, "--max-move-seconds")
+    if watchdog_interval is not None:
+        watchdog_interval = watchdog_interval_seconds(watchdog_interval)
     if agent is None:
         _check_provider_installed(provider)
     log = AuditLog(audit_log) if audit_log is not None else None
@@ -2851,6 +2885,12 @@ def build_server(
             bool(check_zones_during_move) or file_cfg.get("check_zones_during_move", False)
         ),
     )
+    interval = (
+        watchdog_interval if watchdog_interval is not None
+        else file_cfg.get("watchdog_interval")
+    )
+    if interval is not None:
+        safety.watchdog_interval = interval
     with contextlib.redirect_stdout(sys.stderr):
         robot = Robot.discover(robot_uri)
         if agent is None:
