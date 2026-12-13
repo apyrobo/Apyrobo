@@ -19,6 +19,7 @@ CLIENT_NAMES = {
     "gemini": "Gemini CLI",
     "antigravity": "Antigravity CLI",
     "cline": "Cline",
+    "windsurf": "Windsurf (Cascade)",
     "zed": "Zed",
 }
 

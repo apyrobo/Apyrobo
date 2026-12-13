@@ -201,6 +201,17 @@ is not confirmed there. This follows
 and [Cline CLI configuration](https://docs.cline.bot/cline-cli/configuration.md)
 as read in November 2026; we have not tried it with Cline itself.
 
+### Windsurf
+
+Add the same `mcpServers` block as Claude Desktop's below to
+`~/.codeium/windsurf/mcp_config.json`, keeping any other servers under
+`"mcpServers"`. `apyrobo mcp config windsurf` prints it with the absolute path
+of `uvx`. This is for Windsurf's Cascade agent; Devin Local uses a different
+file, which we don't print. Windsurf's docs don't say whether Cascade
+supports MCP elicitation, so `--confirm-moves` is not confirmed there. This
+follows [Windsurf's docs](https://docs.windsurf.com/llms-full.txt) as read in
+December 2026; we have not tried it with Windsurf itself.
+
 ### Zed
 
 Add to your Zed settings file (in Zed, run `zed: open settings file`):
@@ -296,7 +307,7 @@ apyrobo mcp config claude-desktop --max-speed 0.5 --no-go 2,2,4,4
 
 prints the block above with the absolute path of `uvx` on this machine (GUI
 clients don't read your shell's `PATH`) and says where the config file is on
-your OS. Use `cursor`, `vscode`, `claude-code`, `codex`, `gemini`, `antigravity`, `cline` or `zed` instead of
+your OS. Use `cursor`, `vscode`, `claude-code`, `codex`, `gemini`, `antigravity`, `cline`, `windsurf` or `zed` instead of
 `claude-desktop` for those clients, and `--launcher apyrobo` to start the installed `apyrobo` rather
 than `uvx` (the same install you ran it from, so a venv works without
 activating it; without uvx on `PATH` that is the default). It takes the same `--robot`, `--policy`, `--policy-file`,
@@ -754,6 +765,7 @@ try one move on `mock://` before you rely on it.
 | Gemini CLI | Not confirmed; its MCP docs don't mention it | Yes, unless the server is trusted (see [Gemini CLI](#gemini-cli)) | [gemini-cli MCP server docs](https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md) |
 | Antigravity CLI | Not confirmed; its MCP docs don't mention it | Yes, in its default "Ask" mode (see [Antigravity CLI](#antigravity-cli)) | [Antigravity MCP docs, CLI tab](https://antigravity.google/docs/mcp?tab=cli) |
 | Cline | Not confirmed; its MCP docs don't mention it | Not stated; its docs say to keep `autoApprove` to safe tools (see [Cline](#cline)) | [Cline MCP server docs](https://docs.cline.bot/mcp/configuring-mcp-servers) |
+| Windsurf (Cascade) | Not confirmed; its docs don't mention it | Not checked | [Windsurf docs](https://docs.windsurf.com/llms-full.txt) |
 | Zed | No | Yes, by default (see [Zed](#zed)) | [Zed MCP docs](https://zed.dev/docs/ai/mcp) |
 
 Cursor staff note that a tool call waiting on a question can time out if

@@ -18,9 +18,9 @@ Each line links the docs that back it.
   drive a robot through a safety policy outside the model (speed limits,
   no-go zones, allowed areas). It runs on `mock://` with no ROS.
   [Try it in a minute](docs/mcp.md#try-it-in-a-minute).
-- `apyrobo mcp config <client>` prints the setup for nine clients: Claude
+- `apyrobo mcp config <client>` prints the setup for ten clients: Claude
   Desktop, Claude Code, Cursor, VS Code, Codex CLI, Gemini CLI, Antigravity
-  CLI, Cline and Zed. [Let apyrobo print the snippet](docs/mcp.md#let-apyrobo-print-the-snippet).
+  CLI, Cline, Windsurf (Cascade) and Zed. [Let apyrobo print the snippet](docs/mcp.md#let-apyrobo-print-the-snippet).
 - `apyrobo mcp selftest` shows what your limits do on `mock://` before you
   touch a client config. [Check your limits first](docs/mcp.md#check-your-limits-first).
 - A refused move carries a code and the limit that tripped, next to the
@@ -49,6 +49,10 @@ Each line links the docs that back it.
   on 127.0.0.1 by default. Details under Fixed and Changed below.
 
 ### Added
+- `apyrobo mcp config windsurf` prints the `mcpServers` entry for Windsurf's
+  Cascade agent and says where it goes (`~/.codeium/windsurf/mcp_config.json`).
+  docs/mcp.md has a Windsurf section and a row in the "Where `--confirm-moves`
+  works" table. Devin Local reads a different file, which it does not print.
 - `apyrobo mcp --audit-log` lines are hash-chained: each line carries `prev`,
   the SHA-256 of the line before it in the same file. `apyrobo mcp audit verify
   PATH` prints OK, or the first line where the chain breaks, and lists every

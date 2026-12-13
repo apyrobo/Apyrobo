@@ -10,7 +10,8 @@ instead, and the client writes its own config. For the Gemini CLI it prints the
 For the Antigravity CLI it prints the ``mcp_config.json`` entry (its docs name
 no add command). For Cline it prints the ``cline_mcp_settings.json`` entry, with
 an empty ``autoApprove`` list, and the ``cline mcp add`` line as the
-alternative. For Zed it prints the ``context_servers`` entry for Zed's
+alternative. For Windsurf's Cascade agent it prints the ``mcp_config.json``
+entry. For Zed it prints the ``context_servers`` entry for Zed's
 settings file.
 
 With ``--ssh user@host`` the client on your laptop starts ``apyrobo mcp`` on
@@ -49,7 +50,7 @@ FIRST_PYPI_MCP_RELEASE = (4, 2, 0)
 LLM_PROVIDERS = ("llm", "tool_calling")
 
 CLIENTS = ("claude-desktop", "cursor", "claude-code", "vscode", "codex", "gemini", "antigravity",
-           "cline", "zed")
+           "cline", "windsurf", "zed")
 #: Clients whose docs say they do not support MCP elicitation, which
 #: ``--confirm-moves`` needs: with it every motion command would be refused.
 NO_ELICITATION = {
@@ -474,6 +475,10 @@ def config_location(client: str, platform: str | None = None) -> str:
         return ("~/.cline/data/settings/cline_mcp_settings.json for the Cline CLI "
                 "(or the file $CLINE_MCP_SETTINGS_PATH names); in the VS Code "
                 "extension, MCP Servers > Configure > 'Configure MCP Servers'")
+    if client == "windsurf":
+        # Windsurf's docs (llms-full.txt) give this file for Cascade, with "~"
+        # and no per-OS path, so say no more than that.
+        return "~/.codeium/windsurf/mcp_config.json"
     if client == "zed":
         # Zed's MCP docs name no path, only the command that opens the file.
         return "your Zed settings file (in Zed, run 'zed: open settings file')"
@@ -487,12 +492,13 @@ def config_location(client: str, platform: str | None = None) -> str:
 
 def render(client: str, launch: Launch, name: str = "apyrobo",
            platform: str | None = None) -> str:
-    """The text to paste: JSON for desktop clients, Gemini, Cline, Zed; a command for Claude Code
-    or Codex."""
+    """The text to paste: JSON for desktop clients, Gemini, Cline, Windsurf, Zed; a command for
+    Claude Code or Codex."""
     platform = platform or sys.platform
-    if client in ("claude-desktop", "cursor", "gemini", "antigravity"):
-        # Gemini CLI's settings.json and Antigravity CLI's mcp_config.json take
-        # the same command/args entry under "mcpServers". Never
+    if client in ("claude-desktop", "cursor", "gemini", "antigravity", "windsurf"):
+        # Gemini CLI's settings.json, Antigravity CLI's mcp_config.json and
+        # Windsurf Cascade's mcp_config.json take the same command/args entry
+        # under "mcpServers" (env is optional). Never
         # "trust": true, which skips Gemini's confirmation before every tool call.
         block = {"mcpServers": {name: {"command": launch.command, "args": launch.args}}}
         return json.dumps(block, indent=2)
@@ -585,6 +591,9 @@ def hints(client: str, launch: Launch, platform: str | None = None,
                      + cline_add_command(launch, name, platform))
         lines.append("Keep move_to, rotate and execute_task out of \"autoApprove\" "
                      "(Cline's docs: limit it to safe tools).")
+    if client == "windsurf":
+        lines.append("This entry is for Windsurf's Cascade agent; Devin Local reads a "
+                     "different file, which this command does not print.")
     if client == "vscode":
         lines.append("An older VS Code setup with .vscode/mcp.json: paste the same "
                      "entry under its top-level \"servers\" key instead, without "
