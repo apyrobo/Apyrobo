@@ -60,6 +60,9 @@ class _FakeAdapter:
 
 
 def test_grab_frame_reads_the_scene_under_the_lock_and_renders_outside_it():
+    # The fake renderer returns a numpy frame; numpy comes with the mujoco
+    # extra, not with .[dev], so skip like the tests below instead of failing.
+    pytest.importorskip("numpy")
     demo = _load_demo()
     adapter = _FakeAdapter()
     renderer = _SlowRenderer(adapter, render_s=0.0)
