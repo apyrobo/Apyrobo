@@ -1,0 +1,54 @@
+# Example safety policy: a home robot that must stay inside an L-shaped flat.
+#
+# Use it with:   apyrobo mcp --policy-file examples/policies/l_shaped_flat.yaml
+# Copy it first and replace the numbers with measurements from your own map.
+#
+# How the checks work (read this before you rely on it):
+#   - Every zone is an axis-aligned rectangle (x_min, y_min, x_max, y_max) or a
+#     polygon (points: a list of [x, y] corners) in the robot's map frame, in
+#     metres. Circles are not supported. Allowed areas take the same two forms.
+#   - A move is refused when its TARGET point is inside a zone, or outside every
+#     allowed area. On adapters that drive straight (mock://, gazebo_native://,
+#     mujoco://, ros2:// without Nav2) it is also refused when the straight line
+#     to the target enters a zone or leaves the allowed areas, as it does when
+#     it cuts across the inside corner of the L. On ros2:// with Nav2 the
+#     planned route is checked, but not the path driven: add a Nav2 keepout
+#     filter for anywhere the robot must never enter.
+#   - Nothing here sees walls, people or pets: keep the robot's own bumpers and
+#     obstacle sensors on.
+#   - Speeds above max_speed are clamped down to it, not refused.
+#   - Flags on the command line win: --max-speed replaces max_speed, and each
+#     --no-go adds a zone on top of the ones listed here.
+
+name: l-shaped-flat
+
+base: default
+
+# Slow enough for pets and small children to get out of the way.
+max_speed: 0.4
+
+max_angular_speed: 1.0
+
+# The floor a move target must fall in. The dock is at the map origin (0, 0),
+# in the hallway. The flat is an L: a hallway 1 m wide running 3 m along y,
+# and a living room 1 m deep running 3 m along x from its bottom end. List the
+# corners in order around the shape; the last one joins back to the first.
+allowed_areas:
+  - name: flat
+    points:
+      - [-0.5, -1.0]
+      - [2.5, -1.0]
+      - [2.5, 0.0]
+      - [0.5, 0.0]
+      - [0.5, 2.0]
+      - [-0.5, 2.0]
+
+no_go_zones:
+  # Balcony door at the far end of the living room: the sill is a step down.
+  # A polygon, because the door opens at an angle to the walls.
+  - name: balcony-door
+    points:
+      - [2.1, -1.0]
+      - [2.5, -1.0]
+      - [2.5, 0.0]
+      - [2.3, 0.0]
