@@ -41,7 +41,8 @@ Client calls `robot_status` with `{}`. Server replies: ok.
         "y_max": 4.0
       }
     ],
-    "check_zones_during_move": false
+    "check_zones_during_move": false,
+    "watchdog_interval_s": 2.0
   }
 }
 ```
@@ -133,7 +134,8 @@ Client calls `safety_report` with `{}`. Server replies: ok.
         "y_max": 4.0
       }
     ],
-    "check_zones_during_move": false
+    "check_zones_during_move": false,
+    "watchdog_interval_s": 2.0
   },
   "interventions": [
     {

@@ -667,7 +667,7 @@ Nothing here covers arms (joint, force or gripper limits).
 | --- | --- | --- |
 | `--robot URI` | `mock://turtlebot4` | Any APYROBO robot URI (`ros2://…`, `gazebo://…`, `mujoco://…`, `vda5050://…`) |
 | `--policy` | the policy file's `base`, else `default` | Base policy: `default` (1.5 m/s) or `strict` (0.5 m/s); the flag wins over the file's `base` |
-| `--policy-file PATH` | none | JSON or YAML policy (`name`, `base`, `max_speed`, `max_angular_speed`, `no_go_zones`, `allowed_areas`, `check_zones_during_move`); a no-go zone is a rectangle (`x_min`, `y_min`, `x_max`, `y_max`) or a polygon (`points: [[x, y], ...]`, 3 or more corners in order, not crossing itself), and so is an allowed area; flags on the command line override it |
+| `--policy-file PATH` | none | JSON or YAML policy (`name`, `base`, `max_speed`, `max_angular_speed`, `no_go_zones`, `allowed_areas`, `check_zones_during_move`, `watchdog_interval`); a no-go zone is a rectangle (`x_min`, `y_min`, `x_max`, `y_max`) or a polygon (`points: [[x, y], ...]`, 3 or more corners in order, not crossing itself), and so is an allowed area; flags on the command line override it |
 | `--max-speed M_S` | from policy | Override the speed limit |
 | `--no-go X_MIN,Y_MIN,X_MAX,Y_MAX` | none | Add a rectangular no-go zone in metres; repeat for more |
 | `--allow-area X_MIN,Y_MIN,X_MAX,Y_MAX` | none | Add a rectangle move targets may be in; with any set, a target outside all of them is refused; repeat for more |
@@ -675,6 +675,7 @@ Nothing here covers arms (joint, force or gripper limits).
 | `--audit-log PATH` | off | Append one JSON line per motion decision to `PATH`; if a line cannot be written, motion is refused (see below) |
 | `--max-move-seconds N` | off | Stop a `move_to`, `rotate` or `execute_task` still running after `N` seconds and report it like a stop (see [When the client goes away](#when-the-client-goes-away)) |
 | `--check-zones-during-move` | off | While a move runs, also check the position the robot reports every 2 s: entering a no-go zone or leaving the allowed areas stops it (see [Check the drive, not only the plan](#check-the-drive-not-only-the-plan)); `check_zones_during_move: true` in a policy file does the same |
+| `--watchdog-interval SECONDS` | 2 | How often, during a move, the watchdog and the drive-time zone check read the position the robot reports; 0.2 to 10, anything else stops the start with a message. A shorter interval catches a zone edge sooner (see [Check the drive, not only the plan](#check-the-drive-not-only-the-plan)); `watchdog_interval` in a policy file does the same, and the flag wins |
 | `--provider` | `rule` | Planner for `plan_task` / `execute_task`; `llm` needs `pip install 'apyrobo[llm]'`, and without it the server does not start. `apyrobo mcp --provider llm config <client>` adds that extra to the uvx command for you |
 
 For a starting point, copy a commented policy from
@@ -1158,8 +1159,8 @@ stray from.
 
 With `--check-zones-during-move` (or `check_zones_during_move: true` in a
 policy file), the server also checks the robot while a move runs. Every 2
-seconds (the enforcer's watchdog interval) it reads the position the robot
-reports; if that position is inside a no-go zone, or outside every allowed
+seconds (the enforcer's watchdog interval, set with `--watchdog-interval`) it
+reads the position the robot reports; if that position is inside a no-go zone, or outside every allowed
 area, it stops the robot. The call comes back as an error starting `STOPPED:`,
 with the last known position, and on MCP 2025-06-18 or later a
 `structuredContent` of `{"status": "stopped", "code": ..., "policy": ...,
@@ -1167,11 +1168,15 @@ with the last known position, and on MCP 2025-06-18 or later a
 `left_allowed_area_during_move` and `violation` holds the zone or areas, the
 position and the commanded target. An `execute_task` skips its remaining steps.
 With `--audit-log`, the closing line says `zone_stopped`. It is off by
-default; `robot_status` says whether it is on.
+default; `robot_status` says whether it is on and gives the interval
+as `watchdog_interval_s`.
 
 What it checks, plainly: the odometry or map position the adapter reports,
-not sensors, and only every 2 seconds, so a robot at 0.5 m/s can go up to 1 m
-past a zone edge before the check sees it. A zone the robot was already in
+not sensors, and only once per watchdog interval, so the distance a robot can
+go past a zone edge before the check sees it is its speed times the interval:
+up to 1 m at 0.5 m/s with the default 2 s, 0.25 m with `--watchdog-interval
+0.5`. A shorter interval reads the position more often; it does not make the
+position itself any fresher than the adapter reports it. A zone the robot was already in
 when the move started does not count until it has left it once, so a robot can
 drive out of a zone. If a position read fails, the check is skipped for that
 tick and the move goes on. It is a second line behind the route check, not a
