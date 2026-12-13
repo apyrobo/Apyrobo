@@ -89,6 +89,31 @@ the controller enforces. APYROBO differs in where the limits live: in the MCP
 server, in front of a mobile base driven through Nav2 or VDA 5050. APYROBO
 does not speak OPC UA.
 
+### Not robot-specific: agent-interlock, a gate for any agent tool call
+
+[agent-interlock](https://github.com/McMDMC/Agent-interlock) (PyPI
+[`mcm-agent-interlock`](https://pypi.org/project/mcm-agent-interlock/) 1.0.1,
+released 10 December 2026; Apache-2.0; read 13 December 2026) is "a
+deterministic gate for AI agent tool calls", built for agents that move real
+hardware. Each call is checked against a declared policy (parameter ranges,
+enums and patterns, keep-out boxes, per-tool rate limits, operator approval)
+and gets one of four verdicts: allow, deny, hold (needs a human) or lockout.
+An E-stop latch blocks every actuating tool until an operator resets it, and
+every decision goes into a SHA-256 hash-chained audit log. It runs as a
+Python library, as an MCP proxy in front of any stdio or Streamable HTTP MCP
+server, and on ROS 2 as a node that forwards what the policy allows from
+`/agent/cmd_vel` to `/cmd_vel` and from `/agent/navigate_to_pose` to Nav2's
+`NavigateToPose`. Its own line: "Not a safety component." Its optional path
+check "models a straight segment of one point", and on ROS 2 "goal arguments
+are checked when the goal is sent, not along the planned path; Nav2 decides
+the path." APYROBO differs on a Nav2 base: with zones set it asks Nav2 for its
+route and refuses one that enters a zone, `--check-zones-during-move` also
+stops a move when the odometry position enters a zone, `plan_task` checks a
+plan without moving, and `mock://` runs with no ROS. agent-interlock gates
+tools of any kind, locks out an agent after repeated violations and keeps an
+E-stop latched until a named operator resets it; APYROBO stops a move but
+latches nothing, and it has no lockout.
+
 ---
 
 ## TL;DR

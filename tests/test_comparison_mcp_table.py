@@ -207,3 +207,18 @@ def test_opc_ua_robotics_section_links_nuget_and_says_where_limits_live() -> Non
     assert "`IntentFailureEnum`" in section
     assert "whatever\nthe controller enforces" in section
     assert "does not speak OPC UA" in section
+
+
+def test_agent_interlock_section_links_pypi_and_states_its_limits() -> None:
+    text = DOC.read_text(encoding="utf-8")
+    heading = "### Not robot-specific: agent-interlock, a gate for any agent tool call"
+    section = text.split(heading, 1)[1]
+    section = section.split("\n---", 1)[0]
+    # A gate for any tool call, not a robot MCP server: not a table row.
+    assert all("Agent-interlock" not in row for row in _table_rows())
+    assert "https://pypi.org/project/mcm-agent-interlock/" in section
+    assert "https://github.com/McMDMC/Agent-interlock" in section
+    assert '"Not a safety component."' in section
+    assert "not along the planned path" in section
+    assert "`--check-zones-during-move`" in section
+    assert "latches nothing" in section
