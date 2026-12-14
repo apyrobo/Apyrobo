@@ -6,7 +6,9 @@ Desktop starts the server; no config file to edit.
 
 - `manifest.json`: the bundle (MCPB manifest 0.4, server type `uv`, macOS and
   Windows) and its settings: robot URI (default `mock://turtlebot4`), max
-  speed, no-go zones, policy file, confirm moves (off by default), audit log.
+  speed, no-go zones, policy file, confirm moves (off by default), stop a move
+  that drives into a zone (`--check-zones-during-move`, off by default), audit
+  log.
 - `src/server.py`: turns those settings into `apyrobo mcp` flags and runs the
   server. Empty settings are dropped; several no-go zones are separated by `;`.
 - `pyproject.toml`: the bundle's only dependency, `apyrobo`. Claude Desktop

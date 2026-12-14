@@ -49,6 +49,10 @@ Each line links the docs that back it.
   on 127.0.0.1 by default. Details under Fixed and Changed below.
 
 ### Added
+- The Claude Desktop bundle (`packaging/mcpb`) has a "Stop a move that drives
+  into a zone" setting, off by default, that starts `apyrobo mcp` with
+  `--check-zones-during-move`. The bundle now pins an `apyrobo` commit that has
+  that flag.
 - `apyrobo mcp config <client> --check-zones-during-move --watchdog-interval
   SECONDS` puts the drive-time zone check and its interval into the printed
   config (also over `--ssh`), so it can be switched on without hand-editing the

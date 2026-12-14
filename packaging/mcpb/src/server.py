@@ -43,6 +43,9 @@ def build_argv(env: Mapping[str, str]) -> list[str]:
     if _setting(env, "APYROBO_CONFIRM_MOVES").lower() == "true":
         argv.append("--confirm-moves")
 
+    if _setting(env, "APYROBO_CHECK_ZONES_DURING_MOVE").lower() == "true":
+        argv.append("--check-zones-during-move")
+
     audit_log = _setting(env, "APYROBO_AUDIT_LOG")
     if audit_log:
         argv += ["--audit-log", audit_log]

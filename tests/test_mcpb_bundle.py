@@ -85,6 +85,7 @@ def test_empty_settings_give_the_plain_mock_server():
             ("APYROBO_ROBOT", "robot_uri"), ("APYROBO_MAX_SPEED", "max_speed"),
             ("APYROBO_NO_GO", "no_go"), ("APYROBO_POLICY_FILE", "policy_file"),
             ("APYROBO_CONFIRM_MOVES", "confirm_moves"), ("APYROBO_AUDIT_LOG", "audit_log"),
+            ("APYROBO_CHECK_ZONES_DURING_MOVE", "check_zones_during_move"),
         ]
     }
     assert server.build_argv(placeholders) == ["mcp", "--robot", "mock://turtlebot4"]
@@ -100,6 +101,7 @@ def test_every_setting_maps_to_its_flag():
         "APYROBO_NO_GO": "2,2,4,4; -1, -1, 0, 0 ;",
         "APYROBO_POLICY_FILE": "/home/me/policy.yaml",
         "APYROBO_CONFIRM_MOVES": "true",
+        "APYROBO_CHECK_ZONES_DURING_MOVE": "true",
         "APYROBO_AUDIT_LOG": "/home/me/audit.jsonl",
     })
     assert argv == [
@@ -108,6 +110,7 @@ def test_every_setting_maps_to_its_flag():
         "--max-speed", "0.3",
         "--no-go", "2,2,4,4", "--no-go", "-1,-1,0,0",
         "--confirm-moves",
+        "--check-zones-during-move",
         "--audit-log", "/home/me/audit.jsonl",
     ]
 
@@ -115,6 +118,22 @@ def test_every_setting_maps_to_its_flag():
 @pytest.mark.parametrize("value", ["false", "False", "", "0"])
 def test_confirm_moves_only_on_true(value):
     assert "--confirm-moves" not in _server().build_argv({"APYROBO_CONFIRM_MOVES": value})
+
+
+@pytest.mark.parametrize("value", ["false", "False", "", "0"])
+def test_check_zones_during_move_only_on_true(value):
+    argv = _server().build_argv({"APYROBO_CHECK_ZONES_DURING_MOVE": value})
+    assert "--check-zones-during-move" not in argv
+
+
+def test_check_zones_during_move_setting_is_off_by_default(manifest):
+    cfg = manifest["user_config"]["check_zones_during_move"]
+    assert cfg["type"] == "boolean"
+    assert cfg["default"] is False
+    assert cfg["required"] is False
+    assert cfg["title"] == "Stop a move that drives into a zone"
+    env = manifest["server"]["mcp_config"]["env"]
+    assert env["APYROBO_CHECK_ZONES_DURING_MOVE"] == "${user_config.check_zones_during_move}"
 
 
 def test_argv_parses_with_the_real_cli():
@@ -128,6 +147,7 @@ def test_argv_parses_with_the_real_cli():
         "APYROBO_MAX_SPEED": "0.3",
         "APYROBO_NO_GO": "2,2,4,4",
         "APYROBO_CONFIRM_MOVES": "true",
+        "APYROBO_CHECK_ZONES_DURING_MOVE": "true",
         "APYROBO_AUDIT_LOG": "audit.jsonl",
     })
     seen = {}
@@ -146,4 +166,24 @@ def test_argv_parses_with_the_real_cli():
     assert args.max_speed == 0.3
     assert args.no_go == ["2,2,4,4"]
     assert args.confirm_moves is True
+    assert args.check_zones_during_move is True
     assert args.audit_log == "audit.jsonl"
+
+
+def test_pinned_apyrobo_has_the_drive_time_zone_check():
+    """The bundle passes --check-zones-during-move; the pinned commit must know it."""
+    import subprocess
+
+    text = (BUNDLE / "pyproject.toml").read_text(encoding="utf-8")
+    sha = re.search(r"Apyrobo@([0-9a-f]{40})", text).group(1)
+    repo = BUNDLE.parent.parent
+    try:
+        shown = subprocess.run(
+            ["git", "show", f"{sha}:apyrobo/cli.py"],
+            cwd=repo, capture_output=True, text=True, timeout=30,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        pytest.skip("git is not available")
+    if shown.returncode != 0:
+        pytest.skip(f"pinned commit {sha[:7]} is not in this clone")
+    assert '"--check-zones-during-move"' in shown.stdout
