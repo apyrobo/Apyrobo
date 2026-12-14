@@ -144,6 +144,45 @@ into open floor, and then send one target inside a no-go zone and check that it
 is refused and the robot stays still. Compare where the robot ends up with where
 you sent it. If they disagree, fix that before you widen anything.
 
+### Measure your stop
+
+Before the robot drives anywhere near a zone or a person, measure how far it
+goes after a stop. Two distances add up:
+
+- Noticing. With `--check-zones-during-move`, the server reads the position the
+  robot reports once per `--watchdog-interval` (2 s by default), so the robot
+  can cover speed × interval past a zone edge before the stop is sent: up to
+  1 m at 0.5 m/s with the default 2 s, 0.25 m with `--watchdog-interval 0.5`.
+- Braking. After the stop is sent, the base still needs time and floor to reach
+  zero. `mock://` cannot show this: a mock stops at once.
+
+Run the server with an audit log, in the step 4 shell on the robot, so the log
+and ROS 2 read the same clock:
+
+```bash
+apyrobo mcp --robot ros2://myrobot --policy-file first-robot.yaml --confirm-moves --audit-log stop-test.jsonl
+```
+
+In a second shell on the robot, with ROS 2 sourced, record the odometry:
+
+```bash
+ros2 bag record /odom
+```
+
+At two or three speeds up to your `max_speed`, send a long move into open floor
+and call `stop` halfway. For each run, note:
+
+1. Stop sent: the `time` on the audit log's `stop` line (UTC, written once the
+   stop call has returned).
+2. Stopped: the `header.stamp` of the first `/odom` message whose
+   `twist.twist.linear.x` reads zero.
+3. The distance between the `/odom` pose at the first time and at the second.
+
+Size your margins from the worst run: keep each no-go zone that far, plus
+speed × interval if you use `--check-zones-during-move`, from what it protects,
+or shorten `--watchdog-interval`. If the braking distance alone is more than you
+can accept, lower `max_speed`.
+
 ## 5. Connect your laptop over ssh
 
 The client usually runs on a laptop. Print a config that runs the server on the

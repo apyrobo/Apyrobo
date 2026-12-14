@@ -216,3 +216,48 @@ def test_tested_versions_line_names_the_distro_ci_uses():
     for action in ("NavigateToPose", "ComputePathToPose"):
         assert action in line
         assert f"{action}.Goal()" in bridge
+
+
+def _measure_your_stop():
+    start = TEXT.index("### Measure your stop")
+    return " ".join(TEXT[start : TEXT.index("\n## ", start)].split())
+
+
+def test_measure_your_stop_comes_after_the_first_moves_and_before_ssh():
+    section = TEXT.index("### Measure your stop")
+    assert TEXT.index("## 4. Start on the robot") < section
+    assert TEXT.index("For the first session") < section
+    assert section < TEXT.index("## 5. Connect your laptop over ssh")
+
+
+def test_measure_your_stop_numbers_follow_the_watchdog_default(policy):
+    server = build_server(policy_file=policy)
+    status = json.loads(call(server, "robot_status", {})["content"][0]["text"])
+    interval = status["safety_policy"]["watchdog_interval_s"]
+    step = _measure_your_stop()
+    assert f"({interval:g} s by default)" in step
+    assert f"up to {0.5 * interval:g} m at 0.5 m/s with the default {interval:g} s" in step
+    assert f"{0.5 * 0.5:g} m with `--watchdog-interval 0.5`" in step
+    assert "`mock://` cannot show this: a mock stops at once" in step
+
+
+def test_measure_your_stop_reads_the_stop_time_from_the_audit_log(tmp_path):
+    log = tmp_path / "stop-test.jsonl"
+    server = build_server(audit_log=log)
+    assert not call(server, "stop", {}).get("isError")
+    line = json.loads(log.read_text(encoding="utf-8").splitlines()[-1])
+    assert line["tool"] == "stop"
+    assert line["time"].endswith("+00:00"), "the doc says the time is UTC"
+    step = _measure_your_stop()
+    assert "the `time` on the audit log's `stop` line (UTC" in step
+
+
+def test_measure_your_stop_command_uses_real_flags(monkeypatch, capsys):
+    command = next(c for c in commands() if "--audit-log stop-test.jsonl" in c)
+    assert command.startswith("apyrobo mcp --robot ros2://myrobot ")
+    assert run_cli("apyrobo mcp --help", monkeypatch) in (0, None)
+    help_text = capsys.readouterr().out
+    flags = re.findall(r"(--[a-z-]+)", command)
+    assert flags
+    for flag in flags + ["--check-zones-during-move", "--watchdog-interval"]:
+        assert flag in help_text, flag
