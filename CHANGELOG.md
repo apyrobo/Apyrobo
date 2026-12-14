@@ -49,6 +49,11 @@ Each line links the docs that back it.
   on 127.0.0.1 by default. Details under Fixed and Changed below.
 
 ### Added
+- `apyrobo mcp config <client> --check-zones-during-move --watchdog-interval
+  SECONDS` puts the drive-time zone check and its interval into the printed
+  config (also over `--ssh`), so it can be switched on without hand-editing the
+  client's args. Same checks as `apyrobo mcp`: an interval outside 0.2 to 10 s
+  is refused before anything is printed.
 - `apyrobo mcp --watchdog-interval SECONDS` (or `watchdog_interval` in a
   policy file) sets how often, during a move, the watchdog and the drive-time
   zone check read the position the robot reports: 0.2 to 10 s, default 2 s

@@ -125,6 +125,8 @@ def server_args(
     audit_log: str | None = None,
     provider: str | None = None,
     max_move_seconds: float | None = None,
+    check_zones_during_move: bool = False,
+    watchdog_interval: float | None = None,
 ) -> list[str]:
     """The ``apyrobo mcp`` flags to pass through, in a stable order.
 
@@ -185,6 +187,13 @@ def server_args(
         if not math.isfinite(max_move_seconds) or max_move_seconds <= 0:
             raise ValueError(f"--max-move-seconds must be positive, got {max_move_seconds}")
         out += ["--max-move-seconds", _number(max_move_seconds)]
+    if check_zones_during_move:
+        out.append("--check-zones-during-move")
+    if watchdog_interval is not None:
+        from apyrobo.mcp_server import watchdog_interval_seconds
+
+        # Same check as the server's at start: 0.2 to 10 seconds.
+        out += ["--watchdog-interval", _number(watchdog_interval_seconds(watchdog_interval))]
     if provider and provider != "rule":
         known = _known_providers()
         if provider not in known:
@@ -717,6 +726,11 @@ def _merged_flags(args: argparse.Namespace) -> dict:
         "audit_log": pick("audit_log"),
         "provider": pick("provider"),
         "max_move_seconds": pick("max_move_seconds"),
+        "check_zones_during_move": bool(
+            getattr(args, "check_zones_during_move", False)
+            or getattr(args, "cfg_check_zones_during_move", False)
+        ),
+        "watchdog_interval": pick("watchdog_interval"),
     }
 
 
