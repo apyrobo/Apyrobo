@@ -67,6 +67,12 @@
         },
         {
           "type": "named",
+          "name": "--watchdog-interval",
+          "description": "How often the watchdog and the drive-time zone check look at the robot's position during a move, 0.2 to 10 seconds (default: 2)",
+          "format": "number"
+        },
+        {
+          "type": "named",
           "name": "--audit-log",
           "description": "Append one JSON line per motion decision to this file; if a line cannot be written, motion is refused",
           "format": "filepath"
