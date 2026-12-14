@@ -29,6 +29,7 @@
         "APYROBO_NO_GO": "${user_config.no_go}",
         "APYROBO_POLICY_FILE": "${user_config.policy_file}",
         "APYROBO_CONFIRM_MOVES": "${user_config.confirm_moves}",
+        "APYROBO_CHECK_ZONES_DURING_MOVE": "${user_config.check_zones_during_move}",
         "APYROBO_AUDIT_LOG": "${user_config.audit_log}"
       }
     }
@@ -76,6 +77,13 @@
       "type": "boolean",
       "title": "Confirm every move",
       "description": "Ask you before each move through MCP elicitation. If the client cannot ask, every move is refused, so leave this off unless your Claude Desktop shows the confirmation.",
+      "default": false,
+      "required": false
+    },
+    "check_zones_during_move": {
+      "type": "boolean",
+      "title": "Stop a move that drives into a zone",
+      "description": "While a move runs, also check the position the robot reports every watchdog tick (2 s by default): entering a no-go zone or leaving the allowed areas stops the robot. Needs no-go zones or allowed areas set, here or in the policy file. It reads odometry, not sensors; it does not replace a Nav2 keepout filter.",
       "default": false,
       "required": false
     },
