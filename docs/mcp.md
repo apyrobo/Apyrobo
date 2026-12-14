@@ -1183,6 +1183,12 @@ tick and the move goes on. It is a second line behind the route check, not a
 replacement for a Nav2 keepout filter and `collision_monitor`, which act on
 the costmap and live sensor data at the controller's rate.
 
+This is tested on `mock://` with a test robot whose reported drive curves into
+a zone the straight route misses (`tests/test_mcp_check_zones_during_move.py`).
+The Nav2 lane in CI refuses goals and routes that enter a zone, but does not yet
+drive a robot into one, so the drive-time check is not yet tested on a real
+Nav2 stack.
+
 Moving from `mock://` to hardware? [Your first real robot](first-real-robot.md)
 goes through these checks in order, and lists what they do not cover.
 

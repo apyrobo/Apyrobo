@@ -230,3 +230,21 @@ def test_the_cli_says_off_without_the_flag():
         input="", capture_output=True, text=True, timeout=60,
     )
     assert "check_zones_during_move=off" in result.stderr
+
+
+def test_the_docs_say_what_the_check_is_tested_on():
+    from pathlib import Path
+
+    doc = Path(__file__).resolve().parents[1] / "docs" / "mcp.md"
+    text = " ".join(doc.read_text(encoding="utf-8").split())
+    section = text.split("### Check the drive, not only the plan", 1)[1]
+    section = section.split("###", 1)[0]
+    assert "This is tested on `mock://`" in section
+    assert "tests/test_mcp_check_zones_during_move.py" in section
+    # The Nav2 lane refuses goals and routes but drives no robot into a zone;
+    # say so until tests/integration has a drive-time test.
+    integration = (
+        Path(__file__).resolve().parent / "integration" / "test_gazebo_nav2_e2e.py"
+    ).read_text(encoding="utf-8")
+    if "check-zones-during-move" not in integration:
+        assert "does not yet drive a robot into one" in section
