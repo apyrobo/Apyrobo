@@ -95,14 +95,33 @@ SAFETY_FLAGS = (
     "--max-move-seconds",
     "--audit-log",
     "--confirm-moves",
+    "--check-zones-during-move",
+    "--watchdog-interval",
 )
+
+# Options of ``apyrobo mcp`` that are not safety settings.
+NOT_SAFETY_FLAGS = {"--help", "--robot", "--provider"}
 
 # Flags server.json cannot describe, with the reason. A named argument in the
 # registry schema is rendered as ``--flag=<value>``; it has no form for a flag
 # that takes no value, and ``--confirm-moves=true`` is rejected by argparse.
 NOT_IN_SERVER_JSON = {
     "--confirm-moves": "no-value flag; the schema's named arguments always carry a value",
+    "--check-zones-during-move": "no-value flag; the schema's named arguments always carry a value",
 }
+
+
+def _mcp_options(mcp_help: str) -> set[str]:
+    return set(re.findall(r"^\s{2}(?:-\w, )?(--[\w-]+)", mcp_help, re.MULTILINE))
+
+
+def test_every_mcp_option_is_classified(mcp_help: str) -> None:
+    # A new ``apyrobo mcp`` flag must be added to SAFETY_FLAGS (and so to
+    # server.json or NOT_IN_SERVER_JSON) or to NOT_SAFETY_FLAGS on purpose.
+    options = _mcp_options(mcp_help)
+    assert "--max-speed" in options
+    unclassified = options - set(SAFETY_FLAGS) - NOT_SAFETY_FLAGS
+    assert not unclassified, f"classify these apyrobo mcp flags: {sorted(unclassified)}"
 
 
 def test_safety_flags_are_listed_or_explained(server: dict, mcp_help: str) -> None:
@@ -120,3 +139,4 @@ def test_flag_formats_match_their_values(server: dict) -> None:
     by_name = {a["name"]: a for a in args if a["type"] == "named"}
     assert by_name["--max-move-seconds"].get("format") == "number"
     assert by_name["--audit-log"].get("format") == "filepath"
+    assert by_name["--watchdog-interval"].get("format") == "number"
