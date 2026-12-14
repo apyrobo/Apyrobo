@@ -3685,6 +3685,14 @@ def main() -> None:
     p_mcp_config.add_argument("--max-move-seconds", dest="cfg_max_move_seconds", type=float,
                               default=None, metavar="N",
                               help="Stop a move still running after N seconds (default: no limit)")
+    p_mcp_config.add_argument("--check-zones-during-move", dest="cfg_check_zones_during_move",
+                              action="store_true",
+                              help="Also stop a move if the reported position enters a no-go "
+                                   "zone or leaves the allowed areas while it drives")
+    p_mcp_config.add_argument("--watchdog-interval", dest="cfg_watchdog_interval", type=float,
+                              default=None, metavar="SECONDS",
+                              help="How often a move's position is checked, 0.2 to 10 "
+                                   "(default: 2)")
     p_mcp_config.add_argument("--provider", dest="cfg_provider", default=None,
                               metavar="PROVIDER",
                               help="Planner for plan_task/execute_task (default: rule)")
