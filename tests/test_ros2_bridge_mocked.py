@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 import sys
 import time
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch, call
 import pytest
 
@@ -583,6 +584,43 @@ class TestStopAndEStop:
         adapter._goal_handle = goal_handle
         adapter.stop()
         goal_handle.cancel_goal_async.assert_called_once()
+
+    def test_stop_publishes_zero_before_waiting_for_a_hung_nav2(self):
+        """Nav2 may never answer the cancel; zero velocity must not wait for it."""
+        adapter, _ = _build_adapter(has_nav2=True)
+        adapter._nav_state = NavState.NAVIGATING
+        adapter._cmd_vel_pub = MagicMock()
+        events = []
+        adapter._cmd_vel_pub.publish.side_effect = lambda twist: events.append(
+            ("publish", twist.linear.x, twist.angular.z)
+        )
+
+        def never_done():
+            events.append(("waiting",))
+            return False
+
+        goal_handle = MagicMock()
+        goal_handle.cancel_goal_async.side_effect = lambda: (
+            events.append(("cancel",)) or MagicMock(done=never_done)
+        )
+        adapter._goal_handle = goal_handle
+
+        def zero_twist():  # as in ROS: a new Twist is all zeros
+            return SimpleNamespace(
+                linear=SimpleNamespace(x=0.0), angular=SimpleNamespace(z=0.0)
+            )
+
+        # Start, one look at the pending cancel, then past the 5 s limit.
+        with (
+            patch.object(bridge_module, "Twist", zero_twist),
+            patch.object(bridge_module, "time") as clock,
+        ):
+            clock.time.side_effect = [0.0, 0.0, 6.0]
+            adapter.stop()
+
+        zero = ("publish", 0.0, 0.0)
+        assert events == [zero, ("cancel",), ("waiting",), ("waiting",), zero]
+        assert adapter._nav_state == NavState.CANCELLED
 
     def test_emergency_stop_sets_state(self):
         adapter, _ = _build_adapter()

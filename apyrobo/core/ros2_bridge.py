@@ -1276,6 +1276,8 @@ if _HAS_ROS2:
             """Immediately halt all motion — cancels Nav2 goal if active."""
             if self._nav_state == NavState.NAVIGATING:
                 if self._has_nav2 and self._goal_handle is not None:
+                    # Zero first: the cancel below can wait seconds on a slow Nav2.
+                    self._publish_stop()
                     self._cancel_nav2()
                 self._nav_state = NavState.CANCELLED
 
