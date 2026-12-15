@@ -465,6 +465,9 @@ not exercise `--confirm-moves`, which needs a client that can ask you.
 `--max-move-seconds` is checked the same way: a value the server would refuse
 at start (zero, negative, not a number) fails the selftest, a good one is
 carried to the `Next:` line, and stopping a long move is not exercised.
+`--check-zones-during-move` and `--watchdog-interval` work the same way: the
+interval is checked and both are carried over, but no drive-time stop is
+exercised.
 
 With `--audit-log PATH`, it also checks that the server could open that file
 for append, and fails if not, since `apyrobo mcp` exits at start when it cannot.
