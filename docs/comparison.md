@@ -244,6 +244,20 @@ does not check a tool's arguments. APYROBO checks the arguments of the tools
 it allows (speed against `--max-speed`, targets against no-go zones). We have
 not tested the two together.
 
+A monitor on the ROS side is another layer that can sit next to APYROBO.
+[ROSMonitoring](https://arxiv.org/pdf/2611.22407) (Giacomo Paltrinieri and
+Angelo Ferrando, FMAS 2026; paper read 15 December 2026, its code not read)
+generates monitor nodes for ROS 2 actions, and its launch files "remap the
+selected client and server traffic through the generated monitor." "Before a
+goal reaches the server, the monitor can reject it directly"; once the server
+has accepted the goal, the monitor requests a cancel instead. Its example
+configuration names Nav2's `NavigateToPose`, and its case study, a mobile base
+with an arm, is in simulation (ROS 2 Jazzy, Gazebo Harmonic): navigation is
+allowed only while the arm is in one of two set positions. It checks the
+action traffic you route through it against properties you write; APYROBO
+checks the moves an agent asks for over MCP against speed limits, zones and
+allowed areas. We have not tested the two together.
+
 ---
 
 ## When to Use Each
@@ -295,3 +309,4 @@ not tested the two together.
 - **ROS-LLM**: [github.com/autonohm/ros_llm](https://github.com/autonohm/ros_llm)
 - **armguard-mcp**: [github.com/Lynn-hh/armguard-mcp](https://github.com/Lynn-hh/armguard-mcp)
 - **agentgateway fleet post**: [webofmike.com/llm-robot-fleet-agentgateway](https://webofmike.com/llm-robot-fleet-agentgateway/)
+- **ROSMonitoring**: [paper](https://arxiv.org/pdf/2611.22407), [code (ros2 branch)](https://github.com/GiacomoPaltrinieri/ROSMonitoring/tree/ros2)
