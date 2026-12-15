@@ -682,6 +682,81 @@ def test_mcp_client_going_away_stops_a_running_nav2_goal(robot):
     )
 
 
+# The drive-time zone check reads the position once per interval, and the robot
+# runs on for a while after the stop (Nav2 has to confirm the cancel).
+ZONE_CHECK_INTERVAL_S = 0.5
+ZONE_AHEAD_M = 0.15
+ZONE_RUN_ON_M = 0.15
+
+
+@pytest.mark.integration
+# A trip raises SafetyViolation on the watchdog's timer thread; what it
+# recorded is checked below.
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
+def test_driving_into_a_zone_stops_a_running_nav2_goal(robot):
+    """SafetyPolicy(check_zones_during_move=True) stops a real Nav2 drive.
+
+    The route check refuses a goal whose route enters a zone before anything
+    moves, so the zone is added across the corridor while the robot is already
+    driving (add_collision_zone). No stop or cancel is sent here: only the
+    drive-time check can end this move early.
+    """
+    from apyrobo.safety.enforcer import SafetyEnforcer, SafetyPolicy
+
+    adapter = robot._adapter
+    enforcer = SafetyEnforcer(robot, SafetyPolicy(
+        name="nav2_drive_time",
+        max_speed=STOP_MAX_SPEED,
+        check_zones_during_move=True,
+        watchdog_interval=ZONE_CHECK_INTERVAL_S,
+    ))
+    _wait_until_nav2_ready(adapter, timeout_s=60.0)
+    # The test before this one left the robot partway to GOAL.
+    enforcer.move(*START)
+    assert enforcer.drive_time_trips == 0, enforcer.last_drive_time_trip
+    _wait_until_nav2_ready(adapter, timeout_s=30.0)
+
+    start = adapter.position
+    ended: list[BaseException | None] = []
+
+    def drive() -> None:
+        try:
+            enforcer.move(*GOAL)
+            ended.append(None)
+        except Exception as exc:
+            ended.append(exc)
+
+    mover = threading.Thread(target=drive, daemon=True)
+    mover.start()
+    try:
+        _wait_until_driving(adapter, start)
+        edge = adapter.position[0] + ZONE_AHEAD_M
+        zone = {"x_min": edge, "x_max": edge + 50.0, "y_min": -50.0, "y_max": 50.0}
+        enforcer.add_collision_zone(zone)
+        mover.join(timeout=60.0)
+        assert not mover.is_alive(), "the move never ended after the zone was added"
+    finally:
+        if mover.is_alive():
+            robot.stop()
+            mover.join(timeout=15.0)
+
+    assert enforcer.drive_time_trips == 1, (
+        f"the robot drove into {zone} without a trip (at {adapter.position}, move ended "
+        f"with {ended})"
+    )
+    trip = enforcer.last_drive_time_trip
+    assert trip is not None and trip["type"] == "zone_entered_during_move", trip
+    assert trip["zone"] == zone
+    assert trip["position"][0] >= edge
+    assert ended and ended[0] is not None, "a move stopped by the zone check reported success"
+
+    settled = _assert_stopped_short(adapter, "the drive-time zone check")
+    deepest = STOP_MAX_SPEED * ZONE_CHECK_INTERVAL_S + ZONE_RUN_ON_M
+    assert settled[0] - edge < deepest, (
+        f"robot stopped {settled[0] - edge:.2f} m into the zone, more than {deepest:.2f} m"
+    )
+
+
 @pytest.mark.integration
 def test_position_comes_from_the_map_frame_under_nav2(robot):
     """With localisation up, the adapter reads the map-to-base transform, not /odom."""
