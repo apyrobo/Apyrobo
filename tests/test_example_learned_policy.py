@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import importlib.util
 import math
+import sys
+import types
 from itertools import pairwise
 from pathlib import Path
 
@@ -170,3 +172,50 @@ def test_checkpoint_into_zone_is_refused_and_stopped(checkpoint_run):
     zone = module.NO_GO_ZONE
     assert not (zone["x_min"] <= x <= zone["x_max"] and zone["y_min"] <= y <= zone["y_max"])
     assert not enforcer.robot._adapter.is_moving
+
+
+def _load_checkpoint_example():
+    spec = importlib.util.spec_from_file_location("lerobot_checkpoint_example_hint",
+                                                  CHECKPOINT_EXAMPLE)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class _NoLeRobot:
+    """Import hook: ``import lerobot`` fails as it does when not installed."""
+
+    @staticmethod
+    def find_spec(name, path=None, target=None):
+        if name == "lerobot":
+            raise ModuleNotFoundError("No module named 'lerobot'", name="lerobot")
+        return None
+
+
+def _forget_lerobot(monkeypatch):
+    for name in [n for n in sys.modules if n.split(".")[0] == "lerobot"]:
+        monkeypatch.delitem(sys.modules, name)
+
+
+def test_checkpoint_example_without_lerobot_says_how_to_install(monkeypatch):
+    module = _load_checkpoint_example()
+    _forget_lerobot(monkeypatch)
+    monkeypatch.setattr(sys, "meta_path", [_NoLeRobot, *sys.meta_path])
+    with pytest.raises(SystemExit) as exc:
+        module.main()
+    message = str(exc.value.code)                       # a string code exits with 1
+    assert 'pip install -e ".[lerobot]"' in message
+    assert "Python 3.12 or newer" in message
+    assert "examples/04_learned_policy_safety.py" in message
+    # Every install line is one the docstring gives too.
+    for line in message.splitlines():
+        if line.strip().startswith("pip install "):
+            assert line.strip() in module.__doc__
+
+
+def test_checkpoint_example_shows_the_real_error_when_lerobot_is_broken(monkeypatch):
+    module = _load_checkpoint_example()
+    _forget_lerobot(monkeypatch)
+    monkeypatch.setitem(sys.modules, "lerobot", types.ModuleType("lerobot"))
+    with pytest.raises(ModuleNotFoundError):            # no lerobot.policies in it
+        module.load_checkpoint()
