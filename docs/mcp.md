@@ -801,6 +801,10 @@ speed the server passed to the robot adapter where one applies (null on a Nav2
 drive whose controller does not take the limit, see [Speed on `ros2://`](#speed-on-ros2)), `policy`, and
 `prev` (see [Check the log](#check-the-log)). A
 refusal, a failure or a `not_limited` drive adds `detail`, cut to 500 characters. Read-only tools are not logged.
+The line of a `stop` call, and of a move that a `stop` ended, also has
+`stop_received`: the UTC time the server read the stop, before it told the
+robot. Their `time` is later, because it is when the line was written, after
+the move and the stop had returned.
 
 | `decision` | Meaning |
 | --- | --- |

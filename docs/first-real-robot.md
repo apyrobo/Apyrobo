@@ -172,8 +172,10 @@ ros2 bag record /odom
 At two or three speeds up to your `max_speed`, send a long move into open floor
 and call `stop` halfway. For each run, note:
 
-1. Stop sent: the `time` on the audit log's `stop` line (UTC, written once the
-   stop call has returned).
+1. Stop sent: `stop_received` on the audit log's `stop` line (UTC), the moment
+   the server read the stop, just before it told the robot. Do not use that
+   line's `time`: it is written only after the interrupted move has returned and
+   the stop call has finished, so the distance would come out too small.
 2. Stopped: the `header.stamp` of the first `/odom` message whose
    `twist.twist.linear.x` reads zero.
 3. The distance between the `/odom` pose at the first time and at the second.

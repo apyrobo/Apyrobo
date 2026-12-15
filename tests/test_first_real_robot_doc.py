@@ -247,9 +247,11 @@ def test_measure_your_stop_reads_the_stop_time_from_the_audit_log(tmp_path):
     assert not call(server, "stop", {}).get("isError")
     line = json.loads(log.read_text(encoding="utf-8").splitlines()[-1])
     assert line["tool"] == "stop"
-    assert line["time"].endswith("+00:00"), "the doc says the time is UTC"
+    assert line["stop_received"].endswith("+00:00"), "the doc says the time is UTC"
+    assert line["stop_received"] <= line["time"]
     step = _measure_your_stop()
-    assert "the `time` on the audit log's `stop` line (UTC" in step
+    assert "`stop_received` on the audit log's `stop` line (UTC)" in step
+    assert "Do not use that line's `time`" in step
 
 
 def test_measure_your_stop_command_uses_real_flags(monkeypatch, capsys):
