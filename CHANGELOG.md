@@ -511,6 +511,13 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo mcp --audit-log`: the line of a `stop` call, and of a move that a
+  `stop` ended, now has `stop_received`, the UTC time the server read the stop.
+  "Measure your stop" in `docs/first-real-robot.md` used that line's `time`,
+  which is written only after the move and the stop have returned, so the
+  measured braking distance came out too small. If you sized a margin from it,
+  measure again. `time` is unchanged, and `apyrobo mcp audit verify` reads old
+  and new logs.
 - `apyrobo tutorial` runs every code step and prints its output. Steps that
   showed an expected value were skipped, so `robot` was never defined and later
   steps failed silently. Step 4 now wraps the robot in `SafetyEnforcer` and says

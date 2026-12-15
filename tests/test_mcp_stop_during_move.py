@@ -4,12 +4,15 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import threading
 import time
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from apyrobo import mcp_server
-from apyrobo.mcp_server import build_server
+from apyrobo.mcp_audit import verify
+from apyrobo.mcp_server import AuditLog, build_server
 from tests.test_mcp_client_loss import INIT, SlowRobot, move, pipes, send, serve_in_thread, status
 
 
@@ -242,6 +245,93 @@ def test_the_audit_log_says_how_the_move_ended(tmp_path, message, decision):
     lines = [line for line in audit_lines(log) if line["tool"] == "move_to"]
     assert [line["decision"] for line in lines] == ["started", decision]
     assert "arrived during move_to" in lines[-1]["detail"]
+
+
+def test_stop_received_is_when_the_stop_was_read_not_when_it_was_logged(tmp_path):
+    """A robot that takes 0.5 s to stop must not shift the logged stop time."""
+    log = tmp_path / "audit.jsonl"
+    server = build_server(robot_uri="mock://stop-received", audit_log=str(log))
+    robot = SlowRobot(server)
+    told = []
+
+    def slow_stop():
+        told.append(datetime.now(timezone.utc))
+        time.sleep(0.5)
+        robot.stopped.set()
+
+    robot.robot.stop = slow_stop
+    client = Client(server)
+    client.send(move())
+    assert robot.moving.wait(10)
+    before = datetime.now(timezone.utc)
+    client.send(stop())
+    client.reply(4)
+    client.close()
+    lines = {(line["tool"], line["decision"]): line for line in audit_lines(log)}
+    ended, stopped = lines["move_to", "stopped"], lines["stop", "ran"]
+    assert ended["stop_received"] == stopped["stop_received"]
+    received = datetime.fromisoformat(stopped["stop_received"])
+    # The log keeps milliseconds, so it can read up to 1 ms early.
+    assert before - timedelta(milliseconds=1) <= received <= told[0]
+    written = datetime.fromisoformat(stopped["time"])
+    assert written - received >= timedelta(seconds=0.5)
+    assert "stop_received" not in lines["move_to", "started"]
+    assert verify(log).ok
+
+
+def test_each_stop_is_logged_with_its_own_time_and_the_move_with_the_first(tmp_path):
+    log = tmp_path / "audit.jsonl"
+    server = build_server(robot_uri="mock://two-stops", audit_log=str(log))
+    robot = SlowRobot(server)
+    release = threading.Event()
+    robot.robot.stop = lambda: release.wait(10) and robot.stopped.set()
+    client = Client(server)
+    client.send(move())
+    assert robot.moving.wait(10)
+    client.send(stop(4))
+    time.sleep(0.05)
+    client.send(stop(5))
+    time.sleep(0.05)
+    release.set()
+    client.reply(5)
+    client.close()
+    lines = audit_lines(log)
+    first, second = [
+        line["stop_received"] for line in lines
+        if line["tool"] == "stop" and line["decision"] == "ran"
+    ]
+    ended = next(line for line in lines if line["decision"] == "stopped")
+    assert ended["stop_received"] == first < second
+
+
+def test_lines_that_no_stop_call_caused_have_no_stop_received(tmp_path):
+    log = tmp_path / "audit.jsonl"
+    server = build_server(robot_uri="mock://no-stop-call", audit_log=str(log))
+    robot = SlowRobot(server)
+    client = Client(server)
+    client.send(move())
+    assert robot.moving.wait(10)
+    client.send(cancel())
+    client.send(status(9))
+    client.reply(9)
+    client.close()
+    server.join_halt()
+    lines = audit_lines(log)
+    assert {"cancelled", "client_lost"} <= {line["decision"] for line in lines}
+    assert not [line for line in lines if "stop_received" in line]
+
+
+def test_audit_verify_accepts_a_log_begun_before_stop_received(tmp_path):
+    log = tmp_path / "audit.jsonl"
+    old = {"tool": "stop", "arguments": {}, "decision": "ran"}
+    log.write_text(json.dumps({"time": "t0", **old}) + "\n")  # before prev
+    AuditLog(log).record({"time": "t1", **old})  # prev, no stop_received
+    server = build_server(robot_uri="mock://mixed-log", audit_log=str(log))
+    server.handle(stop())
+    assert [("prev" in e, "stop_received" in e) for e in audit_lines(log)] == [
+        (False, False), (True, False), (True, True),
+    ]
+    assert verify(log).ok
 
 
 def test_a_cancelled_queued_move_is_audited(tmp_path):
