@@ -511,6 +511,9 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- One failed position read no longer ends the move watchdog and
+  `--check-zones-during-move` for the rest of the move: that check is skipped
+  with a warning and the next one runs.
 - `stop` on `ros2://` sends zero velocity before it waits for Nav2 to answer
   the cancel (up to 5 s), not only after. While Nav2's controller is still
   publishing, its next command overrides it, so this helps when the controller
