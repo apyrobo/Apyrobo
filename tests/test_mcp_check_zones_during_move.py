@@ -163,6 +163,26 @@ def test_a_move_that_drives_into_a_zone_is_stopped_with_the_code(make_client):
     assert 0.8 <= x <= 1.2 and 0.8 <= y <= 1.2
 
 
+def test_one_failed_position_read_does_not_end_the_check(make_client):
+    server, robot, client = make_client(check_zones_during_move=True)
+    failed = []
+
+    def get_position():
+        # The first read after it has set off.
+        if robot.position != (0.0, 0.0) and not failed:
+            failed.append(robot.position)
+            raise RuntimeError("odometry unavailable")
+        return robot.position
+
+    robot.robot.get_position = get_position
+    client.send(move())
+    reply = client.reply(2)
+    assert failed
+    assert reply["result"]["isError"] is True
+    assert reply["result"]["structuredContent"]["code"] == "zone_entered_during_move"
+    assert robot.position != pytest.approx((2.0, 0.0))
+
+
 def test_without_the_flag_the_same_drive_finishes(make_client):
     server, robot, client = make_client()
     client.send(move())
