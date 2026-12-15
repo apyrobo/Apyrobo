@@ -1495,6 +1495,11 @@ class MCPServer:
         # Stop calls read from stdin but not served yet. A motion call reached
         # while one is waiting was sent before that stop, so it must not start.
         self._stops_waiting = 0
+        # When each of those stops was read, oldest first, for the audit log:
+        # its line is written only after the interrupted move has returned.
+        self._stop_times: deque[str] = deque()
+        self._stop_received: str | None = None  # the stop call served now
+        self._move_stop_received: str | None = None  # the stop that ended the move
         # Motion calls read but not served yet, and which of them were cancelled.
         self._unserved_motions: set[Any] = set()
         self._cancelled_unserved: set[Any] = set()
@@ -1641,13 +1646,17 @@ class MCPServer:
         if self.audit_log is None:
             return
         entry: dict[str, Any] = {
-            "time": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+            "time": _utc_now(),
             "tool": name,
             "arguments": arguments,
             "decision": decision,
             "enforced_speed": enforced_speed,
             "policy": self.toolbox.enforcer.policy.name,
         }
+        if decision == "stopped":
+            entry["stop_received"] = self._move_stop_received
+        elif name == "stop" and decision != "client_lost":  # nobody sent that one
+            entry["stop_received"] = self._stop_received
         if detail:
             entry["detail"] = detail[:AUDIT_DETAIL_CHARS]
         self.audit_log.record(entry)
@@ -1991,6 +2000,7 @@ class MCPServer:
             self._motion_seq += 1
             self._running_id = msg_id
             self._interrupted = None
+            self._move_stop_received = None
             self.toolbox.stop_reason = None
         # In this order: _halt() stops repeating only when no motion is
         # running, and it starts after client_gone is set, so a move either
@@ -2345,9 +2355,11 @@ class MCPServer:
             logger.warning("MCP: could not answer a status read: %s", exc)
 
     def _read_stop(self) -> None:
+        received = _utc_now()  # before the robot is told
         with self._queue_lock:
             self._stops_waiting += 1
-        self._interrupt("stopped")
+            self._stop_times.append(received)
+        self._interrupt("stopped", received)
 
     def _read_cancel(self, request_id: Any) -> None:
         """Cancel the running motion call or a queued one; anything else is ignored."""
@@ -2363,6 +2375,10 @@ class MCPServer:
         with self._queue_lock:
             if _is_stop_call(message):
                 self._stops_waiting = max(0, self._stops_waiting - 1)
+                # Empty without the stdin thread: the stop is read here.
+                self._stop_received = (
+                    self._stop_times.popleft() if self._stop_times else _utc_now()
+                )
             if not _is_motion_call(message):
                 return False
             msg_id = message["id"]
@@ -2378,11 +2394,16 @@ class MCPServer:
             )
         return cancelled
 
-    def _interrupt(self, how: str) -> None:
-        """Stop the motion call running now, if any. It may start another one later."""
+    def _interrupt(self, how: str, received: str | None = None) -> None:
+        """Stop the motion call running now, if any. It may start another one later.
+
+        *received*: when the stop call was read; the first one in a move counts.
+        """
         seq = self._motion_seq
         if not self._motion_running:
             return
+        if self._move_stop_received is None:
+            self._move_stop_received = received
         self._interrupted = how
         self.toolbox.stop_reason = {
             "stopped": "A stop request arrived, so the remaining steps did not run.",
@@ -2517,6 +2538,10 @@ class MCPServer:
         except OSError as exc:
             # Windows reports a closed pipe as EINVAL, not BrokenPipeError.
             raise BrokenPipeError(f"could not write to the client: {exc}") from exc
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 
 def _is_tool_call(message: Any) -> bool:
