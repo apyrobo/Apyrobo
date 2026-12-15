@@ -201,24 +201,92 @@ def test_a_position_that_is_not_numbers_does_not_fail_the_move() -> None:
     assert enforcer.violations == []
 
 
-def test_a_failed_position_read_keeps_the_watchdog_behaviour() -> None:
+def _fail_reads(robot: PathRobot, failing: Any) -> list[int]:
+    """Make the n-th position read (from 1) raise when failing(n), counting
+    from when the robot has left its start: earlier reads are not ticks."""
+    reads: list[int] = []
+    good, start = robot.get_position, robot.position
+
+    def get_position() -> Any:
+        if robot.position == start:
+            return good()
+        reads.append(len(reads) + 1)
+        if failing(reads[-1]):
+            raise RuntimeError("odometry unavailable")
+        return good()
+
+    robot.get_position = get_position  # type: ignore[method-assign]
+    return reads
+
+
+@pytest.mark.parametrize("failing", [
+    pytest.param(lambda n: n == 1, id="one read"),
+    pytest.param(lambda n: n % 2 == 0, id="every other read"),
+])
+def test_a_failed_read_mid_move_does_not_end_the_zone_check(failing: Any) -> None:
+    robot = PathRobot(_detour)
+    reads = _fail_reads(robot, failing)
+    enforcer = SafetyEnforcer(robot, policy=_policy(collision_zones=[ZONE]))  # type: ignore[arg-type]
+    _run(enforcer, 4.0, 0.0)
+    assert len(reads) > 1
+    assert _codes(enforcer) == ["zone_entered_during_move"]
+    assert robot.position != (4.0, 0.0)  # stopped before the end of the drive
+
+
+def test_a_failed_read_mid_move_does_not_end_the_odometry_watchdog() -> None:
+    """The plain divergence check, with the zone check off."""
+    # Two thirds of the way there, then back to the start.
+    robot = PathRobot(lambda t: (4.0 * min(t, 4 / 3 - t), 0.0))
+    _fail_reads(robot, lambda n: n == 1)
+    policy = _policy(check_zones_during_move=False, watchdog_tolerance=0.5)
+    enforcer = SafetyEnforcer(robot, policy=policy)  # type: ignore[arg-type]
+    _run(enforcer, 4.0, 0.0)
+    assert _codes(enforcer) == ["watchdog_triggered"]
+    assert robot.stopped.is_set()
+
+
+def test_a_failed_read_skips_the_tick_and_warns_once(caplog: pytest.LogCaptureFixture) -> None:
     robot = PathRobot(_line((0.0, 0.0), (4.0, 0.0)))
     enforcer = SafetyEnforcer(robot, policy=_policy(collision_zones=[ZONE]))  # type: ignore[arg-type]
     enforcer._last_commanded_position = (4.0, 0.0)
-
-    def broken() -> Any:
-        raise RuntimeError("odometry unavailable")
-
-    robot.get_position = broken  # type: ignore[method-assign]
+    scheduled: list[int] = []
+    enforcer._reschedule_watchdog = lambda: scheduled.append(1)  # type: ignore[method-assign]
+    down = [True]
+    _fail_reads(robot, lambda n: down[0])
+    robot.position = (1.0, 0.0)
     # Start position unreadable: the move is not refused for it.
     enforcer._note_zones_at_start()
     assert enforcer._zones_at_start is None
-    # A tick raises the read error exactly as with the check off, and
-    # neither stops the robot nor records a zone event.
-    with pytest.raises(RuntimeError, match="odometry unavailable"):
-        enforcer._watchdog_check()
+
+    def warnings() -> int:
+        return sum("Watchdog could not read" in r.getMessage() for r in caplog.records)
+
+    caplog.clear()
+    enforcer._watchdog_check()
+    enforcer._watchdog_check()
+    assert len(scheduled) == 2
+    assert warnings() == 1  # not one per tick while it stays down
+    down[0] = False
+    enforcer._watchdog_check()
+    down[0] = True
+    enforcer._watchdog_check()
+    assert len(scheduled) == 4
+    assert warnings() == 2  # a new failure is worth a new line
     assert not robot.stopped.is_set()
     assert enforcer.violations == []
+
+
+def test_a_trip_still_ends_the_checks() -> None:
+    robot = PathRobot(_detour)
+    enforcer = SafetyEnforcer(robot, policy=_policy(collision_zones=[ZONE]))  # type: ignore[arg-type]
+    enforcer._last_commanded_position = (4.0, 0.0)
+    enforcer._note_zones_at_start()
+    enforcer._watchdog_active = True
+    robot.position = (2.0, 2.0)
+    with pytest.raises(SafetyViolation, match="entered collision zone"):
+        enforcer._watchdog_check()
+    assert not enforcer._watchdog_active
+    assert enforcer._watchdog_timer is None
 
 
 def test_first_good_read_is_the_baseline_when_the_start_read_failed() -> None:

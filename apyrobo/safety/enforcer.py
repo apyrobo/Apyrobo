@@ -704,6 +704,7 @@ class SafetyEnforcer:
         self._watchdog_active = False
         self._watchdog_timer: threading.Timer | None = None
         self._watchdog_triggered_count = 0
+        self._watchdog_read_failing = False  # warn once per run of failed reads
         # Drive-time zone check (check_zones_during_move): the collision
         # zones the robot is in, and whether it is outside every allowed
         # area, as first seen during the current move. Those do not trip
@@ -1225,6 +1226,7 @@ class SafetyEnforcer:
         """Start the periodic watchdog timer after a move command."""
         self._cancel_watchdog_timer()
         self._watchdog_active = True
+        self._watchdog_read_failing = False
         self._reschedule_watchdog()
 
     def _cancel_watchdog_timer(self) -> None:
@@ -1285,13 +1287,29 @@ class SafetyEnforcer:
         commanded position by more than the tolerance (see _divergence),
         stop the robot, record audit,
         and raise SafetyViolation. Otherwise, reschedule for the next check.
+
+        If the position cannot be read, this check is skipped and the next
+        one is still scheduled: one failed read must not end the checks for
+        the rest of the move.
         """
         if self._last_commanded_position is None:
             self._reschedule_watchdog()
             return
 
-        actual = self._robot.get_position()
-        dist = self._divergence(actual)
+        try:
+            actual = self._robot.get_position()
+            dist = self._divergence(actual)
+        except Exception as e:
+            if not self._watchdog_read_failing:
+                self._watchdog_read_failing = True
+                logger.warning(
+                    "Watchdog could not read the position, so this check is "
+                    "skipped; trying again every %gs: %s",
+                    self._policy.watchdog_interval, e,
+                )
+            self._reschedule_watchdog()
+            return
+        self._watchdog_read_failing = False
 
         if self._policy.check_zones_during_move:
             self._check_zones_now(actual)
