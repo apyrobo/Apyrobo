@@ -511,6 +511,10 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `stop` on `ros2://` sends zero velocity before it waits for Nav2 to answer
+  the cancel (up to 5 s), not only after. While Nav2's controller is still
+  publishing, its next command overrides it, so this helps when the controller
+  is silent or stuck; it does not replace the cancel.
 - `apyrobo mcp --audit-log`: the line of a `stop` call, and of a move that a
   `stop` ended, now has `stop_received`, the UTC time the server read the stop.
   "Measure your stop" in `docs/first-real-robot.md` used that line's `time`,
