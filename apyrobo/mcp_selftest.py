@@ -446,6 +446,11 @@ def policy_warnings(policy: Any, confirm_moves: bool) -> list[str]:
             "no allowed area set, so any target outside your zones is accepted; "
             "add --allow-area or allowed_areas in a --policy-file"
         )
+    if policy.check_zones_during_move and not (policy.collision_zones or policy.allowed_areas):
+        warnings.append(
+            "the drive-time zone check is on, but with no no-go zone and no allowed area "
+            "it has nothing to check"
+        )
     if policy.max_speed == DEFAULT_POLICY.max_speed:
         warnings.append(
             f"max speed is the built-in {policy.max_speed:g} m/s, not one chosen for "
@@ -470,6 +475,7 @@ def _write_report(
     confirm_moves: bool,
     out: TextIO,
     max_move_seconds: float | None = None,
+    watchdog_interval: float | None = None,
 ) -> None:
     print(
         f"apyrobo mcp selftest: robot={robot} policy={policy.name} "
@@ -491,6 +497,19 @@ def _write_report(
         print(
             f"note  --max-move-seconds {max_move_seconds:g} is accepted; stopping a long "
             "move is not tested here",
+            file=out,
+        )
+    if policy.check_zones_during_move:
+        print(
+            "note  the drive-time zone check (--check-zones-during-move, every "
+            f"{policy.watchdog_interval:g} s) is accepted; stopping a robot that drives "
+            "into a zone is not tested here",
+            file=out,
+        )
+    elif watchdog_interval is not None:
+        print(
+            f"note  --watchdog-interval {watchdog_interval:g} is accepted; what it paces "
+            "is not tested here",
             file=out,
         )
     print(
@@ -519,6 +538,8 @@ def next_command(
     audit_log: str | None = None,
     provider: str | None = None,
     max_move_seconds: float | None = None,
+    check_zones_during_move: bool = False,
+    watchdog_interval: float | None = None,
 ) -> str | None:
     """The ``apyrobo mcp config`` line that serves the policy just checked.
 
@@ -540,6 +561,8 @@ def next_command(
             audit_log=audit_log,
             provider=provider,
             max_move_seconds=max_move_seconds,
+            check_zones_during_move=check_zones_during_move,
+            watchdog_interval=watchdog_interval,
         )
     except (ValueError, OSError):
         return None
@@ -606,6 +629,11 @@ def main(
     if max_speed is None:
         max_speed = getattr(args, "max_speed", None)
     max_move_seconds = _flag(args, "st_max_move_seconds", "max_move_seconds")
+    check_zones_during_move = bool(
+        getattr(args, "check_zones_during_move", False)
+        or getattr(args, "st_check_zones_during_move", False)
+    )
+    watchdog_interval = _flag(args, "st_watchdog_interval", "watchdog_interval")
 
     try:
         # The checks plan with the rule planner, but the server the config
@@ -622,6 +650,8 @@ def main(
             no_go_zones=[parse_zone(z) for z in no_go],
             allowed_areas=[parse_zone(a, "allowed area") for a in allow],
             policy_file=policy_file,
+            check_zones_during_move=check_zones_during_move,
+            watchdog_interval=watchdog_interval,
         )
     except (ValueError, ImportError, RuntimeError, OSError) as exc:
         print(f"Error: {exc}", file=err)
@@ -646,7 +676,9 @@ def main(
     confirm_moves = bool(
         getattr(args, "confirm_moves", False) or getattr(args, "st_confirm_moves", False)
     )
-    _write_report(checks, robot, enforcer.policy, confirm_moves, out, max_move_seconds)
+    _write_report(
+        checks, robot, enforcer.policy, confirm_moves, out, max_move_seconds, watchdog_interval
+    )
     if not all(c.ok for c in checks):
         return 1
     # A pass is where people stop reading, so say what to run next, with the
@@ -662,6 +694,8 @@ def main(
         audit_log=audit_log,
         provider=provider,
         max_move_seconds=max_move_seconds,
+        check_zones_during_move=check_zones_during_move,
+        watchdog_interval=watchdog_interval,
     )
     if command:
         print(f"Next: connect a client with: {command}", file=out)

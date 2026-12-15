@@ -3735,6 +3735,14 @@ def main() -> None:
                                 default=None, metavar="N",
                                 help="Check the server would accept this move time limit; "
                                      "not exercised here")
+    p_mcp_selftest.add_argument("--check-zones-during-move",
+                                dest="st_check_zones_during_move", action="store_true",
+                                help="Say you will run the server with the drive-time zone "
+                                     "check; not exercised here")
+    p_mcp_selftest.add_argument("--watchdog-interval", dest="st_watchdog_interval", type=float,
+                                default=None, metavar="SECONDS",
+                                help="Check the server would accept this interval, 0.2 to 10; "
+                                     "not exercised here")
     p_mcp_selftest.add_argument("--provider", dest="st_provider", default=None,
                                 metavar="PROVIDER",
                                 help="Check the server could start with this planner; "
