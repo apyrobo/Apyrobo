@@ -222,3 +222,19 @@ def test_agent_interlock_section_links_pypi_and_states_its_limits() -> None:
     assert "not along the planned path" in section
     assert "`--check-zones-during-move`" in section
     assert "latches nothing" in section
+
+
+def test_rosmonitoring_entry_is_a_ros_side_layer_and_says_untested_together() -> None:
+    text = DOC.read_text(encoding="utf-8")
+    paragraphs = [p for p in text.split("\n\n") if p.startswith("A monitor on the ROS side")]
+    assert len(paragraphs) == 1
+    entry = " ".join(paragraphs[0].split())
+    # Monitors ROS 2 actions, not a robot MCP server: not a table row.
+    assert all("ROSMonitoring" not in row for row in _table_rows())
+    assert "](https://arxiv.org/pdf/2611.22407)" in entry
+    assert '"Before a goal reaches the server, the monitor can reject it directly"' in entry
+    assert "is in simulation" in entry
+    assert "its code not read" in entry
+    assert "We have not tested the two together." in entry
+    links = text.split("## Links", 1)[1]
+    assert "https://github.com/GiacomoPaltrinieri/ROSMonitoring/tree/ros2" in links
