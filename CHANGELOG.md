@@ -49,6 +49,9 @@ Each line links the docs that back it.
   on 127.0.0.1 by default. Details under Fixed and Changed below.
 
 ### Added
+- `apyrobo mcp selftest` takes `--check-zones-during-move` and
+  `--watchdog-interval`, as the server does, and warns when the check is on
+  with no zone or allowed area to check.
 - The Claude Desktop bundle (`packaging/mcpb`) has a "Stop a move that drives
   into a zone" setting, off by default, that starts `apyrobo mcp` with
   `--check-zones-during-move`. The bundle now pins an `apyrobo` commit that has
