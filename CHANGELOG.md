@@ -525,6 +525,8 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `examples/08_lerobot_checkpoint.py` says how to install LeRobot when it is
+  missing, instead of ending in a traceback.
 - One failed position read no longer ends the move watchdog and
   `--check-zones-during-move` for the rest of the move: that check is skipped
   with a warning and the next one runs.
