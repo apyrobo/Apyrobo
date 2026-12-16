@@ -60,6 +60,11 @@ Each line links the docs that back it.
   on 127.0.0.1 by default. Details under Fixed and Changed below.
 
 ### Added
+- `--check-zones-during-move` on `ros2://` also stops the robot when no odometry
+  message has arrived for 1 s or two watchdog intervals, whichever is longer
+  (4 s by default), with the code `position_stale_during_move`. Other adapters
+  do not report how old their position is and are not checked for this.
+  [Check the drive, not only the plan](docs/mcp.md#check-the-drive-not-only-the-plan).
 - `apyrobo mcp selftest` takes `--check-zones-during-move` and
   `--watchdog-interval`, as the server does, and warns when the check is on
   with no zone or allowed area to check.

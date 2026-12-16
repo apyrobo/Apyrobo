@@ -133,6 +133,12 @@ class Robot:
         """Return the robot's current (x, y) position."""
         return self._adapter.get_position()
 
+    def get_position_age(self) -> float | None:
+        """Seconds since the robot last reported its position, or None if the
+        adapter cannot tell."""
+        age = getattr(self._adapter, "get_position_age", None)
+        return age() if callable(age) else None
+
     def get_orientation(self) -> float:
         """Return the robot's current heading in radians."""
         return self._adapter.get_orientation()
