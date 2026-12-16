@@ -530,6 +530,8 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- A battery level of NaN, which ROS 2 drivers send when they cannot measure it,
+  no longer reads as 100%: `BatteryMonitor` keeps the last level and warns once.
 - `apyrobo mcp` no longer reports a finished move or stop as an error when the
   robot's position cannot be read: `position` is null and `position_note` says
   why. `robot_status` still gives the health and the policy then.
