@@ -760,6 +760,10 @@ class SafetyEnforcer:
         self._move_timer: threading.Timer | None = None
         self._move_start_time: float | None = None
         self._lock = threading.Lock()
+        # Replaced by every stop() and cancel(), see _refuse_if_stopped(). Not
+        # a counter behind a lock: a signal handler may call stop() on a
+        # thread that holds that lock, and a stop must never wait.
+        self._last_stop = object()
 
         # SF-05: Watchdog state
         self._last_commanded_position: tuple[float, float] | None = None
@@ -871,7 +875,9 @@ class SafetyEnforcer:
                line on the others
             7. Human proximity check (SF-02)
             8. Move timeout (SF-01)
+            9. No stop() or cancel() came in during the checks above
         """
+        last_stop = self._last_stop
         self._reject_bad_numbers("move", x=x, y=y, speed=speed)
         if speed is not None and speed < 0:
             self._reject_bad_value("move", f"speed must be 0 or more, got {speed!r}")
@@ -1030,6 +1036,10 @@ class SafetyEnforcer:
         # --- SF-05: Start watchdog timer for periodic odometry check ---
         self._start_move_watchdog()
 
+        # --- A stop during the checks wins: reading the position or asking
+        # the planner for a route can take seconds ---
+        self._refuse_if_stopped(last_stop, "move")
+
         # --- All checks passed — forward to robot ---
         self.last_speed = speed
         self.moves_sent += 1
@@ -1037,6 +1047,24 @@ class SafetyEnforcer:
         # A move that blocks until arrival leaves the robot at the target:
         # from here on, drifting away by more than the tolerance trips.
         self._observe_progress()
+
+    def _refuse_if_stopped(self, last_stop: object, command: str) -> None:
+        """Refuse *command* if a stop or cancel came in since *last_stop* was read.
+
+        Called right before the command is sent. A stop after this point
+        reaches the adapter next to the command, as a stop mid-move does.
+        """
+        if self._last_stop is last_stop:
+            return
+        self._cancel_move_timer()
+        self._cancel_watchdog_timer()
+        violation = {"type": "stopped_before_start", "command": command}
+        self._violations.append(violation)
+        self._record_audit("violation", violation)
+        logger.warning("SAFETY: %s not sent, a stop came in while it was checked", command)
+        raise SafetyViolation(
+            f"A stop came in while this {command} was being checked, so it was not sent"
+        )
 
     def _adapter_default_speed(self) -> float | None:
         """The robot's speed for a move sent without one, or None if unknown."""
@@ -1081,6 +1109,7 @@ class SafetyEnforcer:
 
     def rotate(self, angle_rad: float, speed: float | None = None) -> None:
         """Rotate command with angular speed enforcement."""
+        last_stop = self._last_stop
         self._reject_bad_numbers("rotate", angle_rad=angle_rad, speed=speed)
         original_speed = speed
         if speed is None:
@@ -1102,6 +1131,7 @@ class SafetyEnforcer:
                 "SAFETY: Angular speed clamped from %.2f to %.2f rad/s (policy: %s)",
                 original_speed, speed, self._policy.name,
             )
+        self._refuse_if_stopped(last_stop, "rotate")
         self.last_speed = speed
         self._robot.rotate(angle_rad=angle_rad, speed=speed)
 
@@ -1110,13 +1140,18 @@ class SafetyEnforcer:
     # ------------------------------------------------------------------
 
     def stop(self) -> None:
-        """Stop is always allowed — safety never prevents stopping."""
+        """Stop is always allowed — safety never prevents stopping.
+
+        A move or rotate still being checked on another thread is refused.
+        """
+        self._last_stop = object()
         self._cancel_move_timer()
         self._cancel_watchdog_timer()
         self._robot.stop()
 
     def cancel(self) -> None:
-        """Cancel is always allowed."""
+        """Cancel is always allowed. It refuses a command still being checked, too."""
+        self._last_stop = object()
         self._cancel_move_timer()
         self._cancel_watchdog_timer()
         self._robot.cancel()

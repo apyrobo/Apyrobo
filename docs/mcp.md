@@ -647,6 +647,7 @@ enforcer no live detections, so `dynamic_collision_zone` and
 | `battery_insufficient` | The battery cannot cover this trip | `battery_pct`, `distance_m` | Pick a nearer target, or stop and ask a person to charge the robot |
 | `human_proximity` | A detected person is closer to the target than the policy allows | `human_position`, `distance`, `limit` | Stop and ask a person |
 | `invalid_command` | An argument is not a finite number | `command`, `detail` | Send the call again with finite numbers |
+| `stopped_before_start` | A stop or cancel came in while the command was still being checked, so it was never sent. From the Python API; `apyrobo mcp` starts its reply with STOPPED and gives no code | `command` | Don't send it again until whoever stopped the robot says so |
 | `robot_in_use` | Another `apyrobo mcp` server on this machine already drives this robot URI (not on `mock://`, `gazebo://` or `isaac://`) | `robot_uri`, `pid`, `lock_file` | Send motion through that server, or stop it first; `robot_status` and `stop` still work |
 | `safety_violation` | The policy refused but recorded no violation | (empty) | Stop and ask a person; the text says why |
 
