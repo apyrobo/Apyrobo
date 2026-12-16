@@ -159,7 +159,8 @@ def main(argv: list[str] | None = None) -> None:
     print("  Next steps:")
     print("  • No drone adapter ships yet: `apyrobo init my-drone --adapter` scaffolds one")
     print("    (docs/adapter_authoring.md), then swap mock:// for my-drone://")
-    print("  • Add `apyrobo policy add \"never exceed 0.5 m/s near humans\"`")
+    print("  • Write down a rule: `apyrobo policy add \"never exceed 0.5 m/s near humans\"`")
+    print("    (only `apyrobo policy check` reads it; it does not limit a drone)")
     print("  • Scale up: `python demo.py --fleet-size 100`")
     print()
 

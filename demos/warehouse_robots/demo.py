@@ -184,10 +184,11 @@ def main() -> None:
     print("=" * 65)
     print()
     print("  Next steps:")
-    print("  • Cap speed near people: `apyrobo policy add \"never exceed 0.5 m/s near humans\"`")
+    print("  • Cap speed by driving through `SafetyEnforcer(robot, SafetyPolicy(max_speed=0.5))`")
     print("  • Connect a real robot: `import apyrobo.core.unitree_adapter`, then")
     print("    `Robot.discover('unitree://go2@192.168.1.10')` (needs the Unitree SDK)")
-    print("  • Add `bus.broadcast('emergency_stop')` for fleet-wide safety halt")
+    print("  • Stop the fleet: call `stop()` on each robot (the bus only plans), see")
+    print("    docs/concepts/multi_agent_coordination.md")
     print()
 
 

@@ -281,6 +281,9 @@ class TaskBus:
         order they complete.  Results are collected in parallel with a
         per-agent timeout of ``self._timeout`` seconds.
 
+        Agents plan the task; nothing runs the plan. ``broadcast("stop")``
+        therefore does not stop a robot: call ``robot.stop()`` on each one.
+
         Parameters
         ----------
         task:

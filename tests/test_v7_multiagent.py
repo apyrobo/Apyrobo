@@ -405,9 +405,10 @@ class TestTaskBusBroadcast:
             for c in coords:
                 c.stop()
 
-    def test_broadcast_stop_stops_every_mock_robot(self):
-        # The docs and the warehouse demo use broadcast for a fleet-wide stop:
-        # every robot on the bus must receive it, not only the idlest one.
+    def test_broadcast_stop_is_planned_by_every_agent(self):
+        # Every agent on the bus must get its own copy, not only the idlest
+        # one. This is planning only: tests/test_fleet_stop_docs.py pins that
+        # no robot is stopped by it.
         from apyrobo import Agent, MockAdapter, Robot
 
         bus = TaskBus(timeout=5.0)
