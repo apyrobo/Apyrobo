@@ -1346,6 +1346,38 @@ def _tf_buffer(x, y, stamp=100.0, yaw_quat=None):
     return buffer
 
 
+class TestPositionAge:
+    def test_unknown_until_odometry_arrives(self):
+        adapter, _ = _build_adapter(odom_wait_sec=0)
+        adapter._last_odom_time = None
+        assert adapter.get_position_age() is None
+
+    def test_counts_from_the_last_odometry_message(self):
+        adapter, _ = _build_adapter(odom_wait_sec=0)
+        adapter._tf_buffer = None
+        with patch("apyrobo.core.ros2_bridge.time", MagicMock(**{"monotonic.return_value": 50.0})):
+            adapter._odom_callback(_odom_msg(1.0, 2.0))
+        with patch("apyrobo.core.ros2_bridge.time", MagicMock(**{"monotonic.return_value": 53.5})):
+            assert adapter.get_position() == (1.0, 2.0)  # the last one, still
+            assert adapter.get_position_age() == pytest.approx(3.5)
+            adapter._odom_callback(_odom_msg(1.5, 2.0))
+            assert adapter.get_position_age() == 0.0
+
+    def test_nav2_feedback_does_not_make_it_fresh(self):
+        adapter, _ = _build_adapter(odom_wait_sec=0)
+        adapter._tf_buffer = None
+        with patch("apyrobo.core.ros2_bridge.time", MagicMock(**{"monotonic.return_value": 50.0})):
+            adapter._odom_callback(_odom_msg(1.0, 2.0))
+        feedback = MagicMock()
+        feedback.feedback.current_pose.pose.orientation = _FakeQuaternion()
+        feedback.feedback.current_pose.pose.position.x = 4.0
+        feedback.feedback.current_pose.pose.position.y = 5.0
+        with patch("apyrobo.core.ros2_bridge.time", MagicMock(**{"monotonic.return_value": 60.0})):
+            adapter._nav2_feedback(feedback)
+            assert adapter.get_position() == (4.0, 5.0)
+            assert adapter.get_position_age() == pytest.approx(10.0)
+
+
 class TestPositionFrame:
     def _adapter(self, buffer=None):
         adapter, _ = _build_adapter(odom_wait_sec=0)

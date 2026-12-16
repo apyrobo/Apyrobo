@@ -238,6 +238,7 @@ Conformance check IDs in parentheses.
 | `gripper_open()` / `gripper_close()` | return `True`; `False` on failure | OPT-02/03 |
 | `cancel()` | delegates to `stop()` | OPT-04 |
 | `get_position() → (x, y)` | `(0.0, 0.0)`; keep it fast — the watchdog polls it | OPT-05 |
+| `get_position_age() → float or None` | `None`; seconds since the last position report. Override it if `get_position()` returns a value a data stream updates | none |
 | `get_orientation() → float` | `0.0` radians | OPT-06 |
 | `get_health() → dict` | `{state, adapter, robot}` + `battery_pct`/`uptime_s`/`errors` when available | OPT-07, FAIL-02 |
 | `connect()` / `disconnect()` | state transitions + callbacks | LIF-01…03 |

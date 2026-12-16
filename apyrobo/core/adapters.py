@@ -270,6 +270,18 @@ class CapabilityAdapter(abc.ABC):
         """
         return (0.0, 0.0)
 
+    def get_position_age(self) -> float | None:
+        """
+        Seconds since the robot last reported its position, or None if the
+        adapter cannot tell.
+
+        Override it if get_position() returns a stored value that a data
+        stream updates: when the stream stops, the position alone looks the
+        same as that of a robot standing still. Use time.monotonic().
+        Default returns None.
+        """
+        return None
+
     def get_orientation(self) -> float:
         """
         Return the robot's current heading in radians.

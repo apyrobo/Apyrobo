@@ -34,6 +34,10 @@ from apyrobo.core.schemas import SafetyPolicyRef, RobotCapability
 
 logger = logging.getLogger(__name__)
 
+# The drive-time zone check never calls a position stale before this many
+# seconds, however short the watchdog interval is.
+POSITION_STALE_MIN_S = 1.0
+
 
 class SafetyViolation(Exception):
     """Raised when a command violates a safety constraint."""
@@ -185,7 +189,9 @@ class SafetyPolicy:
           every allowed area, stops the robot. This checks the odometry the
           adapter reports, not sensors; a zone or area the robot was
           already in when the move started does not count until it leaves
-          it once
+          it once. If the adapter says how old that position is
+          (get_position_age(); ros2:// does) and it is older than 1 s or two
+          watchdog intervals, whichever is longer, the robot is stopped too
     """
 
     def __init__(
@@ -1072,6 +1078,10 @@ class SafetyEnforcer:
     def get_position(self) -> tuple[float, float]:
         return self._robot.get_position()
 
+    def get_position_age(self) -> float | None:
+        age = getattr(self._robot, "get_position_age", None)
+        return age() if callable(age) else None
+
     def get_orientation(self) -> float:
         return self._robot.get_orientation()
 
@@ -1313,6 +1323,7 @@ class SafetyEnforcer:
 
         if self._policy.check_zones_during_move:
             self._check_zones_now(actual)
+            self._check_position_age(actual)
 
         if dist > self._policy.watchdog_tolerance:
             self._watchdog_triggered_count += 1
@@ -1422,6 +1433,42 @@ class SafetyEnforcer:
             )
         else:
             return
+        self._drive_time_stop(record, message)
+
+    def _check_position_age(self, actual: Any) -> None:
+        """Stop the robot if its position is too old to check zones with.
+
+        An adapter that keeps the last position it was sent goes on returning
+        it after its data stream stops, so every check would see the same
+        safe point while the robot drives on. An adapter that does not say
+        how old its position is is not checked.
+        """
+        if not (self._policy.collision_zones or self._policy.allowed_areas):
+            return
+        try:
+            age = self.get_position_age()
+        except Exception as e:
+            logger.warning("Drive-time zone check could not read the position's age: %s", e)
+            return
+        if isinstance(age, bool) or not isinstance(age, (int, float)):
+            return
+        limit = max(POSITION_STALE_MIN_S, 2 * self._policy.watchdog_interval)
+        if not age > limit:
+            return
+        self._drive_time_stop(
+            {
+                "type": "position_stale_during_move",
+                "position": actual,
+                "position_age_s": round(float(age), 3),
+                "limit_s": limit,
+                "commanded": self._last_commanded_position,
+            },
+            f"The robot has not reported a new position for {age:.1f} s "
+            f"(limit {limit:g} s), so its zones cannot be checked",
+        )
+
+    def _drive_time_stop(self, record: dict[str, Any], message: str) -> None:
+        """Stop the robot mid-move, record why, and raise SafetyViolation."""
         self.last_drive_time_trip = dict(record, message=message)
         self.drive_time_trips += 1
         logger.error("SAFETY: %s — stopping robot (policy: %s)", message, self._policy.name)
