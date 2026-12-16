@@ -23,7 +23,8 @@ refuses (a drive with no coordinates, say) prints `✗ not planned` with its rea
 - `TaskBus` — shared coordination bus with capability-aware routing
 - `MultiAgentCoordinator` — background worker thread per robot
 - `bus.dispatch(task, required_capability="PICK")` — routes to best available agent
-- `bus.broadcast("emergency_stop")` — fan-out to all robots
+- `bus.broadcast(task)` — every agent plans the task. It does not stop robots: for that, see
+  [Stopping the fleet](../../docs/concepts/multi_agent_coordination.md#stopping-the-fleet)
 
 **To scale up:**
 ```python
