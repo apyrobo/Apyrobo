@@ -525,6 +525,9 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- The multi-agent guide, `llms.txt` and the warehouse demo offered
+  `bus.broadcast("emergency_stop")` as a way to stop a fleet. It only plans, and
+  no robot stops. The guide now has a recipe that calls `stop()` on each robot.
 - `examples/08_lerobot_checkpoint.py` says how to install LeRobot when it is
   missing, instead of ending in a traceback.
 - One failed position read no longer ends the move watchdog and

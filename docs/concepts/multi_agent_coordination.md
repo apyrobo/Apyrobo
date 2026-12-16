@@ -1,6 +1,6 @@
 # Multi-Agent Coordination — APYROBO TaskBus
 
-**What it is:** A thread-safe task bus that lets multiple AI agents coordinate over shared robots. One call to `bus.dispatch("pick cup", required_capability="PICK")` routes the task to the best available agent. `bus.broadcast("emergency_stop")` fans out to every agent simultaneously.
+**What it is:** A thread-safe task bus that lets multiple AI agents coordinate over shared robots. One call to `bus.dispatch("pick cup", required_capability="PICK")` routes the task to the best available agent. `bus.broadcast("go to (0, 0)")` sends the task to every agent. The bus plans tasks; it does not move or stop a robot.
 
 **When to use it:** When you have more tasks than one robot can handle, when different robots have different capabilities (pickers, packers, haulers), or when you want a fleet to collaborate on a complex goal without writing custom pub/sub code.
 
@@ -37,9 +37,9 @@ for name, caps in fleet:
 result = bus.dispatch("pick_object", required_capability="PICK")
 print(f"Handled by: {result.agent_id}")  # → picker_bot
 
-# Fan out to all agents (e.g., emergency stop)
-results = bus.broadcast("emergency_stop")
-print(f"Responded: {[r.agent_id for r in results]}")
+# Every agent plans the same task
+results = bus.broadcast("go to (0, 0)")
+print(f"Planned by: {[r.agent_id for r in results]}")
 
 # A task the agent refuses comes back as a failure with its reason
 result = bus.dispatch("navigate_to", required_capability="NAVIGATE")
@@ -83,16 +83,44 @@ for i in range(5):
 # Now dispatch routes across all 5 pickers, round-robin by load
 ```
 
-**`broadcast()` for fleet-wide actions:**
+**`broadcast()` for fleet-wide tasks:**
 ```python
-# All agents receive the task and execute in parallel
-results = bus.broadcast("emergency_stop")
-success = all(r.success for r in results)
+# Every agent gets one copy and plans it
+results = bus.broadcast("go to (0, 0)")
+planned = all(r.success for r in results)
 ```
 
-Each registered agent gets one copy. An agent works through its queue one task
-at a time, so a broadcast stop runs after the task that agent is already on.
-For an immediate halt, call `stop()` on each robot directly.
+`success` means the agent planned the task, not that a robot did anything.
+
+---
+
+## Stopping the fleet
+
+Do not use `broadcast()` to stop robots. `bus.broadcast("stop")` comes back with
+`success=True` from every agent, but that is a plan with a stop step in it:
+nothing runs it, and a moving robot keeps moving. Call `stop()` on each robot:
+
+```python
+from concurrent.futures import ThreadPoolExecutor
+
+def stop_fleet(robots):
+    """Call stop() on every robot at once; return the ones that failed."""
+    failed = []
+
+    def stop_one(robot):
+        try:
+            robot.stop()
+        except Exception as exc:
+            failed.append((robot, exc))
+
+    with ThreadPoolExecutor(max_workers=max(1, len(robots))) as pool:
+        pool.map(stop_one, robots)
+    return failed
+```
+
+One thread per robot, so a robot that is slow to answer does not delay the
+others. If the returned list is not empty, those robots may still be moving.
+This is a software stop: it does not replace a hardware e-stop.
 
 ---
 
