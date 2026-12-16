@@ -411,16 +411,15 @@ class IsaacSimAdapter(CapabilityAdapter):
     # State queries
     # ------------------------------------------------------------------
 
-    def get_position(self) -> tuple[float, float, float]:  # type: ignore[override]
+    def get_position(self) -> tuple[float, float]:
         """
-        Return the robot's current (x, y, theta) pose.
+        Return the robot's current (x, y) position in metres.
+
+        The heading read with it is returned by ``get_orientation()``.
 
         SDK path: queries the robot prim's world transform.
         REST path: GET ``/api/v1/robot/pose``.
         Offline: returns last known position from move() calls.
-
-        Returns:
-            (x, y, theta) — position in metres, heading in radians.
         """
         if _OMNI_AVAILABLE and self._robot_prim is not None:
             try:
@@ -446,7 +445,7 @@ class IsaacSimAdapter(CapabilityAdapter):
                 )
                 self._orientation = float(resp.get("theta", self._orientation))
 
-        return (self._position[0], self._position[1], self._orientation)
+        return self._position
 
     def get_orientation(self) -> float:
         """Return the robot's current heading in radians (yaw)."""

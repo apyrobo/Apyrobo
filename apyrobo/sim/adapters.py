@@ -422,6 +422,9 @@ class IsaacSimAdapter(CapabilityAdapter):
     def stop(self) -> None:
         pass
 
+    def get_position(self) -> tuple[float, float]:
+        return self._position
+
 
 @dataclass
 class DomainRandomizationConfig:

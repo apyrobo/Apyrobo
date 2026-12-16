@@ -530,6 +530,10 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- No-go zones work on `isaac://` and `isaac_sim://`: both report their position as
+  x, y. `isaac://` always said (0, 0), and `isaac_sim://` added the heading, so
+  every move was refused once a zone was set; read the heading from
+  `get_orientation()`.
 - Rolling back a `navigate_to` whose start position could not be read leaves the
   robot where it is; it used to drive to (0, 0). An undo that failed is listed in
   `not_rolled_back_skills`, not as rolled back.
