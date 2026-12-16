@@ -530,6 +530,9 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- The LLM planner's telemetry block says when the robot's position may be old: on
+  `ros2://` it stays at the last one when odometry stops. Other adapters do not
+  tell how old their position is.
 - No-go zones work on `isaac://` and `isaac_sim://`: both report their position as
   x, y. `isaac://` always said (0, 0), and `isaac_sim://` added the heading, so
   every move was refused once a zone was set; read the heading from
