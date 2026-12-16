@@ -1556,6 +1556,9 @@ Each line links the docs that back it.
   simulated AGV, not hardware.
 
 ### Changed
+- `docs/first-real-robot.md` turns the drive-time zone check on in its sample
+  policy, every 0.5 s, and says what it cannot do: it reads the position the
+  robot reports, not sensors, and acts only once the robot is in the zone.
 - The `lerobot` extra now accepts `lerobot>=0.7,<0.8` instead of pinning
   `lerobot==0.7.0`, matching what `docs/policy_skills.md` already says, so
   `pip install apyrobo[lerobot]` no longer downgrades a lerobot 0.7.1
