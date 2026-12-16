@@ -530,6 +530,9 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo mcp config` for a `vda5050://` or `mujoco://` robot prints a `uvx`
+  command that installs the extra the robot needs; the server it printed before
+  could not start.
 - `apyrobo mcp` connects the robot when it starts, so `vda5050://` can move; it
   failed every move with "not connected". When the broker cannot be reached, the
   server exits with the reason. Over MCP it only reaches `localhost:1883` and the
