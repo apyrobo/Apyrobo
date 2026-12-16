@@ -13,6 +13,7 @@ v6.0.0 — APYROBO Ecosystem Integrations
 
 from __future__ import annotations
 
+import math
 import sys
 import types
 from unittest.mock import MagicMock, patch
@@ -277,11 +278,12 @@ class TestIsaacAdapterWithoutSDK:
         adapter.stop()
         assert adapter.is_moving is False
 
-    def test_get_position_returns_three_tuple(self):
+    def test_get_position_is_x_y_and_heading_is_separate(self):
         from apyrobo.core.isaac_adapter import IsaacSimAdapter
         adapter = IsaacSimAdapter("my_scene")
-        pos = adapter.get_position()
-        assert len(pos) == 3
+        adapter.move(0.0, 2.0)
+        assert adapter.get_position() == pytest.approx((0.0, 2.0))
+        assert adapter.get_orientation() == pytest.approx(math.pi / 2)
 
     def test_simulation_step_is_noop_without_world(self):
         from apyrobo.core.isaac_adapter import IsaacSimAdapter
