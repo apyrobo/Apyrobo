@@ -14,7 +14,8 @@ import pytest
 
 from apyrobo.cli import main
 from apyrobo.mcp_clients import remote_command
-from apyrobo.mcp_server import build_server
+from apyrobo.mcp_server import WATCHDOG_INTERVAL_MIN, build_server
+from apyrobo.safety.enforcer import POSITION_STALE_MIN_S, SafetyPolicy
 
 ROOT = Path(__file__).resolve().parent.parent
 DOC = ROOT / "docs" / "first-real-robot.md"
@@ -218,6 +219,25 @@ def test_tested_versions_line_names_the_distro_ci_uses():
         assert f"{action}.Goal()" in bridge
 
 
+def test_sample_policy_turns_the_drive_time_check_on(policy):
+    server = build_server(policy_file=policy)
+    status = json.loads(call(server, "robot_status", {})["content"][0]["text"])
+    assert status["safety_policy"]["check_zones_during_move"] is True
+    interval = status["safety_policy"]["watchdog_interval_s"]
+    step = " ".join(TEXT[TEXT.index("## 2. ") : TEXT.index("## 3. ")].split())
+    assert f"reports every {interval:g} s" in step
+    stale = max(POSITION_STALE_MIN_S, 2 * interval)
+    assert f"no odometry has arrived for more than {stale:g} s" in step
+    assert SafetyPolicy().check_zones_during_move is False, "the doc says off by default"
+
+
+def test_keepout_step_says_what_the_drive_time_check_cannot_do():
+    step = " ".join(TEXT[TEXT.index("## 6. ") : TEXT.index("## 7. ")].split())
+    assert "does not watch the drive" not in TEXT
+    assert "only after the robot is already in the zone" in step
+    assert "That is the stronger layer" in step
+
+
 def _measure_your_stop():
     start = TEXT.index("### Measure your stop")
     return " ".join(TEXT[start : TEXT.index("\n## ", start)].split())
@@ -230,14 +250,22 @@ def test_measure_your_stop_comes_after_the_first_moves_and_before_ssh():
     assert section < TEXT.index("## 5. Connect your laptop over ssh")
 
 
-def test_measure_your_stop_numbers_follow_the_watchdog_default(policy):
+def test_measure_your_stop_numbers_follow_the_sample_policy_and_the_default(policy):
     server = build_server(policy_file=policy)
     status = json.loads(call(server, "robot_status", {})["content"][0]["text"])
     interval = status["safety_policy"]["watchdog_interval_s"]
+    speed = status["safety_policy"]["max_speed_m_s"]
+    default = SafetyPolicy().watchdog_interval
     step = _measure_your_stop()
-    assert f"({interval:g} s by default)" in step
-    assert f"up to {0.5 * interval:g} m at 0.5 m/s with the default {interval:g} s" in step
-    assert f"{0.5 * 0.5:g} m with `--watchdog-interval 0.5`" in step
+    assert (
+        f"with the {interval:g} s in the step 2 file, up to {speed * interval:g} m at "
+        f"{speed:g} m/s and {0.5 * interval:g} m at 0.5 m/s"
+    ) in step
+    assert (
+        f"Without that line the interval is {default:g} s, which is "
+        f"{0.5 * default:g} m at 0.5 m/s"
+    ) in step
+    assert f"({WATCHDOG_INTERVAL_MIN:g} s is the shortest)" in step
     assert "`mock://` cannot show this: a mock stops at once" in step
 
 
