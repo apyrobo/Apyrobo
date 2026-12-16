@@ -1,12 +1,14 @@
 """Live telemetry context injection for LLM-based planning.
 
 ``TelemetryContextProvider`` samples a connected robot's current state
-(position, battery, velocity, active errors) and formats it as a compact
-context string that is prepended to the LLM's planning prompt on every call.
+(position, battery, errors) and formats it as a compact context string that is
+added to the LLM's planning prompt on every call, so the planner can use it
+without making explicit tool calls.
 
-This means the planner always knows where the robot is, how much power is
-left, and whether any sensors are reporting faults — without the LLM needing
-to make explicit tool calls.
+A ``Robot`` gives its position, and its battery level and number of errors when
+the adapter's ``get_health()`` reports them (``ros2://`` does not). What is not
+reported is left out of the block. Velocity and sensor status appear only for a
+robot object of your own with ``get_velocity()`` or ``get_sensor_status()``.
 
 Usage::
 
@@ -14,7 +16,7 @@ Usage::
     from apyrobo.skills.agent import Agent
     from apyrobo.core.robot import Robot
 
-    robot = Robot.discover("ros2://turtlebot4")
+    robot = Robot.discover("mock://turtlebot4")
     telemetry = TelemetryContextProvider(robot, refresh_interval=5.0)
 
     agent = Agent(provider="llm", model="claude-haiku-4-5-20251001",
@@ -23,14 +25,13 @@ Usage::
     graph = agent.plan("navigate to the charging dock", robot)
     # The LLM prompt now includes:
     # [Robot State — sampled 0.1s ago]
-    # Position: x=1.23, y=-0.45  Heading: 90°
-    # Battery:  78%  (discharging)
-    # Velocity: linear=0.0 m/s, angular=0.0 rad/s
-    # Sensors:  camera OK, lidar OK
+    # Position: x=0.00, y=0.00
+    # Battery:  100%
 """
 from __future__ import annotations
 
 import logging
+import math
 import threading
 import time
 from typing import Any
@@ -117,8 +118,10 @@ class TelemetryContextProvider:
     Parameters
     ----------
     robot:
-        A connected ``Robot`` instance. Any robot that exposes ``get_position()``,
-        ``get_battery_level()``, etc. is supported; missing methods are skipped.
+        A connected ``Robot`` instance, or any object with some of
+        ``get_position()``, ``get_health()``, ``get_battery_level()``,
+        ``get_velocity()``, ``get_sensor_status()`` and ``get_active_errors()``;
+        missing methods are skipped.
     refresh_interval:
         How often to poll the robot in seconds (default: 5.0).
     max_snapshot_age:
@@ -174,15 +177,28 @@ class TelemetryContextProvider:
             if raw_pos is not None:
                 pos = (float(raw_pos[0]), float(raw_pos[1]))
                 if len(raw_pos) > 2:
-                    import math
                     heading = math.degrees(float(raw_pos[2])) % 360
         except Exception:
             pass
 
+        # Robot reports its battery and error count here, and nowhere else.
+        health: dict[str, Any] = {}
         try:
-            batt = self._robot.get_battery_level()
-            if batt is not None:
-                battery = float(batt) * 100 if float(batt) <= 1.0 else float(batt)
+            raw_health = self._robot.get_health()
+            if isinstance(raw_health, dict):
+                health = raw_health
+        except Exception:
+            pass
+
+        try:
+            if hasattr(self._robot, "get_battery_level"):
+                batt = self._robot.get_battery_level()
+                if batt is not None:
+                    battery = float(batt) * 100 if float(batt) <= 1.0 else float(batt)
+            elif health.get("battery_pct") is not None:
+                battery = float(health["battery_pct"])  # percent, not a fraction
+            if battery is not None and not math.isfinite(battery):
+                battery = None
         except Exception:
             pass
 
@@ -202,9 +218,12 @@ class TelemetryContextProvider:
             pass
 
         try:
-            errs = self._robot.get_active_errors()
-            if errs:
-                errors = [str(e) for e in errs]
+            if hasattr(self._robot, "get_active_errors"):
+                errs = self._robot.get_active_errors()
+                if errs:
+                    errors = [str(e) for e in errs]
+            elif int(health.get("errors") or 0) > 0:
+                errors = [f"{int(health['errors'])} reported by the robot"]
         except Exception:
             pass
 
