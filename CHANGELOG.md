@@ -530,6 +530,9 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo mcp` no longer reports a finished move or stop as an error when the
+  robot's position cannot be read: `position` is null and `position_note` says
+  why. `robot_status` still gives the health and the policy then.
 - The LLM planner's telemetry block says when the robot's position may be old: on
   `ros2://` it stays at the last one when odometry stops. Other adapters do not
   tell how old their position is.
