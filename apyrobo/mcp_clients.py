@@ -48,6 +48,12 @@ FIRST_PYPI_MCP_RELEASE = (4, 2, 0)
 #: ``--provider`` values that plan through litellm, which only ``apyrobo[llm]``
 #: installs; ``apyrobo mcp`` refuses to start with one of them without it.
 LLM_PROVIDERS = ("llm", "tool_calling")
+#: Robot schemes whose adapter needs a package only an extra installs:
+#: ``{scheme: (extra, package, module)}``. The server cannot start without it.
+ROBOT_EXTRAS = {
+    "mujoco": ("mujoco", "mujoco", "mujoco"),
+    "vda5050": ("vda5050", "paho-mqtt", "paho"),
+}
 
 CLIENTS = ("claude-desktop", "cursor", "claude-code", "vscode", "codex", "gemini", "antigravity",
            "cline", "windsurf", "zed")
@@ -250,6 +256,23 @@ def _provider(flags: Sequence[str]) -> str | None:
     return None
 
 
+def _robot_scheme(flags: Sequence[str]) -> str | None:
+    """The scheme of the ``--robot`` URI in ``flags``, if any."""
+    for i, flag in enumerate(flags[:-1]):
+        if flag == "--robot" and "://" in flags[i + 1]:
+            return flags[i + 1].split("://", 1)[0]
+    return None
+
+
+def _extras(flags: Sequence[str]) -> list[str]:
+    """The ``apyrobo[...]`` extras the server needs to start with ``flags``."""
+    extras = ["llm"] if _provider(flags) in LLM_PROVIDERS else []
+    robot = ROBOT_EXTRAS.get(_robot_scheme(flags) or "")
+    if robot:
+        extras.append(robot[0])
+    return extras
+
+
 def _plugin_adapter(flags: Sequence[str]) -> tuple[str, str] | None:
     """``(scheme, package)`` when ``--robot`` names a third-party adapter.
 
@@ -258,13 +281,9 @@ def _plugin_adapter(flags: Sequence[str]) -> tuple[str, str] | None:
     install. ``uvx`` builds a fresh environment with apyrobo alone, so a server
     started that way refuses the scheme at start.
     """
-    robot = None
-    for i, flag in enumerate(flags[:-1]):
-        if flag == "--robot":
-            robot = flags[i + 1]
-    if not robot or "://" not in robot:
+    scheme = _robot_scheme(flags)
+    if scheme is None:
         return None
-    scheme = robot.split("://", 1)[0]
     from importlib.metadata import entry_points
 
     try:
@@ -320,8 +339,9 @@ def _uvx_source(
     commit is pinned (``@<sha>``), so the client runs the build just tried
     rather than whatever ``main`` is when it next starts. ``commit`` defaults
     to :func:`installed_git_commit`.
-    An LLM ``--provider`` in ``flags`` adds the ``llm`` extra, since uvx
-    installs only what it is told to and the server will not start without it.
+    An LLM ``--provider`` in ``flags`` adds the ``llm`` extra, and a ``--robot``
+    in :data:`ROBOT_EXTRAS` adds its own, since uvx installs only what it is
+    told to and the server will not start without them.
     """
     match = re.match(r"(\d+)\.(\d+)\.(\d+)", __version__ if version is None else version)
     on_pypi = bool(match) and tuple(map(int, match.groups())) >= FIRST_PYPI_MCP_RELEASE
@@ -330,8 +350,10 @@ def _uvx_source(
     else:
         pin = installed_git_commit() if commit is None else commit
         source = f"{GIT_SOURCE}@{pin}" if pin else GIT_SOURCE
-    if _provider(flags) in LLM_PROVIDERS:
-        return ["--from", "apyrobo[llm]" if on_pypi else f"apyrobo[llm] @ {source}"]
+    extras = _extras(flags)
+    if extras:
+        package = f"apyrobo[{','.join(extras)}]"
+        return ["--from", package if on_pypi else f"{package} @ {source}"]
     if on_pypi:
         return []
     return ["--from", source]
@@ -751,6 +773,37 @@ def _check_llm_installed(flags: Sequence[str], launch: Launch) -> None:
         )
 
 
+def _check_robot_extra_installed(flags: Sequence[str], launch: Launch) -> None:
+    """Refuse a config whose server would stop for want of the robot's package.
+
+    Only for this install's own ``apyrobo``, as in :func:`_check_llm_installed`.
+    """
+    scheme = _robot_scheme(flags)
+    if scheme not in ROBOT_EXTRAS or launch.command != _own_script():
+        return
+    extra, package, module = ROBOT_EXTRAS[scheme]
+    if importlib.util.find_spec(module) is None:
+        raise ValueError(
+            f"{scheme}:// needs {package}, which this install does not have, so "
+            f"the server would not start. Install it with: "
+            f"pip install 'apyrobo[{extra}]', or use --launcher uvx"
+        )
+
+
+def robot_extra_hints(flags: Sequence[str], launch: Launch) -> list[str]:
+    """Which extra to install where this process cannot check for it.
+
+    That is an ``apyrobo`` on another machine (``--ssh``) or in another Python;
+    uvx installs the extra itself.
+    """
+    scheme = _robot_scheme(flags)
+    if scheme not in ROBOT_EXTRAS or launches_uvx(launch) or launch.command == _own_script():
+        return []
+    package = ROBOT_EXTRAS[scheme][1]
+    return [f"{scheme}:// needs {package} beside the apyrobo this config starts: "
+            f"pip install 'apyrobo[{','.join(_extras(flags))}]' there."]
+
+
 def _server_name(name: str | None, client: str | None = None) -> str:
     """The ``--name`` to print; a blank one or one with outer spaces is refused.
 
@@ -799,11 +852,13 @@ def main(args: argparse.Namespace, stdout: TextIO | None = None,
         else:
             launch = resolve_launch(flags, launcher, which)
             _check_llm_installed(flags, launch)
+            _check_robot_extra_installed(flags, launch)
         client = args.client
         text = render(client, launch, name=name)
         notes = hints(client, launch, name=name)
         if ssh:
             notes += ssh_hints(ssh, robot)
+        notes += robot_extra_hints(flags, launch)
         notes += ros2_hints(robot, launch, ssh, setup, client=client, name=name)
     except ValueError as exc:
         print(f"Error: {exc}", file=stderr)
@@ -815,9 +870,10 @@ def main(args: argparse.Namespace, stdout: TextIO | None = None,
 
 
 __all__ = [
-    "ADD_COMMANDS", "CLIENTS", "GIT_SOURCE", "LAUNCHERS", "Launch", "NO_ELICITATION", "SSH_OPTIONS",
-    "check_ssh_target", "config_location", "gemini_add_command", "hints", "installed_git_commit",
-    "launches_uvx", "main",
+    "ADD_COMMANDS", "CLIENTS", "GIT_SOURCE", "LAUNCHERS", "Launch", "NO_ELICITATION",
+    "ROBOT_EXTRAS", "SSH_OPTIONS", "check_ssh_target", "config_location", "gemini_add_command",
+    "hints", "installed_git_commit", "launches_uvx", "main",
     "remote_command", "render",
-    "resolve_launch", "resolve_ssh_launch", "ros2_hints", "server_args", "ssh_hints",
+    "resolve_launch", "resolve_ssh_launch", "robot_extra_hints", "ros2_hints", "server_args",
+    "ssh_hints",
 ]
