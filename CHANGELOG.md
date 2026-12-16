@@ -530,6 +530,9 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- Rolling back a `navigate_to` whose start position could not be read leaves the
+  robot where it is; it used to drive to (0, 0). An undo that failed is listed in
+  `not_rolled_back_skills`, not as rolled back.
 - `apyrobo dashboard` says that fastapi is missing, before it connects to the
   robot, instead of ending in a traceback. `apyrobo doctor` no longer offers
   `apyrobo registry start` as ready to run without it.
