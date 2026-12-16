@@ -516,9 +516,11 @@ The rule planner has no map, so a drive needs coordinates in the task: `(3, 3)`,
 `3 3` after "to" or "at", or `x=3 y=3`. A task without them, such as "go to the
 kitchen", moves nothing: `execute_task` returns an error saying what to give,
 and `plan_task` returns `can_proceed: false` with the same reason. A delivery
-with one point starts from where the robot is; "deliver from (1, 1) to (5, 1)"
-names both. A speed in the task sets every drive's speed: "at speed 0.1",
-"speed: 0.1", "at a speed of 0.1" or "at 0.1 m/s". After a number it also reads
+with one point starts from where the robot is, and that point must clearly be
+the drop-off, as in "deliver the package to (5, 1)"; otherwise the task is
+refused. "Deliver from (1, 1) to (5, 1)" names both. A speed in the task sets
+every drive's speed: "at speed 0.1", "speed: 0.1", "at a speed of 0.1" or
+"at 0.1 m/s". After a number it also reads
 km/h, mph, cm/s, mm/s, ft/s and m/min ("at 30 cm/s", "at speed 1 km/h"),
 converted to m/s and rounded down to six decimals. The policy limit still
 clamps it, and `plan_task` adds `speed_notes` for each drive that will not run

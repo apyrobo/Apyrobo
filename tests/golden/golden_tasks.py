@@ -33,7 +33,7 @@ from apyrobo.safety.confidence import ConfidenceEstimator, LowConfidenceError
 from apyrobo.safety.enforcer import SafetyEnforcer, SafetyPolicy, SafetyViolation
 from apyrobo.skills.agent import Agent
 from apyrobo.skills.executor import ExecutionEvent, SkillExecutor, SkillGraph
-from apyrobo.skills.handlers import skill_handler
+from apyrobo.skills.handlers import _HANDLERS
 from apyrobo.skills.package import SkillPackage
 from apyrobo.skills.registry import SkillRegistry
 from apyrobo.skills.skill import Skill
@@ -372,7 +372,8 @@ class TestGT12:
             agent = Agent(provider="rule")
 
         coordinator = SwarmCoordinator(bus)
-        result = coordinator.execute_task("deliver package to (3, 2)", agent)
+        # A fleet has no one position to pick up from, so name both ends.
+        result = coordinator.execute_task("deliver package from (1, 1) to (3, 2)", agent)
 
         assert result.status == TaskStatus.COMPLETED
         # Both robots should have been assigned
@@ -385,12 +386,17 @@ class TestGT12:
 # ---------------------------------------------------------------------------
 
 class TestGT13:
-    def test_install_and_execute_skill(self, tmp_path: Path, mock_robot: Robot) -> None:
-        # Register a real handler for our custom skill
-        @skill_handler("warehouse_sweep")
+    def test_install_and_execute_skill(
+        self, tmp_path: Path, mock_robot: Robot, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        # Register a real handler for our custom skill. The registry is global,
+        # so monkeypatch takes it out again: other tests rely on this id having
+        # no handler.
         def _sweep(robot: Any, params: dict[str, Any]) -> bool:
             robot.move(x=0.0, y=0.0, speed=0.5)
             return True
+
+        monkeypatch.setitem(_HANDLERS, "warehouse_sweep", _sweep)
 
         custom_skill = Skill(
             skill_id="warehouse_sweep",
