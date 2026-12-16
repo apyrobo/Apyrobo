@@ -530,6 +530,11 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `Agent` plans a delivery that names only its drop-off ("deliver the package to
+  (5, 1)") from where the robot is, as `apyrobo mcp` does. A delivery whose only
+  place is, or may be, the pick-up ("pick up the package at (1, 2)") is refused;
+  `apyrobo mcp` and the CLI used to pick up where the robot stood and drive to
+  it.
 - The multi-agent guide, `llms.txt` and the warehouse demo offered
   `bus.broadcast("emergency_stop")` as a way to stop a fleet. It only plans, and
   no robot stops. The guide now has a recipe that calls `stop()` on each robot.
