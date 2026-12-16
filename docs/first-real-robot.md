@@ -72,6 +72,9 @@ allowed_areas:
     y_min: -1.0
     x_max: 5.0
     y_max: 5.0
+
+check_zones_during_move: true  # also check while the robot drives
+watchdog_interval: 0.5         # seconds between those checks
 ```
 
 With `allowed_areas` set, a target outside every area is refused, so a place you
@@ -79,6 +82,13 @@ forgot to write down is off limits. Nav2's planned route is checked too: a plan
 that leaves the areas on the way to an allowed target is refused, so two areas
 with a gap between them need a third area joining them. A robot that starts
 outside every area may drive in.
+
+The last two lines turn on the drive-time check, which is off by default. While
+a move runs, the server reads the position the robot reports every 0.5 s and
+stops the robot once it has entered a no-go zone or left the allowed areas. It
+reads the robot's reported position, not sensors. On `ros2://` it also stops the
+robot when no odometry has arrived for more than 1 s. See
+[Check the drive, not only the plan](mcp.md#check-the-drive-not-only-the-plan).
 
 ## 3. Check it on `mock://`
 
@@ -149,10 +159,11 @@ you sent it. If they disagree, fix that before you widen anything.
 Before the robot drives anywhere near a zone or a person, measure how far it
 goes after a stop. Two distances add up:
 
-- Noticing. With `--check-zones-during-move`, the server reads the position the
-  robot reports once per `--watchdog-interval` (2 s by default), so the robot
-  can cover speed × interval past a zone edge before the stop is sent: up to
-  1 m at 0.5 m/s with the default 2 s, 0.25 m with `--watchdog-interval 0.5`.
+- Noticing. The drive-time check reads the position once per
+  `watchdog_interval`, so the robot can cover speed × interval past a zone edge
+  before the stop is sent: with the 0.5 s in the step 2 file, up to 0.1 m at
+  0.2 m/s and 0.25 m at 0.5 m/s. Without that line the interval is 2 s, which
+  is 1 m at 0.5 m/s.
 - Braking. After the stop is sent, the base still needs time and floor to reach
   zero. `mock://` cannot show this: a mock stops at once.
 
@@ -181,9 +192,9 @@ and call `stop` halfway. For each run, note:
 3. The distance between the `/odom` pose at the first time and at the second.
 
 Size your margins from the worst run: keep each no-go zone that far, plus
-speed × interval if you use `--check-zones-during-move`, from what it protects,
-or shorten `--watchdog-interval`. If the braking distance alone is more than you
-can accept, lower `max_speed`.
+speed × interval for the drive-time check, from what it protects, or shorten
+`watchdog_interval` (0.2 s is the shortest). If the braking distance alone is
+more than you can accept, lower `max_speed`.
 
 ## 5. Connect your laptop over ssh
 
@@ -226,9 +237,11 @@ robot's `sshd_config` to bound the wait.
 ## 6. Add a keepout filter for anywhere the robot must never enter
 
 On `ros2://` with Nav2 the server checks Nav2's planned route before it sends the
-goal. It does not watch the drive: the controller can stray from the plan and
-Nav2 can replan. For an area that matters, add a Nav2 keepout filter to both the
-global and the local costmap. That is the stronger layer.
+goal. After that the controller can stray from the plan and Nav2 can replan.
+Without the drive-time check from step 2, the server does not see that. With it,
+the server stops the robot, but only after the robot is already in the zone. For
+an area that matters, add a Nav2 keepout filter to both the global and the local
+costmap. That is the stronger layer: it keeps Nav2 from planning into the area.
 [`apyrobo mcp keepout`](mcp.md#write-a-nav2-keepout-mask) writes the mask from
 your zones and prints the parameters, but it is experimental and the wiring is
 yours: check in simulation that Nav2 routes around the zone.
@@ -291,7 +304,7 @@ What each layer catches:
 
 | Layer | Catches | Does not catch |
 | --- | --- | --- |
-| APYROBO (`apyrobo mcp`) | Speed over the cap, a target in a no-go zone or outside the allowed areas, a planned route that enters a zone; keeps an audit log with `--audit-log` | Anything a sensor sees; the path actually driven |
+| APYROBO (`apyrobo mcp`) | Speed over the cap, a target in a no-go zone or outside the allowed areas, a planned route that enters a zone; with the drive-time check, a robot that has driven into a zone or out of the areas; keeps an audit log with `--audit-log` | Anything a sensor sees; a robot leaving its planned route, until it is in a zone or outside the areas |
 | Nav2 keepout filter | Plans and replans into a keepout area, on the global and local costmaps | An obstacle in front of the robot now, if the costmaps have not seen it |
 | Nav2 collision_monitor | Scan points inside its zone around the robot, on every velocity command | Areas on the map; anything its sensors do not see |
 
@@ -307,7 +320,8 @@ behaved as you expect.
   looks like free space, unless `allowed_areas` happens to rule out the target.
 - **A wrong map or a bad localisation estimate.** Zones are only as good as the
   frame they are drawn in.
-- **The path actually driven.** See step 6.
+- **The path actually driven, until it breaks a limit.** The drive-time check
+  stops the robot after it has entered a zone, not before. See step 6.
 - **The speed of a Nav2 drive, beyond what Nav2 takes.** The limit is a
   request to Nav2's controller, tested on Humble with DWB; recovery behaviours
   use their own speeds. Keep the controller's own limits low, as step 4 says.
