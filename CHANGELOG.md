@@ -533,6 +533,9 @@ Each line links the docs that back it.
 - `vda5050://` hears the AGV again after the MQTT broker restarts. It used to
   get no more states, and every later move timed out. A `stop()` that comes in
   just as an order goes out now cancels that order.
+- A skill with retries no longer moves the robot again after `stop()` or
+  `cancel()`; it ends as failed and says why. This needs a robot wrapped in a
+  `SafetyEnforcer`.
 - `SafetyEnforcer.escalate()` sends its webhook and waits for a person even when
   the position cannot be read (the position is then null); it used to raise
   after stopping the robot. A move still being checked when it is called is no
