@@ -10,6 +10,12 @@ the adapter's ``get_health()`` reports them (``ros2://`` does not). What is not
 reported is left out of the block. Velocity and sensor status appear only for a
 robot object of your own with ``get_velocity()`` or ``get_sensor_status()``.
 
+``ros2://`` keeps giving the last position when odometry stops. When the last
+report was already more than 3 s old as the position was read, the block says so:
+``Position: x=1.00, y=2.00 (may be old, last reported 42s ago)``. On ``ros2://``
+only odometry counts as a report, not Nav2's feedback. Other adapters do not tell
+how old their position is, so nothing is added for them.
+
 Usage::
 
     from apyrobo.skills.telemetry_context import TelemetryContextProvider
@@ -38,6 +44,9 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
+# A position older than this when it was read is marked as old in the block.
+_OLD_POSITION_S = 3.0
+
 
 class TelemetrySnapshot:
     """One point-in-time sample of robot sensor data."""
@@ -51,6 +60,7 @@ class TelemetrySnapshot:
         "angular_velocity",
         "sensor_status",
         "active_errors",
+        "position_age",
     )
 
     def __init__(
@@ -63,6 +73,7 @@ class TelemetrySnapshot:
         angular_velocity: float | None = None,
         sensor_status: dict[str, str] | None = None,
         active_errors: list[str] | None = None,
+        position_age: float | None = None,
     ) -> None:
         self.timestamp = timestamp
         self.position = position
@@ -72,6 +83,8 @@ class TelemetrySnapshot:
         self.angular_velocity = angular_velocity
         self.sensor_status = sensor_status or {}
         self.active_errors = active_errors or []
+        # How old the position was at ``timestamp``; None if the robot cannot tell.
+        self.position_age = position_age
 
     def age_seconds(self) -> float:
         return time.monotonic() - self.timestamp
@@ -84,7 +97,10 @@ class TelemetrySnapshot:
         if self.position is not None:
             pos_str = f"x={self.position[0]:.2f}, y={self.position[1]:.2f}"
             heading_str = f"  Heading: {self.heading_deg:.0f}°" if self.heading_deg is not None else ""
-            lines.append(f"Position: {pos_str}{heading_str}")
+            old_str = ""
+            if self.position_age is not None and self.position_age > _OLD_POSITION_S:
+                old_str = f" (may be old, last reported {self.position_age + age:.0f}s ago)"
+            lines.append(f"Position: {pos_str}{heading_str}{old_str}")
 
         if self.battery_pct is not None:
             lines.append(f"Battery:  {self.battery_pct:.0f}%")
@@ -119,9 +135,9 @@ class TelemetryContextProvider:
     ----------
     robot:
         A connected ``Robot`` instance, or any object with some of
-        ``get_position()``, ``get_health()``, ``get_battery_level()``,
-        ``get_velocity()``, ``get_sensor_status()`` and ``get_active_errors()``;
-        missing methods are skipped.
+        ``get_position()``, ``get_position_age()``, ``get_health()``,
+        ``get_battery_level()``, ``get_velocity()``, ``get_sensor_status()`` and
+        ``get_active_errors()``; missing methods are skipped.
     refresh_interval:
         How often to poll the robot in seconds (default: 5.0).
     max_snapshot_age:
@@ -171,6 +187,16 @@ class TelemetryContextProvider:
         ang_vel: float | None = None
         sensors: dict[str, str] = {}
         errors: list[str] = []
+        pos_age: float | None = None
+
+        # Asked before the position, so a new report in between cannot make an
+        # old position look fresh.
+        try:
+            raw_age = self._robot.get_position_age()
+            if raw_age is not None and math.isfinite(float(raw_age)):
+                pos_age = float(raw_age)
+        except Exception:
+            pass
 
         try:
             raw_pos = self._robot.get_position()
@@ -236,6 +262,7 @@ class TelemetryContextProvider:
             angular_velocity=ang_vel,
             sensor_status=sensors,
             active_errors=errors,
+            position_age=pos_age,
         )
 
     # ------------------------------------------------------------------
