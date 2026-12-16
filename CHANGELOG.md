@@ -60,6 +60,11 @@ Each line links the docs that back it.
   on 127.0.0.1 by default. Details under Fixed and Changed below.
 
 ### Added
+- A policy file can name places (`places: {kitchen: [4.0, 1.5]}`).
+  `robot_status` and the server's instructions list them, so an agent can call
+  `move_to` with their coordinates, and `apyrobo mcp selftest` warns about a
+  place the policy would refuse. `plan_task` and `execute_task` do not read the
+  names yet. [Name the places](docs/mcp.md#name-the-places).
 - `--check-zones-during-move` on `ros2://` also stops the robot when no odometry
   message has arrived for 1 s or two watchdog intervals, whichever is longer
   (4 s by default), with the code `position_stale_during_move`. Other adapters
