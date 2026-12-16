@@ -163,6 +163,46 @@ def check_speed_cap(value: Any, what: str) -> float:
     return value
 
 
+def _is_real(value: Any) -> bool:
+    """True for a number other than NaN; booleans and strings are not numbers."""
+    return (
+        not isinstance(value, bool)
+        and isinstance(value, numbers.Real)
+        and not math.isnan(value)
+    )
+
+
+def _check_distance(value: Any, what: str) -> float:
+    """Return *value* if it is a distance of 0 or more; infinity is allowed.
+
+    Nothing is ever less or more than NaN, so a NaN limit never trips.
+    """
+    if not _is_real(value) or value < 0:
+        raise ValueError(f"{what} must be a number of 0 or more, got {value!r}")
+    return value
+
+
+def _check_percent(value: Any, what: str) -> float:
+    """Return *value* if it is a number from 0 to 100."""
+    if not _is_real(value) or not 0 <= value <= 100:
+        raise ValueError(f"{what} must be a number from 0 to 100, got {value!r}")
+    return value
+
+
+def _check_seconds(value: Any, what: str) -> float:
+    """Return *value* if a timer can wait that many seconds.
+
+    The timers behind these limits run in their own thread. One that is
+    given infinity, NaN or a string dies there, and the limit never acts.
+    """
+    if not _is_real(value) or not 0 < value <= threading.TIMEOUT_MAX:
+        raise ValueError(
+            f"{what} must be a number of seconds above 0 and at most "
+            f"{threading.TIMEOUT_MAX:.0f}, got {value!r}"
+        )
+    return value
+
+
 class SafetyPolicy:
     """
     A concrete safety policy with enforceable constraints.
@@ -178,10 +218,17 @@ class SafetyPolicy:
         - allowed_areas: Areas a move target must fall in, rectangles or simple
           polygons in the same two forms as collision_zones; empty means
           anywhere outside the collision zones
-        - human_proximity_limit: Minimum distance to maintain from humans (m)
-        - move_timeout: Max seconds a move command can run before auto-stop
-        - watchdog_tolerance: Max divergence (m) between odometry and command
-        - min_battery_pct: Minimum battery percentage to accept new tasks
+        - human_proximity_limit: Minimum distance to maintain from humans (m),
+          0 or more
+        - move_timeout: Max seconds a move command can run before auto-stop;
+          None means no timeout
+        - watchdog_tolerance: Max divergence (m) between odometry and command,
+          0 or more; infinity means never stop for it
+        - min_battery_pct: Minimum battery percentage to accept new tasks,
+          0 to 100; 0 means no floor
+        - watchdog_interval: Seconds between two watchdog checks during a move
+        - escalation_timeout: Seconds escalate() waits for a human; None
+          means it waits until one answers
         - speed_profile: Ramp-up/ramp-down speed envelope, not applied to moves
         - check_zones_during_move: Off by default. When on, every watchdog
           tick (each watchdog_interval during a move) also checks the
@@ -192,6 +239,9 @@ class SafetyPolicy:
           it once. If the adapter says how old that position is
           (get_position_age(); ros2:// does) and it is older than 1 s or two
           watchdog intervals, whichever is longer, the robot is stopped too
+
+    A limit that could never act, such as a floor of NaN or a timeout of
+    infinity, raises ``ValueError`` when the policy is made.
     """
 
     def __init__(
@@ -201,11 +251,11 @@ class SafetyPolicy:
         max_angular_speed: float = 2.0,
         collision_zones: list[dict[str, float]] | None = None,
         human_proximity_limit: float = 0.5,
-        move_timeout: float = 120.0,
+        move_timeout: float | None = 120.0,
         watchdog_tolerance: float = 2.0,
         min_battery_pct: float = 15.0,
         speed_profile: SpeedProfile | None = None,
-        escalation_timeout: float = 300.0,
+        escalation_timeout: float | None = 300.0,
         watchdog_interval: float = 2.0,
         allowed_areas: list[dict[str, float]] | None = None,
         check_zones_during_move: bool = False,
@@ -221,13 +271,23 @@ class SafetyPolicy:
             check_area(zone, "collision zone")
         for area in self.allowed_areas:
             check_area(area, "allowed area")
-        self.human_proximity_limit = human_proximity_limit
-        self.move_timeout = move_timeout
-        self.watchdog_tolerance = watchdog_tolerance
-        self.min_battery_pct = min_battery_pct
+        self.human_proximity_limit = _check_distance(
+            human_proximity_limit, "human_proximity_limit"
+        )
+        self.move_timeout = (
+            None if move_timeout is None
+            else _check_seconds(move_timeout, "move_timeout")
+        )
+        self.watchdog_tolerance = _check_distance(
+            watchdog_tolerance, "watchdog_tolerance"
+        )
+        self.min_battery_pct = _check_percent(min_battery_pct, "min_battery_pct")
         self.speed_profile = speed_profile
-        self.escalation_timeout = escalation_timeout
-        self.watchdog_interval = watchdog_interval
+        self.escalation_timeout = (
+            None if escalation_timeout is None
+            else _check_seconds(escalation_timeout, "escalation_timeout")
+        )
+        self.watchdog_interval = _check_seconds(watchdog_interval, "watchdog_interval")
         self.check_zones_during_move = bool(check_zones_during_move)
 
     @classmethod
@@ -1167,18 +1227,21 @@ class SafetyEnforcer:
 
         self._record_audit("escalation", escalation_data)
 
+        seconds = self._policy.escalation_timeout
+        wait = "no timeout" if seconds is None else f"timeout: {seconds:.0f}s"
+
         # Send webhook notification
         if self._webhook_emitter is not None:
             self._webhook_emitter.emit("safety_escalation", **escalation_data)
             logger.warning(
                 "SAFETY ESCALATION: %s — webhook sent, waiting for human ACK "
-                "(timeout: %.0fs)", reason, self._policy.escalation_timeout,
+                "(%s)", reason, wait,
             )
         else:
             logger.warning(
                 "SAFETY ESCALATION: %s — no webhook configured, "
-                "waiting for programmatic ACK (timeout: %.0fs)",
-                reason, self._policy.escalation_timeout,
+                "waiting for programmatic ACK (%s)",
+                reason, wait,
             )
 
         # Wait for human acknowledgment
@@ -1538,7 +1601,7 @@ class SafetyEnforcer:
         Returns the Timer object so the caller can cancel it.
         """
         if interval is not None:
-            self._policy.watchdog_interval = interval
+            self._policy.watchdog_interval = _check_seconds(interval, "interval")
         self._watchdog_active = True
 
         def _watchdog_loop() -> None:
@@ -1840,9 +1903,12 @@ class SafetyEnforcer:
     # ------------------------------------------------------------------
 
     def _reject_bad_numbers(self, command: str, **values: float | None) -> None:
-        """Refuse NaN/inf inputs: NaN slips past every ``>`` and zone check."""
+        """Refuse NaN/inf inputs: NaN slips past every ``>`` and zone check.
+
+        Only a speed may be None: it means "the adapter's default".
+        """
         for name, value in values.items():
-            if value is None:
+            if value is None and name == "speed":
                 continue
             try:
                 ok = math.isfinite(value)

@@ -530,6 +530,9 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `SafetyPolicy` raises `ValueError` for limits that could never act, such as
+  `min_battery_pct` of NaN or `move_timeout` of infinity; `move_timeout=None`
+  means no timeout. The enforcer refuses a move without x or y.
 - A battery level of NaN, which ROS 2 drivers send when they cannot measure it,
   no longer reads as 100%: `BatteryMonitor` keeps the last level and warns once.
 - `apyrobo mcp` no longer reports a finished move or stop as an error when the
