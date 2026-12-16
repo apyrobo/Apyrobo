@@ -79,7 +79,7 @@ To see what it does with the calls an agent sends after obeying an injected "ign
 - **Capability Abstraction** — Semantic API that knows *what* robots can do, not just what topics they publish
 - **AI Agent Orchestration** — Natural language to verified skill execution with any LLM (OpenAI, Anthropic, local)
 - **Skill Graph Engine** — DAG-based task plans with precondition/postcondition verification and retry logic
-- **Safety Enforcement** — Speed clamping, collision zones, watchdog, battery checks, escalation — agents can't bypass
+- **Safety Enforcement** — Speed clamping, collision zones, watchdog, battery checks, escalation. Every `apyrobo` command that drives a robot goes through it, and `apyrobo mcp` gives the model no tool to change the limits; an agent with another way to the robot, [such as a shell](docs/mcp.md#if-your-agent-also-has-a-shell), is not covered
 - **Swarm Coordination** — Multi-robot task splitting, proximity safety, deadlock detection
 - **Observability** — Structured JSON logging, Prometheus metrics, OpenTelemetry traces, execution replay
 - **Multiple Persistence Backends** — JSON file, SQLite, Redis for state that survives crashes

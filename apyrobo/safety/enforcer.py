@@ -1,5 +1,5 @@
 """
-Safety Enforcer — hard constraints that no agent can bypass.
+Safety Enforcer — hard constraints on every command sent through it.
 
 The SafetyEnforcer wraps a Robot instance and intercepts every command,
 rejecting or clamping anything that violates the active safety policy.

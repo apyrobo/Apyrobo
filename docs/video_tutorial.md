@@ -169,7 +169,7 @@ enforcer_strict = SafetyEnforcer(robot, policy="strict")
 ```
 
 **Voiceover:**
-> "Every command goes through the safety enforcer before reaching the robot. No agent — AI or human — can bypass it.
+> "Wrap the robot in the safety enforcer and hand that to your agent: every command it sends is then checked before it reaches the robot. An agent with another way to the robot, such as a shell, is not covered.
 >
 > Speed clamping, collision zones, human proximity checks, battery awareness, odometry watchdog, and human escalation. All configurable via policies, and you can hot-swap policies at runtime.
 >

@@ -156,7 +156,9 @@ latches nothing, and it has no lockout.
 | Policy hot-swap | Yes (SF-11) | No | No |
 | Formal verification export | Yes (TLA+, UPPAAL) | No | No |
 
-APYROBO treats safety as infrastructure. Every command passes through the `SafetyEnforcer` before reaching the robot — agents cannot bypass it. This is critical for real-world deployment where an LLM hallucination could cause physical damage.
+APYROBO treats safety as infrastructure. Every `apyrobo` command that drives a robot, `apyrobo mcp` included, sends its moves through the `SafetyEnforcer`, and the MCP server gives the model no tool to change the limits. So a move an LLM got wrong is clamped or refused when it breaks a limit you set.
+
+Two things are not covered. An agent with another way to the robot, such as a shell where it can publish to ROS 2 topics, does not go through APYROBO at all: see [If your agent also has a shell](mcp.md#if-your-agent-also-has-a-shell). And in your own Python code, limits apply only when you wrap the robot in a `SafetyEnforcer` and pass that on.
 
 ### 3. Skill Composition
 
