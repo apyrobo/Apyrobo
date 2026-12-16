@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import pytest
 
-import apyrobo.core.isaac_adapter as isaac_sdk  # registers isaac_sim://
+import apyrobo.core.isaac_adapter  # noqa: F401  # registers isaac_sim://
+from apyrobo.core.adapters import _ADAPTER_REGISTRY
 from apyrobo.core.robot import Robot
 from apyrobo.safety.enforcer import SafetyEnforcer, SafetyPolicy, SafetyViolation
 
@@ -43,7 +44,9 @@ def test_a_drive_that_stays_clear_is_allowed(robot):
 
 def test_isaac_sim_rest_pose_gives_position_and_heading(monkeypatch):
     pose = {"x": 1.5, "y": -2.0, "theta": 0.7}
-    monkeypatch.setattr(isaac_sdk, "_isaac_rest_request", lambda *a, **k: pose)
+    # Other tests reload the module, so patch the one the registered class uses.
+    module = _ADAPTER_REGISTRY["isaac_sim"].connect.__globals__
+    monkeypatch.setitem(module, "_isaac_rest_request", lambda *a, **k: pose)
     robot = Robot.discover("isaac_sim://rest")
     robot.connect()
     assert robot.get_position() == (1.5, -2.0)
