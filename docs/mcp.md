@@ -821,7 +821,7 @@ the move and the stop had returned.
 | `stopped` | A `stop` reached it while it ran |
 | `cancelled` | The client cancelled it, while it ran or before it started |
 | `timed_out` | It was still running after `--max-move-seconds` and the server stopped it |
-| `zone_stopped` | `--check-zones-during-move` stopped it: the position the robot reported entered a no-go zone or left the allowed areas; `detail` says which and where |
+| `zone_stopped` | `--check-zones-during-move` stopped it: the position the robot reported entered a no-go zone or left the allowed areas, or the robot stopped reporting one; `detail` says which and where |
 | `client_lost` | The client went away and the server stopped the robot; `detail` says how, and whether the stop failed |
 
 `started` is written before the robot is asked to move, and a move whose line
@@ -1173,8 +1173,9 @@ with the last known position, and on MCP 2025-06-18 or later a
 `structuredContent` of `{"status": "stopped", "code": ..., "policy": ...,
 "violation": {...}}`, where `code` is `zone_entered_during_move` or
 `left_allowed_area_during_move` and `violation` holds the zone or areas, the
-position and the commanded target. An `execute_task` skips its remaining steps.
-With `--audit-log`, the closing line says `zone_stopped`. It is off by
+position and the commanded target. A third code, `position_stale_during_move`,
+means the robot stopped reporting its position (see below). An `execute_task`
+skips its remaining steps. With `--audit-log`, the closing line says `zone_stopped`. It is off by
 default; `robot_status` says whether it is on and gives the interval
 as `watchdog_interval_s`.
 
@@ -1186,7 +1187,20 @@ up to 1 m at 0.5 m/s with the default 2 s, 0.25 m with `--watchdog-interval
 position itself any fresher than the adapter reports it. A zone the robot was already in
 when the move started does not count until it has left it once, so a robot can
 drive out of a zone. If a position read fails, the check is skipped for that
-tick and the move goes on. It is a second line behind the route check, not a
+tick and the move goes on.
+
+On `ros2://` the server also knows how old that position is. If no odometry
+message has arrived for more than 1 s or two watchdog intervals, whichever is
+longer (4 s by default), the next check stops the robot with
+`position_stale_during_move`, because the last position would otherwise look
+safe for the rest of the drive. With the default interval that can take up to
+6 s after the last message, 3 m at 0.5 m/s; with `--watchdog-interval 0.5` it
+takes up to 1.5 s. It needs at least one odometry message since the server
+connected, and a no-go zone or allowed area to check. The other adapters do not
+say how old their position is, so they are not checked for this. It is tested
+with mocks, not on a running ROS 2 stack.
+
+The drive-time check is a second line behind the route check, not a
 replacement for a Nav2 keepout filter and `collision_monitor`, which act on
 the costmap and live sensor data at the controller's rate.
 

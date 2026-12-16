@@ -511,6 +511,7 @@ if _HAS_ROS2:
             self._state_machine = RobotState.IDLE
             self._goal_handle: Any = None
             self._has_odom = False
+            self._last_odom_time: float | None = None  # time.monotonic()
             self._has_nav2 = False
             self._position_frame = "odom"
             self._map_frame_logged: bool | None = None
@@ -653,6 +654,7 @@ if _HAS_ROS2:
                 self._orientation = self._quat_to_yaw(msg.pose.pose.orientation)
                 self._position_frame = "odom"
             self._log_position_frame()
+            self._last_odom_time = time.monotonic()
             self._has_odom = True
             if self._health_monitor is not None:
                 self._health_monitor.record_odom()
@@ -1383,6 +1385,15 @@ if _HAS_ROS2:
         # odometry watchdog saw a robot that never left the origin.
         def get_position(self) -> tuple[float, float]:
             return self._position
+
+        def get_position_age(self) -> float | None:
+            """Seconds since the last odometry message; None before the first.
+
+            Nav2's feedback also sets the position but does not count here:
+            it can repeat the last transform after odometry has stopped.
+            """
+            last = self._last_odom_time
+            return None if last is None else time.monotonic() - last
 
         def get_orientation(self) -> float:
             return self._orientation
