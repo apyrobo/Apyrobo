@@ -99,12 +99,12 @@ class TestSkillRegistryCheck:
         assert "apyrobo registry start" in result.hint
 
     def test_without_uvicorn_the_hint_installs_the_extra_first(self, unreachable, monkeypatch):
-        monkeypatch.setattr(cli, "_uvicorn_installed", lambda: False)
+        monkeypatch.setattr(cli, "_registry_server_installed", lambda: False)
         hint = _check_skill_registry().hint
         assert "pip install 'apyrobo[registry]', then apyrobo registry start" in hint
 
     def test_with_uvicorn_the_hint_is_just_the_start_command(self, unreachable, monkeypatch):
-        monkeypatch.setattr(cli, "_uvicorn_installed", lambda: True)
+        monkeypatch.setattr(cli, "_registry_server_installed", lambda: True)
         hint = _check_skill_registry().hint
         assert "pip install" not in hint
         assert hint.endswith("To run one here: apyrobo registry start")

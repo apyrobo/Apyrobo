@@ -977,11 +977,15 @@ def _check_docker() -> _CheckResult:
     )
 
 
-def _uvicorn_installed() -> bool:
+def _registry_server_installed() -> bool:
+    """True if the packages that ``apyrobo registry start`` needs are here.
+
+    uvicorn alone is not enough: the MCP SDK installs it without fastapi.
+    """
     import importlib.util
 
     try:
-        return importlib.util.find_spec("uvicorn") is not None
+        return all(importlib.util.find_spec(name) for name in ("uvicorn", "fastapi"))
     except (ImportError, ValueError):
         return False
 
@@ -992,7 +996,7 @@ def _check_skill_registry() -> _CheckResult:
         return _CheckResult("pass", "Skill registry reachable at localhost:8080")
     except Exception:
         start = "apyrobo registry start"
-        if not _uvicorn_installed():
+        if not _registry_server_installed():
             start = "pip install 'apyrobo[registry]', then " + start
         return _CheckResult(
             "warn", "Skill registry not reachable at localhost:8080",
@@ -3140,11 +3144,15 @@ def cmd_dashboard(args: argparse.Namespace) -> None:
     port: int = getattr(args, "port", 8000)
     host: str = getattr(args, "host", "127.0.0.1")
 
+    # Checked before connecting. The MCP SDK installs uvicorn without fastapi.
+    missing = "uvicorn"
     try:
         import uvicorn  # type: ignore[import]
+        missing = "fastapi"
+        import fastapi  # type: ignore[import]  # noqa: F401
     except ImportError:
         print(
-            "Error: uvicorn is required for the dashboard.\n"
+            f"Error: {missing} is required for the dashboard.\n"
             "Install with: pip install 'apyrobo[dashboard]'",
             file=sys.stderr,
         )
