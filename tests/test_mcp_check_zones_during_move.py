@@ -261,10 +261,17 @@ def test_the_docs_say_what_the_check_is_tested_on():
     section = section.split("###", 1)[0]
     assert "This is tested on `mock://`" in section
     assert "tests/test_mcp_check_zones_during_move.py" in section
-    # The Nav2 lane refuses goals and routes but drives no robot into a zone;
-    # say so until tests/integration has a drive-time test.
+    # What the Nav2 test proves, and what it does not.
+    assert "stops a real Nav2 drive, on a simulated TurtleBot3 in Gazebo" in section
+    assert "through the Python API, not through `apyrobo mcp`" in section
+    assert "It has not been tested on hardware." in section
+    assert "tests/integration/test_gazebo_nav2_e2e.py" in section
     integration = (
         Path(__file__).resolve().parent / "integration" / "test_gazebo_nav2_e2e.py"
     ).read_text(encoding="utf-8")
-    if "check-zones-during-move" not in integration:
-        assert "does not yet drive a robot into one" in section
+    assert "def test_driving_into_a_zone_stops_a_running_nav2_goal(" in integration
+    assert "check_zones_during_move=True" in integration
+    # The speed and interval the docs quote are the test's own.
+    assert "0.22 m/s, a check every 0.5 s" in section
+    assert "STOP_MAX_SPEED = 0.22" in integration
+    assert "ZONE_CHECK_INTERVAL_S = 0.5" in integration

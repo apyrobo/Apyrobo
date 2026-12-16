@@ -1192,9 +1192,11 @@ the costmap and live sensor data at the controller's rate.
 
 This is tested on `mock://` with a test robot whose reported drive curves into
 a zone the straight route misses (`tests/test_mcp_check_zones_during_move.py`).
-The Nav2 lane in CI refuses goals and routes that enter a zone, but does not yet
-drive a robot into one, so the drive-time check is not yet tested on a real
-Nav2 stack.
+In CI it also stops a real Nav2 drive, on a simulated TurtleBot3 in Gazebo
+(`tests/integration/test_gazebo_nav2_e2e.py`, 0.22 m/s, a check every 0.5 s).
+That test adds the zone ahead of the moving robot through the Python API, not
+through `apyrobo mcp`, which cannot add a zone during a move. It has not been
+tested on hardware.
 
 Moving from `mock://` to hardware? [Your first real robot](first-real-robot.md)
 goes through these checks in order, and lists what they do not cover.
