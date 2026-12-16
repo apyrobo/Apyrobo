@@ -17,6 +17,7 @@ Usage:
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import dataclass, field
 from typing import Callable, Any
 
@@ -44,7 +45,9 @@ class RollbackRegistry:
     that undoes that skill's effect.
 
     Built-in mappings:
-    - navigate_to → robot.move(original_x, original_y) back to pre-skill position
+    - navigate_to → robot.move(original_x, original_y) back to pre-skill position.
+      If that position could not be read, the undo raises and the robot stays
+      where it is.
     - pick_object → robot.gripper_open()
     - place_object → robot.gripper_close()
     - stop → no-op
@@ -63,13 +66,25 @@ class RollbackRegistry:
 
         def _navigate_to_factory(params: dict) -> Callable[[], None]:
             # Capture the robot's position RIGHT NOW (before the skill runs)
+            start: tuple[float, float] | None = None
             try:
-                pre_x, pre_y = robot.get_position()
-            except Exception:
-                pre_x, pre_y = 0.0, 0.0
+                # Some adapters add a heading: isaac_sim:// returns (x, y, theta).
+                position = robot.get_position()
+                x, y = float(position[0]), float(position[1])
+                if math.isfinite(x) and math.isfinite(y):
+                    start = (x, y)
+            except Exception as e:
+                logger.warning(
+                    "Rollback: could not read the position before navigate_to: %s", e
+                )
 
             def _undo() -> None:
-                robot.move(pre_x, pre_y)
+                if start is None:
+                    raise RuntimeError(
+                        "the position before the move is not known, "
+                        "so the robot was not sent back"
+                    )
+                robot.move(*start)
 
             return _undo
 
@@ -140,7 +155,8 @@ class RollbackExecutor:
     functions in reverse order (last-in, first-out).
 
     Safe: undo functions are called with best-effort; errors are logged
-    but do not stop remaining undos.
+    but do not stop remaining undos. An undo that raised is not reported as
+    rolled back.
 
     Usage:
         registry = RollbackRegistry(robot)
@@ -157,6 +173,7 @@ class RollbackExecutor:
         self._registry = registry
         self._rollback_stack: list[RollbackAction] = []
         self._last_rollback: list[str] = []
+        self._last_not_rolled_back: list[str] = []
 
     def execute_graph(self, graph: SkillGraph) -> TaskResult:
         """
@@ -165,10 +182,12 @@ class RollbackExecutor:
         On skill failure:
         1. Call undo functions in reverse order
         2. Emit "plan.rolled_back" event with list of rolled-back skill IDs
-        3. Return TaskResult with status=FAILED and rolled_back=True in metadata
+        3. Return TaskResult with status=FAILED. In its metadata, rolled_back is
+           True only if no undo raised; not_rolled_back_skills lists those that did
         """
         self._rollback_stack = []
         self._last_rollback = []
+        self._last_not_rolled_back = []
 
         order = graph.get_execution_order()
         completed = 0
@@ -213,8 +232,9 @@ class RollbackExecutor:
                     error=f"Skill {skill.skill_id!r} failed",
                     recovery_actions_taken=recovery_actions,
                     metadata={
-                        "rolled_back": True,
+                        "rolled_back": not self._last_not_rolled_back,
                         "rolled_back_skills": rolled_back_ids,
+                        "not_rolled_back_skills": list(self._last_not_rolled_back),
                     },
                 )
 
@@ -231,15 +251,17 @@ class RollbackExecutor:
     def _do_rollback(self, reason: str) -> list[str]:
         """Call undo functions in LIFO order; log errors without stopping."""
         rolled_back_ids: list[str] = []
+        not_rolled_back_ids: list[str] = []
 
         for action in reversed(self._rollback_stack):
-            rolled_back_ids.append(action.skill_id)
             try:
                 action.undo()
+                rolled_back_ids.append(action.skill_id)
                 logger.info(
                     "Rollback: undid %r (%s)", action.skill_id, action.description
                 )
             except Exception as e:
+                not_rolled_back_ids.append(action.skill_id)
                 logger.warning(
                     "Rollback: undo for %r raised %s — continuing",
                     action.skill_id,
@@ -247,10 +269,12 @@ class RollbackExecutor:
                 )
 
         self._last_rollback = rolled_back_ids
+        self._last_not_rolled_back = not_rolled_back_ids
 
         emit_event(
             "plan.rolled_back",
             rolled_back_skills=rolled_back_ids,
+            not_rolled_back_skills=not_rolled_back_ids,
             reason=reason,
         )
 
