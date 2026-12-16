@@ -257,6 +257,11 @@ class SkillExecutor:
     Handles precondition checking, postcondition verification,
     timeout enforcement, retry logic, parallel execution,
     confidence gating (SF-08), and event streaming.
+
+    A skill is not tried again once ``stop()`` or ``cancel()`` was called on
+    the robot while it ran, by the skill itself or by anyone else. This needs a
+    robot wrapped in a :class:`~apyrobo.safety.enforcer.SafetyEnforcer`; a bare
+    robot does not record its stops.
     """
 
     def __init__(
@@ -299,6 +304,10 @@ class SkillExecutor:
     def on_event(self, listener: EventListener) -> None:
         """Register a callback for execution events."""
         self._listeners.append(listener)
+
+    def _stop_mark(self) -> Any:
+        """Changes with every stop or cancel sent through the SafetyEnforcer."""
+        return getattr(self._robot, "_last_stop", None)
 
     def _emit(self, skill_id: str, status: SkillStatus, message: str = "") -> None:
         event = ExecutionEvent(skill_id, status, message)
@@ -471,6 +480,7 @@ class SkillExecutor:
             params.update(parameters)
 
         skill_start = time.time()
+        stop_mark = self._stop_mark()
 
         self._emit(skill.skill_id, SkillStatus.PENDING, "Checking preconditions")
 
@@ -494,8 +504,14 @@ class SkillExecutor:
         max_attempts = skill.retry_count + 1
         final_status = SkillStatus.FAILED
         error_msg = ""
+        stopped = False
 
         while attempts < max_attempts and not self._abort_reason():
+            if self._stop_mark() is not stop_mark:
+                # Whoever stopped the robot wants it still: another attempt
+                # would be a new command, so the enforcer would let it through.
+                stopped = True
+                break
             attempts += 1
             self._emit(
                 skill.skill_id, SkillStatus.RUNNING,
@@ -539,12 +555,21 @@ class SkillExecutor:
                     f"Error on attempt {attempts}: {e}"
                 )
 
+        if stopped:
+            if attempts:
+                why = "a stop came in, so it was not tried again"
+            else:
+                why = "a stop came in before it started"
+            error_msg = f"{why} ({error_msg})" if error_msg else why
+
         if final_status == SkillStatus.FAILED:
             if error_msg:
                 self._failure_reasons[skill.skill_id] = error_msg
             else:
                 self._failure_reasons.pop(skill.skill_id, None)
-            self._emit(skill.skill_id, SkillStatus.FAILED, f"Failed after {max_attempts} attempts")
+            self._emit(skill.skill_id, SkillStatus.FAILED,
+                       f"Failed after {attempts if stopped else max_attempts} attempts"
+                       + (f": {error_msg}" if stopped else ""))
 
         # OB-01: Emit per-skill telemetry
         latency_ms = round((time.time() - skill_start) * 1000, 1)
