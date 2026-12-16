@@ -530,6 +530,9 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo dashboard` no longer shows a green "No safety events" when nothing
+  reports to it: its empty panels say which moves the page does not see. It also
+  shows the battery when the adapter reports one; it was always blank.
 - `apyrobo listen` and `apyrobo voice --listen` say what to install or check when
   the PortAudio library or a microphone is missing, instead of ending in a
   traceback.

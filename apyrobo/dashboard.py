@@ -250,8 +250,9 @@ class RobotDashboard:
 
     Attach to an observability event stream so ``record_skill()`` and
     ``record_safety_event()`` are called as skills run and safety events fire.
-    When used standalone (e.g. in the demo compose), the dashboard polls the
-    robot on each request instead.
+    When used standalone (``apyrobo dashboard``), nothing calls them: the page
+    reads the robot's status on each request, and its history and safety panels
+    say that nothing was reported to them.
 
     Usage::
 
@@ -311,7 +312,8 @@ class RobotDashboard:
                 pass
             battery = None
             try:
-                battery = self.robot.get_battery_level()
+                level = self.robot.get_health().get("battery_pct")
+                battery = round(level) if level is not None else None
             except Exception:
                 pass
             return {
@@ -321,7 +323,7 @@ class RobotDashboard:
                 "max_speed": caps.max_speed,
                 "capabilities": cap_list,
                 "position": {"x": round(pos[0], 2), "y": round(pos[1], 2)} if pos else None,
-                "battery_pct": round(battery * 100) if battery is not None else None,
+                "battery_pct": battery,
                 "connected": True,
             }
         except Exception as exc:
@@ -445,9 +447,17 @@ def _render_status_partial(s: dict) -> str:
     )
 
 
+# Nothing recorded is not the same as nothing happened: the page knows only what
+# its own process records, and `apyrobo dashboard` records nothing by itself.
+_NOT_SEEN_HERE = (
+    "This page shows only what its own process records. It does not see moves "
+    "made or refused by apyrobo mcp, apyrobo execute or another program."
+)
+
+
 def _render_history_partial(history: list) -> str:
     if not history:
-        return '<div class="muted">No skills executed yet.</div>'
+        return f'<div class="muted">No skills reported to this page. {_NOT_SEEN_HERE}</div>'
     rows = ""
     for h in history[:20]:
         icon = "✅" if h["status"] == "ok" else "❌"
@@ -462,7 +472,10 @@ def _render_history_partial(history: list) -> str:
 
 def _render_safety_partial(events: list) -> str:
     if not events:
-        return '<div class="muted ok">✅ No safety events.</div>'
+        return (
+            f'<div class="muted">No safety events reported to this page. {_NOT_SEEN_HERE} '
+            "For apyrobo mcp, use its --audit-log.</div>"
+        )
     rows = ""
     for e in events[:15]:
         rows += (
@@ -516,7 +529,6 @@ th {{ color: #8b949e; text-align: left; padding: 4px 6px; border-bottom: 1px sol
 td {{ padding: 3px 6px; border-bottom: 1px solid #21262d18; }}
 .skill-id {{ color: #58a6ff; font-family: monospace; }}
 .muted {{ color: #8b949e; font-size: 0.82rem; padding: 4px 0; }}
-.muted.ok {{ color: #3fb950; }}
 .warn {{ color: #f85149; }}
 .panel-error {{ color: #f85149; font-size: 0.85rem; }}
 footer {{ margin-top: 16px; color: #8b949e; font-size: 0.75rem; text-align: center; }}
