@@ -2894,6 +2894,23 @@ def _check_provider_installed(provider: str) -> None:
         )
 
 
+def _connect_robot(robot: Any, robot_uri: str) -> None:
+    """Connect an adapter that is not connected once created, such as vda5050://.
+
+    ros2:// joins the ROS graph when it is created. Its connect() only adds a
+    monitor that reconnects when odometry stops, so it is not called here.
+    """
+    if robot.is_connected or robot_uri.split("://", 1)[0] == "ros2":
+        return
+    try:
+        robot.connect()
+    except Exception as exc:
+        where = ""
+        with contextlib.suppress(Exception):
+            where = f" (broker {robot.get_health()['broker']})"
+        raise ConnectionError(f"could not connect to {robot_uri}{where}: {exc}") from exc
+
+
 def build_server(
     robot_uri: str = "mock://turtlebot4",
     policy: str | None = None,
@@ -2977,6 +2994,7 @@ def build_server(
             from apyrobo.skills.agent import Agent
 
             agent = Agent(provider=provider)
+        _connect_robot(robot, robot_uri)
     enforcer = SafetyEnforcer(robot, policy=safety)
     return MCPServer(
         RobotToolbox(robot, enforcer, agent, robot_uri),
