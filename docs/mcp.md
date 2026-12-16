@@ -496,6 +496,10 @@ missing from your map: a zone you never wrote down looks like free space.
 | `execute_task(task)` | yes | Plan and run; stops at the first refused step and says why |
 | `safety_report()` | no | Every clamp and refusal since the server started |
 
+When the robot's position cannot be read, `position` is `null` and
+`position_note` says why; `heading_rad` is `null` when the heading cannot be
+read. A finished move or `stop` still reports success then.
+
 The tools that move the robot (`move_to`, `rotate`, `execute_task`) refuse an
 argument their schema does not list, such as `velocity` or `max_speed` in place
 of `speed`, with an error naming the arguments they take; the robot does not
