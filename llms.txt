@@ -102,14 +102,15 @@ from apyrobo.coordination.bus import TaskBus, MultiAgentCoordinator
 bus = TaskBus()
 # Register robots, then:
 result = bus.dispatch("pick_object", required_capability="PICK")  # routes to best agent
-bus.broadcast("emergency_stop")                                   # fans out to all agents
+bus.broadcast("go to (0, 0)")                                     # every agent plans it
 ```
+The bus only plans: it does not move or stop a robot, and `bus.broadcast("stop")` stops nothing. To stop a fleet, call `stop()` on each `Robot`.
 
 ### CLI
 ```bash
 apyrobo serve --transport stdio          # start a robot server
 apyrobo policy add "never enter lab"    # add NL safety rule
-apyrobo policy check --action "..."     # check compliance (exits 1 on violation)
+apyrobo policy check "..."              # check compliance (exits 1 on violation)
 apyrobo registry search navigation      # search skill registry
 ```
 
