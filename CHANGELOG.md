@@ -533,6 +533,10 @@ Each line links the docs that back it.
 - `vda5050://` hears the AGV again after the MQTT broker restarts. It used to
   get no more states, and every later move timed out. A `stop()` that comes in
   just as an order goes out now cancels that order.
+- `SafetyEnforcer.escalate()` sends its webhook and waits for a person even when
+  the position cannot be read (the position is then null); it used to raise
+  after stopping the robot. A move still being checked when it is called is no
+  longer sent.
 - A `stop()` or `cancel()` that comes in while `SafetyEnforcer` still checks a
   move or turn keeps it from being sent; the robot used to stop and then drive.
   The refusal code is `stopped_before_start`.
