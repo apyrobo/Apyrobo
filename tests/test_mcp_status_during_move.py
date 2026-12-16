@@ -177,11 +177,22 @@ def test_a_status_in_a_batch_waits_for_the_move(session):
 
 def test_a_failing_status_read_is_an_error_and_the_move_goes_on(session):
     session.start_move()
-    session.robot.robot.get_position = lambda: 1 / 0
+    session.robot.robot.get_health = lambda: 1 / 0
     send(session.client_in, status())
     reply = session.wait_for(9)
     assert reply["result"]["isError"] is True
     assert "ZeroDivisionError" in reply["result"]["content"][0]["text"]
+    assert session.server._motion_running
+    assert session.robot.stops == 0
+
+
+def test_a_position_that_cannot_be_read_is_null_and_the_move_goes_on(session):
+    session.start_move()
+    session.robot.robot.get_position = lambda: 1 / 0
+    send(session.client_in, status())
+    body = payload(session.wait_for(9))
+    assert body["position"] is None
+    assert "division by zero" in body["position_note"]
     assert session.server._motion_running
     assert session.robot.stops == 0
 
