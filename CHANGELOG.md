@@ -530,6 +530,9 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo dashboard` says that fastapi is missing, before it connects to the
+  robot, instead of ending in a traceback. `apyrobo doctor` no longer offers
+  `apyrobo registry start` as ready to run without it.
 - The LLM planner's telemetry block (`TelemetryContextProvider`) gives the
   robot's battery level and number of errors when the adapter reports them. The
   battery was always left out.

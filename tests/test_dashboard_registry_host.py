@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 @pytest.fixture
 def fake_uvicorn():
     fake = MagicMock()
-    with patch.dict("sys.modules", {"uvicorn": fake}):
+    with patch.dict("sys.modules", {"uvicorn": fake, "fastapi": MagicMock()}):
         yield fake
 
 
