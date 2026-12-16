@@ -3641,7 +3641,7 @@ def main() -> None:
                        help="Base safety policy (default: the policy file's base, else default)")
     p_mcp.add_argument("--policy-file", dest="policy_file", default=None, metavar="PATH",
                        help="JSON or YAML safety policy (name, base, max_speed, "
-                            "max_angular_speed, no_go_zones, allowed_areas); "
+                            "max_angular_speed, no_go_zones, allowed_areas, places); "
                             "command-line flags override it")
     p_mcp.add_argument("--max-speed", dest="max_speed", type=float, default=None,
                        metavar="M_S", help="Override the policy speed limit (m/s)")

@@ -189,6 +189,8 @@ INSTRUCTIONS = (
 # before saying how many more there are: the instructions reach the model on
 # every session, so a long zone list stays in robot_status.
 INSTRUCTION_ZONES_SHOWN = 3
+# The same for the places the policy file names.
+INSTRUCTION_PLACES_SHOWN = 10
 
 
 def _limit_num(value: float) -> str:
@@ -496,6 +498,8 @@ class RobotToolbox:
         self.enforcer = enforcer
         self.agent = agent
         self.robot_uri = robot_uri
+        # Named places from the policy file, name -> (x, y), set by build_server.
+        self.places: dict[str, tuple[float, float]] = {}
         # --max-move-seconds, set by MCPServer: plan_task says when a plan's
         # estimated time is over it.
         self.max_move_seconds: float | None = None
@@ -852,6 +856,23 @@ class RobotToolbox:
             text += " Every move and task asks the user to confirm before it runs."
         return text + " robot_status has the full policy."
 
+    def places_text(self) -> str:
+        """The named places for the server's instructions; empty without any."""
+        if not self.places:
+            return ""
+        shown = [
+            f"{name} ({_limit_num(x)}, {_limit_num(y)})"
+            for name, (x, y) in list(self.places.items())[:INSTRUCTION_PLACES_SHOWN]
+        ]
+        more = len(self.places) - len(shown)
+        if more:
+            shown.append(f"and {more} more in robot_status")
+        return (
+            "Places the user named, (x, y) in metres: " + ", ".join(shown) + ". To go to "
+            "one, call move_to with its coordinates; plan_task and execute_task do not "
+            "know the names."
+        )
+
     def _policy_summary(self) -> dict[str, Any]:
         p = self.enforcer.policy
         summary: dict[str, Any] = {
@@ -983,6 +1004,8 @@ class RobotToolbox:
             "health": self.enforcer.get_health(),
             "safety_policy": self._policy_summary(),
         }
+        if self.places:
+            status["places"] = {name: {"x": x, "y": y} for name, (x, y) in self.places.items()}
         # ros2:// falls back to /odom when there is no map-to-base transform;
         # a caller reading zones in map needs to know which one this is.
         frame = getattr(getattr(self.robot, "_adapter", None), "position_frame", None)
@@ -2022,8 +2045,10 @@ class MCPServer:
         return _EOF
 
     def instructions(self) -> str:
-        """The guidance sentences, then the limits this server enforces."""
-        return f"{INSTRUCTIONS} {self.toolbox.limits_text(self.confirm_moves)}"
+        """The guidance sentences, the limits this server enforces, the named places."""
+        text = f"{INSTRUCTIONS} {self.toolbox.limits_text(self.confirm_moves)}"
+        places = self.toolbox.places_text()
+        return f"{text} {places}" if places else text
 
     def _initialize(self, params: dict[str, Any]) -> dict[str, Any]:
         caps = params.get("capabilities")
@@ -2676,7 +2701,7 @@ def parse_zone(spec: str, what: str = "no-go zone") -> dict[str, float]:
 
 _POLICY_FILE_KEYS = {
     "name", "base", "max_speed", "max_angular_speed", "no_go_zones", "allowed_areas",
-    "check_zones_during_move", "watchdog_interval",
+    "check_zones_during_move", "watchdog_interval", "places",
 }
 _ZONE_KEYS = ("x_min", "y_min", "x_max", "y_max")
 
@@ -2753,6 +2778,82 @@ def _file_polygon(raw: dict[str, Any], label: str) -> dict[str, Any]:
     return zone
 
 
+class _JsonObject(dict[str, Any]):
+    """A JSON object that remembers which keys were written more than once."""
+
+    repeated: list[str]
+
+
+def _json_object(pairs: list[tuple[str, Any]]) -> _JsonObject:
+    obj = _JsonObject(pairs)
+    keys = [key for key, _ in pairs]
+    obj.repeated = sorted({key for key in keys if keys.count(key) > 1})
+    return obj
+
+
+def _repeated_places(text: str, data: dict[str, Any]) -> list[str]:
+    """Keys written twice under ``places``.
+
+    Both parsers keep the last of two equal keys without a word, and the
+    robot would then drive to a spot the user thinks is somewhere else.
+    """
+    import yaml
+
+    if isinstance(data.get("places"), _JsonObject):
+        return list(data["places"].repeated)
+    if isinstance(data, _JsonObject):
+        return []
+    root = yaml.compose(text, Loader=yaml.SafeLoader)
+    keys = [
+        str(key.value)
+        for top, value in getattr(root, "value", [])
+        if top.value == "places" and isinstance(value, yaml.MappingNode)
+        for key, _ in value.value
+    ]
+    return sorted({key for key in keys if keys.count(key) > 1})
+
+
+def place_key(name: str) -> str:
+    """How two place names compare: upper or lower case and extra spaces don't count."""
+    return " ".join(name.split()).casefold()
+
+
+def _file_places(raw: Any, where: str) -> dict[str, tuple[float, float]]:
+    """The ``places`` of a policy file, ``{name: [x, y]}`` in metres."""
+    if raw is None:  # the key with every place commented out
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError(f"{where}: places must map names to [x, y], like kitchen: [4.0, 1.5]")
+    places: dict[str, tuple[float, float]] = {}
+    seen: dict[str, str] = {}
+    for name, spot in raw.items():
+        if not isinstance(name, str):
+            raise ValueError(f"{where}: place name {name!r} must be text; put it in quotes")
+        clean = " ".join(name.split())
+        if not clean:
+            raise ValueError(f"{where}: a place name must not be empty")
+        key = place_key(name)
+        if key in seen:
+            raise ValueError(
+                f"{where}: places {seen[key]!r} and {name!r} are the same name; "
+                "upper or lower case and extra spaces do not count"
+            )
+        seen[key] = name
+        numbers: list[float] = []
+        if isinstance(spot, list) and len(spot) == 2:
+            for value in spot:
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    with contextlib.suppress(OverflowError):  # an int too big for a float
+                        numbers.append(float(value))
+        if len(numbers) != 2 or not all(math.isfinite(n) for n in numbers):
+            raise ValueError(
+                f"{where}: place {clean!r} must be [x, y], two finite numbers in metres, "
+                f"got {spot!r}"
+            )
+        places[clean] = (numbers[0], numbers[1])
+    return places
+
+
 def load_policy_file(path: str | Path) -> dict[str, Any]:
     """Read a JSON or YAML safety policy file for ``apyrobo mcp --policy-file``.
 
@@ -2766,6 +2867,8 @@ def load_policy_file(path: str | Path) -> dict[str, Any]:
     drive-time zone check, like ``--check-zones-during-move``.
     ``watchdog_interval`` (seconds, 0.2 to 10) sets how often that check and
     the watchdog run during a move, like ``--watchdog-interval``.
+    ``places`` names spots, ``{name: [x, y]}`` in metres, for ``robot_status``
+    to list; it is not a limit, and a move to one is checked like any other.
     ``allowed_areas``, when
     present, must list at least one area: an empty list would quietly mean
     "anywhere".
@@ -2783,7 +2886,11 @@ def load_policy_file(path: str | Path) -> dict[str, Any]:
         raise ValueError(f"cannot read policy file {where}: {exc.strerror or exc}") from None
     try:
         # YAML is a superset of JSON, so .yaml/.yml and any other suffix use it.
-        data = json.loads(text) if p.suffix.lower() == ".json" else yaml.safe_load(text)
+        data = (
+            json.loads(text, object_pairs_hook=_json_object)
+            if p.suffix.lower() == ".json"
+            else yaml.safe_load(text)
+        )
     except (json.JSONDecodeError, yaml.YAMLError) as exc:
         fmt = "JSON" if p.suffix.lower() == ".json" else "YAML"
         raise ValueError(f"policy file {where} is not valid {fmt}: {exc}") from None
@@ -2843,6 +2950,11 @@ def load_policy_file(path: str | Path) -> dict[str, Any]:
         out["watchdog_interval"] = watchdog_interval_seconds(
             data["watchdog_interval"], f"{where}: watchdog_interval"
         )
+    if "places" in data:
+        repeated = _repeated_places(text, data)
+        if repeated:
+            raise ValueError(f"{where}: places lists {', '.join(map(repr, repeated))} twice")
+        out["places"] = _file_places(data["places"], where)
     return out
 
 
@@ -2996,8 +3108,10 @@ def build_server(
             agent = Agent(provider=provider)
         _connect_robot(robot, robot_uri)
     enforcer = SafetyEnforcer(robot, policy=safety)
+    toolbox = RobotToolbox(robot, enforcer, agent, robot_uri)
+    toolbox.places = file_cfg.get("places", {})
     return MCPServer(
-        RobotToolbox(robot, enforcer, agent, robot_uri),
+        toolbox,
         confirm_moves=confirm_moves,
         audit_log=log,
         max_move_seconds=max_move_seconds,
