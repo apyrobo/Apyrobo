@@ -109,6 +109,7 @@ class BatteryMonitor:
         self.voltage: float | None = None
         self.is_charging: bool = False
         self.is_docked: bool = False
+        self._unmeasured = False  # the newest percentage was not a number
         self._last_update: float = time.time()
         self._callbacks: list[Callable[[str, float], None]] = []
         self._return_to_dock_cb: Callable[[], None] | None = None
@@ -117,8 +118,22 @@ class BatteryMonitor:
 
     def update(self, percentage: float | None = None, voltage: float | None = None,
                is_charging: bool | None = None) -> None:
-        """Update battery state (from ROS 2 topic or manual)."""
-        if percentage is not None:
+        """Update battery state (from ROS 2 topic or manual).
+
+        A percentage of NaN or inf is not a reading (ROS 2 drivers send NaN
+        for "unmeasured"), so the last level is kept and a warning is logged
+        once. Until a first real reading arrives, that level is 100.
+        """
+        if percentage is not None and not math.isfinite(percentage):
+            if not self._unmeasured:
+                self._unmeasured = True
+                logger.warning(
+                    "Battery %s: the level was reported as %s, which is not a reading; "
+                    "battery checks keep using %.1f%%",
+                    self.robot_id, percentage, self.percentage,
+                )
+        elif percentage is not None:
+            self._unmeasured = False
             self.percentage = max(0.0, min(100.0, percentage))
         if voltage is not None:
             self.voltage = voltage
