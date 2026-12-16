@@ -530,6 +530,14 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo mcp` connects the robot when it starts, so `vda5050://` can move; it
+  failed every move with "not connected". When the broker cannot be reached, the
+  server exits with the reason. Over MCP it only reaches `localhost:1883` and the
+  manufacturer `apyrobo`.
+- `vda5050://` no longer takes (0, 0) for the position before the AGV has sent
+  one: `get_position()` raises and `move()` refuses, also while the AGV reports
+  `positionInitialized` as false. An AGV that never reports a position no longer
+  moves.
 - `SafetyPolicy` raises `ValueError` for limits that could never act, such as
   `min_battery_pct` of NaN or `move_timeout` of infinity; `move_timeout=None`
   means no timeout. The enforcer refuses a move without x or y.

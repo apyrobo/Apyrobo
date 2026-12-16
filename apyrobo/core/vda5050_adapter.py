@@ -35,6 +35,12 @@ carry another major in the ``version`` header, the mismatch is reported in
 `get_health()`, any order in flight fails, and `move()` refuses with a
 readable error instead of timing out. `connect()` clears it.
 
+Position: unknown until the AGV sends a state with an ``agvPosition``, and
+whenever it says ``positionInitialized`` is false. An AGV may stay quiet for
+up to 30 s (VDA5050 2.0 §6.10), so the first time the position is needed the
+adapter sends a `stateRequest` and waits up to `position_timeout_sec`. If
+the position is still unknown, `get_position()` raises and `move()` refuses.
+
 Transport: paho-mqtt (`pip install 'apyrobo[vda5050]'`) by default; any
 object satisfying the small `Vda5050Transport` duck type can be injected
 via the ``transport=`` kwarg — the test suite drives the full protocol
@@ -145,6 +151,7 @@ class Vda5050Adapter(CapabilityAdapter):
     """Master-control adapter for a single VDA5050 AGV (see module docs)."""
 
     ORDER_TIMEOUT_SEC = 120.0
+    POSITION_TIMEOUT_SEC = 3.0
 
     def __init__(self, robot_name: str, **kwargs: Any) -> None:
         super().__init__(robot_name, **kwargs)
@@ -155,6 +162,9 @@ class Vda5050Adapter(CapabilityAdapter):
         self._map_id: str = kwargs.get("map_id", "map")
         self._order_timeout_sec: float = float(
             kwargs.get("order_timeout_sec", self.ORDER_TIMEOUT_SEC)
+        )
+        self._position_timeout_sec: float = float(
+            kwargs.get("position_timeout_sec", self.POSITION_TIMEOUT_SEC)
         )
         major = _major(self._version)
         if major not in SUPPORTED_MAJOR_VERSIONS:
@@ -172,7 +182,13 @@ class Vda5050Adapter(CapabilityAdapter):
 
         self._lock = threading.Lock()
         self._header_id = 0
-        self._position: tuple[float, float] = (0.0, 0.0)
+        # None until the AGV reports one; see _known_position().
+        self._position: tuple[float, float] | None = None
+        self._position_initialized = True
+        # Set once there is nothing more to wait for: a position came in, or
+        # the AGV turned out to speak another major.
+        self._position_answered = threading.Event()
+        self._position_wait_until: float | None = None
         self._orientation = 0.0
         self._battery_pct: float | None = None
         self._agv_errors: list[dict[str, Any]] = []
@@ -189,6 +205,7 @@ class Vda5050Adapter(CapabilityAdapter):
         self._order_done = threading.Event()
         self._order_error: str | None = None
         self._order_stopped = False
+        self._stops = 0  # stop() calls so far, see move()
 
         logger.info(
             "Vda5050Adapter created for %s (broker=%s, topic=%s)",
@@ -204,6 +221,9 @@ class Vda5050Adapter(CapabilityAdapter):
         with self._lock:
             self._agv_version = None
             self._version_mismatch = None
+            self._position_wait_until = None
+            if self._position is None:
+                self._position_answered.clear()
         self._transport.on_message = self._on_message
         self._transport.connect(host or "localhost", int(port or 1883))
         for sub in ("state", "factsheet"):
@@ -280,6 +300,7 @@ class Vda5050Adapter(CapabilityAdapter):
             if self._active_order_id is not None:
                 self._order_error = message
                 self._order_done.set()
+        self._position_answered.set()
         if first:
             logger.error("Vda5050Adapter: %s", message)
         return True
@@ -290,6 +311,8 @@ class Vda5050Adapter(CapabilityAdapter):
             if isinstance(pos, dict) and "x" in pos and "y" in pos:
                 self._position = (float(pos["x"]), float(pos["y"]))
                 self._orientation = float(pos.get("theta", self._orientation))
+                self._position_initialized = pos.get("positionInitialized") is not False
+                self._position_answered.set()
             batt = s.get("batteryState") or {}
             if isinstance(batt, dict) and "batteryCharge" in batt:
                 self._battery_pct = float(batt["batteryCharge"])
@@ -357,11 +380,15 @@ class Vda5050Adapter(CapabilityAdapter):
         )
 
     def _build_order(
-        self, x: float, y: float, speed: float | None
+        self,
+        start: tuple[float, float],
+        x: float,
+        y: float,
+        speed: float | None,
     ) -> dict[str, Any]:
         order_id = f"apyrobo-{uuid.uuid4().hex[:12]}"
         start_id, goal_id = f"{order_id}-n0", f"{order_id}-n1"
-        sx, sy = self._position
+        sx, sy = start
         edge: dict[str, Any] = {
             "edgeId": f"{order_id}-e0",
             "sequenceId": 1,
@@ -396,6 +423,70 @@ class Vda5050Adapter(CapabilityAdapter):
         }
 
     # ------------------------------------------------------------------
+    # Position
+    # ------------------------------------------------------------------
+
+    def _request_state(self) -> None:
+        """Ask the AGV for a state now instead of at its next interval."""
+        self._publish("instantActions", {
+            **self._header(),
+            "actions": [
+                {
+                    "actionType": "stateRequest",
+                    "actionId": f"apyrobo-state-{uuid.uuid4().hex[:8]}",
+                    "blockingType": "NONE",
+                }
+            ],
+        })
+
+    def _known_position(self) -> tuple[float, float]:
+        """The last position the AGV reported, or Vda5050Error if unknown.
+
+        Asks for a state and waits once per connection, not on every call,
+        so that polling an AGV that stays quiet does not block each time.
+        """
+        if self._position is None and self.is_connected:
+            with self._lock:
+                ask = self._position_wait_until is None
+                if ask:
+                    self._position_wait_until = (
+                        time.monotonic() + self._position_timeout_sec
+                    )
+                until = self._position_wait_until or 0.0
+            if ask:
+                try:
+                    self._request_state()
+                except Exception as exc:
+                    logger.warning("Vda5050Adapter: stateRequest failed: %s", exc)
+            self._position_answered.wait(max(0.0, until - time.monotonic()))
+
+        with self._lock:
+            position = self._position
+            # While an order runs, the drive-time checks need the coordinates
+            # the AGV goes on sending, even if it stops vouching for them:
+            # without any they would be skipped and the AGV would drive on.
+            trusted = self._position_initialized or self._active_order_id is not None
+            mismatch = self._version_mismatch
+        if position is None and not self.is_connected:
+            raise Vda5050Error(
+                f"the position of AGV {self.robot_name} is unknown: "
+                "vda5050:// is not connected — call connect() first"
+            )
+        if position is None:
+            raise Vda5050Error(mismatch or (
+                f"the position of AGV {self.robot_name} is unknown: it has not "
+                "sent a state with an agvPosition yet. Check that it is online "
+                "and localized, then try again (an AGV may send its state only "
+                "every 30 s)"
+            ))
+        if not trusted:
+            raise Vda5050Error(
+                f"the position of AGV {self.robot_name} is unknown: it reports "
+                "positionInitialized=false. Localize it, then try again"
+            )
+        return position
+
+    # ------------------------------------------------------------------
     # CapabilityAdapter interface
     # ------------------------------------------------------------------
 
@@ -407,8 +498,16 @@ class Vda5050Adapter(CapabilityAdapter):
             )
         if self._version_mismatch is not None:
             raise Vda5050Error(self._version_mismatch)
-        order = self._build_order(x, y, speed)
+        stops_before = self._stops
+        order = self._build_order(self._known_position(), x, y, speed)
         with self._lock:
+            if self._stops != stops_before:
+                # stop() came while we waited for the position. It had no
+                # order to cancel, so sending ours now would undo the stop.
+                raise Vda5050Error(
+                    f"move to ({x}, {y}) was cancelled by stop() before its "
+                    "order was sent"
+                )
             self._active_order_id = order["orderId"]
             self._goal_node_id = order["nodes"][1]["nodeId"]
             self._order_error = None
@@ -450,6 +549,7 @@ class Vda5050Adapter(CapabilityAdapter):
         with contextlib.suppress(Exception):
             self._publish("instantActions", action)
         with self._lock:
+            self._stops += 1
             if self._active_order_id is not None and not self._order_done.is_set():
                 # A move() blocked on this order must not report success.
                 self._order_stopped = True
@@ -490,7 +590,8 @@ class Vda5050Adapter(CapabilityAdapter):
         )
 
     def get_position(self) -> tuple[float, float]:
-        return self._position
+        """Last reported (x, y); raises Vda5050Error while it is unknown."""
+        return self._known_position()
 
     def get_orientation(self) -> float:
         return self._orientation
@@ -512,4 +613,4 @@ class Vda5050Adapter(CapabilityAdapter):
 
     @property
     def position(self) -> tuple[float, float]:
-        return self._position
+        return self._known_position()
