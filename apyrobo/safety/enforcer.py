@@ -1246,17 +1246,25 @@ class SafetyEnforcer:
         Trigger an escalation: stop robot, send webhook, wait for human ACK.
 
         Returns True if human acknowledged within timeout, False otherwise.
+        A move or rotate still being checked on another thread is refused, as
+        with stop(). The position is None when it cannot be read: a person is
+        asked all the same.
         """
-        self._robot.stop()
-        self._cancel_move_timer()
+        self.stop()
         self._escalation_pending = True
         self._escalation_event.clear()
+
+        position: tuple[float, float] | None = None
+        try:
+            position = self._robot.get_position()
+        except Exception as e:
+            logger.warning("SAFETY: Escalating without a position, it cannot be read: %s", e)
 
         escalation_data = {
             "type": "escalation",
             "reason": reason,
             "robot_id": self._robot.robot_id,
-            "position": self._robot.get_position(),
+            "position": position,
             "context": context or {},
         }
 
