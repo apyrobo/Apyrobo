@@ -372,7 +372,8 @@ class TestGT12:
             agent = Agent(provider="rule")
 
         coordinator = SwarmCoordinator(bus)
-        result = coordinator.execute_task("deliver package to (3, 2)", agent)
+        # A fleet has no one position to pick up from, so name both ends.
+        result = coordinator.execute_task("deliver package from (1, 1) to (3, 2)", agent)
 
         assert result.status == TaskStatus.COMPLETED
         # Both robots should have been assigned

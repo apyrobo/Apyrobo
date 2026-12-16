@@ -587,6 +587,36 @@ class RuleBasedProvider(AgentProvider):
         )
         return any(word in text for word in pick_words)
 
+    # Words before a delivery's only place that make it the drop-off: "deliver
+    # ... (5, 1)", or something carried "to" it ("bring the box to (5, 1)").
+    _DROP_OFF = re.compile(
+        r"\bdeliver|\b(?:packages?|bring|transport|carry)\b.*\bto\b", re.DOTALL
+    )
+    # A pick-up place given in words: "from the shelf", not "from here".
+    _PICK_UP_ELSEWHERE = re.compile(r"\bfrom\b(?!\s+(?:here|where)\b)")
+
+    @classmethod
+    def one_place_delivery(cls, task: str) -> bool | None:
+        """Whether the only place a delivery names is clearly its drop-off.
+
+        None when ``task`` is not a delivery that names exactly one place. True
+        for "deliver the package to (5, 1)": the pick-up is where the robot is.
+        False for "pick up the package at (1, 2)" or "bring the box from
+        (1, 2)", where that place is, or may be, the pick-up.
+        """
+        text = cls._SPEED.sub(" ", task.lower())
+        if not any(word in text for word in cls.TASK_PATTERNS[0][0]):
+            return None
+        places = list(re.finditer(cls._PLACE_PAIR, text))
+        if len(places) != 1:
+            return None
+        before, after = text[: places[0].start()], text[places[0].end():]
+        return (
+            cls._DROP_OFF.search(before) is not None
+            and cls._PICK_UP_ELSEWHERE.search(text) is None
+            and re.match(r"\s*to\b", after) is None   # "... at (1, 2) to the dock"
+        )
+
     # A way back with no place of its own: "and come back", "then return",
     # "and back", "go home", "back to the start".
     _RETURN_LEG = re.compile(
@@ -1475,18 +1505,26 @@ class Agent:
         Returns a SkillGraph ready for execution.
         """
         self.last_refusal = None
-        graph = self._plan_unchecked(task, robot, urgency=urgency)
+
+        def mapped(rule: RuleBasedProvider) -> bool:
+            """Whether a pattern of the caller's own matches the task."""
+            patterns = getattr(rule, "_extra_patterns", ())
+            return any(re.search(p, task.lower()) for p, _ in patterns)
+
+        text = task
+        if check and isinstance(self._provider, RuleBasedProvider) and not mapped(self._provider):
+            # As the MCP server sends it: "x=3 y=3" spelled (3, 3), and a
+            # delivery with one place starting from where the robot is.
+            text = self._toolbox(robot)._rule_planner_text(task)
+        graph = self._plan_unchecked(text, robot, urgency=urgency)
         rule = self.planned_by
         if not check or not isinstance(rule, RuleBasedProvider):
             return graph
-        lowered = task.lower()
-        if len(graph) and any(re.search(p, lowered) for p, _ in rule._extra_patterns):
+        if len(graph) and mapped(rule):
             return graph
-        from apyrobo.mcp_server import RobotToolbox
 
         # The same checks the MCP server runs, on the plan already made.
-        uri = getattr(robot, "robot_id", None) or "this robot"
-        _, plan = RobotToolbox(robot, robot, self, uri)._check_plan(task, task, graph)
+        _, plan = self._toolbox(robot)._check_plan(task, text, graph)
         reason = plan.get("reason")
         if reason is None:
             return graph
@@ -1497,6 +1535,13 @@ class Agent:
         )
         logger.warning("Agent: task not planned: %s", self.last_refusal)
         return SkillGraph()
+
+    def _toolbox(self, robot: Robot) -> Any:
+        """The MCP server's planning checks for *robot*, with no policy."""
+        from apyrobo.mcp_server import RobotToolbox
+
+        uri = getattr(robot, "robot_id", None) or "this robot"
+        return RobotToolbox(robot, robot, self, uri)
 
     def _plan_unchecked(
         self, task: str, robot: Robot, urgency: str | None = None

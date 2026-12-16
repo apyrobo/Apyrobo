@@ -94,6 +94,17 @@ _NO_TARGET = (
     "will not guess one. Give them, like 'go to (3, 3)' or 'deliver from (1, 1) "
     "to (5, 1)'."
 )
+_WHICH_END = (
+    "Not planned: this task names one place, and it is not clear that it is the "
+    "drop-off, so the robot will not guess. To deliver from where the robot is, "
+    "say 'deliver to (5, 1)'; to name both ends, 'deliver from (1, 1) to (5, 1)'; "
+    "to pick something up, 'pick up the box at (1, 2)'."
+)
+_NO_PICK_UP = (
+    "Not planned: this delivery names only its drop-off, and where to pick up is "
+    "not known, so the robot will not guess. Name both ends, like 'deliver from "
+    "(1, 1) to (5, 1)'."
+)
 _NOT_UNDERSTOOD = (
     "Not planned: the rule planner did not recognise this task, so the robot "
     "will not do something else and call it done. It understands: 'go to (x, y)', "
@@ -1023,12 +1034,15 @@ class RobotToolbox:
 
         text = _rule_coordinates_text(task)
         # "deliver to (5, 1)" names one place: the pickup is where the robot is.
-        delivery_words = RuleBasedProvider.TASK_PATTERNS[0][0]
-        if len(RuleBasedProvider._extract_coordinates(text)) == 1 and any(
-            word in text.lower() for word in delivery_words
-        ):
-            here = self._position()
-            text = f"from ({here['x']:.6f}, {here['y']:.6f}) {text}"
+        if RuleBasedProvider.one_place_delivery(text):
+            try:
+                here = self._position()
+            except Exception as exc:  # a fleet has no one position
+                logger.warning("Cannot read where the robot is for %r: %s", task, exc)
+                here = {"x": math.nan, "y": math.nan}
+            # Without a position the task stays as sent, and _check_plan refuses it.
+            if math.isfinite(here["x"]) and math.isfinite(here["y"]):
+                text = f"from ({here['x']:.6f}, {here['y']:.6f}) {text}"
         # The coordinates text drops a speed so it is not read as a target;
         # hand each one back to the planner in the form it reads as a speed.
         for found in RuleBasedProvider._SPEED.finditer(task.lower()):
@@ -1102,6 +1116,17 @@ class RobotToolbox:
                         steps=[], confidence=0.0, can_proceed=False, reason=_MANY_TARGETS
                     )
                     return graph, plan
+            # "pick up the package at (1, 2)" and "bring the box from (1, 2)" name
+            # the pick-up: the delivery template picked up where the robot stood
+            # and drove the load to (1, 2). One place still clearly the drop-off
+            # here means the robot's own position was not filled in.
+            one_place = RuleBasedProvider.one_place_delivery(_rule_coordinates_text(text))
+            if one_place is not None and any(
+                step["skill_id"].startswith("place_object") for step in steps
+            ):
+                reason = _NO_PICK_UP if one_place else _WHICH_END
+                plan.update(steps=[], confidence=0.0, can_proceed=False, reason=reason)
+                return graph, plan
             # It plans one turn, or drives, never both: a second turn, a repeat
             # or a turn next to a drive would be dropped with no word.
             lowered = text.lower()
