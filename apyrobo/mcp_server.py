@@ -922,6 +922,33 @@ class RobotToolbox:
         x, y = self.enforcer.get_position()
         return {"x": float(x), "y": float(y)}
 
+    def _position_fields(self) -> dict[str, Any]:
+        """``position`` for a reply, or null and a ``position_note`` saying why.
+
+        By the time a move or a stop replies, the robot has moved or stopped.
+        Letting a failed read raise here would tell the agent that it did not.
+        """
+        try:
+            here = self._position()
+            if not all(math.isfinite(v) for v in here.values()):
+                raise ValueError(f"the robot reported ({here['x']}, {here['y']})")
+        except Exception as exc:
+            logger.warning("MCP: could not read the robot's position: %s", exc)
+            return {
+                "position": None,
+                "position_note": f"The robot's position could not be read: {exc}",
+            }
+        return {"position": here}
+
+    def _heading(self) -> float | None:
+        """The heading in radians, or None when it cannot be read."""
+        try:
+            heading = float(self.enforcer.get_orientation())
+        except Exception as exc:
+            logger.warning("MCP: could not read the robot's heading: %s", exc)
+            return None
+        return heading if math.isfinite(heading) else None
+
     def _guarded(self, action: Callable[[], Any]) -> list[dict[str, Any]]:
         """Run *action*; turn a safety refusal into a readable ToolError.
 
@@ -951,8 +978,8 @@ class RobotToolbox:
         status = {
             "robot_uri": self.robot_uri,
             "robot_id": getattr(self.robot, "robot_id", None),
-            "position": self._position(),
-            "heading_rad": float(self.enforcer.get_orientation()),
+            **self._position_fields(),
+            "heading_rad": self._heading(),
             "health": self.enforcer.get_health(),
             "safety_policy": self._policy_summary(),
         }
@@ -992,7 +1019,7 @@ class RobotToolbox:
         result: dict[str, Any] = {
             "status": "moved",
             "requested": {"x": x, "y": y, "speed": speed},
-            "position": self._position(),
+            **self._position_fields(),
             "safety_interventions": interventions,
         }
         result.update(self.speed_notes(moves_before))
@@ -1020,13 +1047,13 @@ class RobotToolbox:
         interventions = self._guarded(lambda: self.enforcer.rotate(angle_rad=angle, speed=speed))
         return {
             "status": "rotated",
-            "heading_rad": float(self.enforcer.get_orientation()),
+            "heading_rad": self._heading(),
             "safety_interventions": interventions,
         }
 
     def _stop(self, args: dict[str, Any]) -> dict[str, Any]:
         self.enforcer.stop()
-        return {"status": "stopped", "position": self._position()}
+        return {"status": "stopped", **self._position_fields()}
 
     def _rule_planner_text(self, task: str) -> str:
         """Rewrite a task so the rule planner reads the coordinates it holds."""
@@ -1287,7 +1314,10 @@ class RobotToolbox:
                     "straight-line time would be wrong."
                 ),
             }
-        here = self._position()
+        fields = self._position_fields()
+        here = fields["position"]
+        if here is None:
+            return {"estimated_seconds": None, "note": f"No estimate. {fields['position_note']}"}
         start = (here["x"], here["y"])
         rows = []
         total = 0.0
@@ -1416,7 +1446,7 @@ class RobotToolbox:
             "steps_completed": result.steps_completed,
             "steps_total": len(plan["steps"]),
             "plan": plan["steps"],
-            "position": self._position(),
+            **self._position_fields(),
             "safety_interventions": self.enforcer.interventions[i_before:],
         }
         outcome.update(self.speed_notes(moves_before))
