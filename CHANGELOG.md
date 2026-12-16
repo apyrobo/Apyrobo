@@ -530,6 +530,9 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- The LLM planner's telemetry block (`TelemetryContextProvider`) gives the
+  robot's battery level and number of errors when the adapter reports them. The
+  battery was always left out.
 - `apyrobo dashboard` no longer shows a green "No safety events" when nothing
   reports to it: its empty panels say which moves the page does not see. It also
   shows the battery when the adapter reports one; it was always blank.
