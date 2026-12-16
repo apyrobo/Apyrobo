@@ -38,6 +38,7 @@ install torch from the CPU index first, then the extra:
 """
 from __future__ import annotations
 
+import sys
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -52,6 +53,18 @@ STEPS = 15
 # Keep-out rectangle across the path the checkpoint takes from START: in our
 # runs it heads up and to the right and crosses x 3.2 to 3.8 near y 1.5.
 NO_GO_ZONE = {"name": "workcell", "x_min": 3.2, "x_max": 3.8, "y_min": 0.8, "y_max": 2.2}
+
+INSTALL_HINT = """\
+This example needs LeRobot, which a plain 'pip install apyrobo' does not
+include. It needs Python 3.12 or newer (this is Python {}.{}); on an older
+Python the [lerobot] extra installs nothing. On a CPU-only machine, from a
+clone of the repo:
+
+    pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+    pip install -e ".[lerobot]"
+
+To see a policy go through the same checks without it, run
+examples/04_learned_policy_safety.py.""".format(*sys.version_info[:2])
 
 
 # ── Loading the checkpoint ─────────────────────────────────────────────
@@ -77,8 +90,13 @@ class CheckpointPolicy:
 
 def load_checkpoint(repo: str = REPO) -> CheckpointPolicy:
     """Download (first run only) and load the checkpoint on CPU."""
-    from lerobot.policies.factory import make_pre_post_processors
-    from lerobot.policies.vqbet.modeling_vqbet import VQBeTPolicy
+    try:
+        from lerobot.policies.factory import make_pre_post_processors
+        from lerobot.policies.vqbet.modeling_vqbet import VQBeTPolicy
+    except ModuleNotFoundError as exc:
+        if exc.name != "lerobot":       # installed but broken: show the real error
+            raise
+        sys.exit(INSTALL_HINT)
 
     policy = VQBeTPolicy.from_pretrained(repo)
     policy.eval()
