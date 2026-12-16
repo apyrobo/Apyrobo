@@ -530,6 +530,9 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo listen` and `apyrobo voice --listen` say what to install or check when
+  the PortAudio library or a microphone is missing, instead of ending in a
+  traceback.
 - `Agent` plans a delivery that names only its drop-off ("deliver the package to
   (5, 1)") from where the robot is, as `apyrobo mcp` does. A delivery whose only
   place is, or may be, the pick-up ("pick up the package at (1, 2)") is refused;

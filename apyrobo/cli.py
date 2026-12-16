@@ -1698,8 +1698,9 @@ _VOICE_MODULES = {"numpy", "sounddevice", "whisper", "openai"}
 def _voice_listen_failed(exc: Exception, adapter: str, command: str) -> None:
     """One error line and exit 1 when a voice adapter cannot listen here.
 
-    Re-raises anything that is not a missing voice package or piper's
-    speech-output-only refusal, so real bugs still show their traceback.
+    Re-raises anything that is not a missing voice package, a missing PortAudio
+    library, a microphone that cannot be opened or piper's speech-output-only
+    refusal, so real bugs still show their traceback.
     """
     mock_hint = f"Or try it without a microphone: apyrobo {command} --adapter mock"
     if isinstance(exc, ImportError) and (exc.name or "").split(".")[0] in _VOICE_MODULES:
@@ -1715,6 +1716,23 @@ def _voice_listen_failed(exc: Exception, adapter: str, command: str) -> None:
         print(
             "Error: the piper adapter only speaks; it cannot listen.\n"
             "Use --adapter whisper or --adapter openai to listen.\n" + mock_hint,
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    # sounddevice raises a plain OSError on import without the system library.
+    if isinstance(exc, OSError) and "PortAudio library not found" in str(exc):
+        print(
+            f"Error: the {adapter} voice adapter records with PortAudio, a system "
+            "library that is not installed.\n"
+            "On Debian or Ubuntu: sudo apt install libportaudio2\n" + mock_hint,
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    portaudio_error = getattr(sys.modules.get("sounddevice"), "PortAudioError", None)
+    if portaudio_error is not None and isinstance(exc, portaudio_error):
+        print(
+            f"Error: could not record from a microphone ({exc}).\n"
+            "Check that one is connected and is the default input device.\n" + mock_hint,
             file=sys.stderr,
         )
         sys.exit(1)
@@ -1753,7 +1771,7 @@ def cmd_listen(args: argparse.Namespace) -> None:
 
     try:
         text = adapter.listen()
-    except (ImportError, NotImplementedError) as exc:
+    except Exception as exc:
         _voice_listen_failed(exc, adapter_name, "listen")
     if not text:
         print("(no speech detected)")
@@ -1821,7 +1839,7 @@ def cmd_voice(args: argparse.Namespace) -> None:
                 on_result=on_result,
                 robot_uri=args.robot,
             )
-        except ImportError as exc:
+        except Exception as exc:
             _voice_listen_failed(exc, args.adapter, "voice --listen")
         print("-" * 50)
         print(f"Completed {len(turns)} turn(s)")
