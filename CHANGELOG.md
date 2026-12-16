@@ -18,13 +18,19 @@ Each line links the docs that back it.
   drive a robot through a safety policy outside the model (speed limits,
   no-go zones, allowed areas). It runs on `mock://` with no ROS.
   [Try it in a minute](docs/mcp.md#try-it-in-a-minute).
+  In a policy file, zones and allowed areas can be polygons as well as
+  rectangles. [Options](docs/mcp.md#options).
 - `apyrobo mcp config <client>` prints the setup for ten clients: Claude
   Desktop, Claude Code, Cursor, VS Code, Codex CLI, Gemini CLI, Antigravity
   CLI, Cline, Windsurf (Cascade) and Zed. [Let apyrobo print the snippet](docs/mcp.md#let-apyrobo-print-the-snippet).
+  For Claude Desktop there is also a one-click bundle you can build from the
+  repo. [Build and check](packaging/mcpb/README.md#build-and-check).
 - `apyrobo mcp selftest` shows what your limits do on `mock://` before you
   touch a client config. [Check your limits first](docs/mcp.md#check-your-limits-first).
 - A refused move carries a code and the limit that tripped, next to the
-  sentence the model reads. [Refusal codes](docs/mcp.md#refusal-codes).
+  sentence the model reads. A second `apyrobo mcp` on the same robot URI and
+  machine is refused motion with `robot_in_use`.
+  [Refusal codes](docs/mcp.md#refusal-codes).
 - `plan_task` checks a plan without moving and estimates how long its drives
   take (not on `ros2://`, where Nav2 picks the route).
   [How long a plan would take](docs/mcp.md#how-long-a-plan-would-take).
@@ -34,11 +40,16 @@ Each line links the docs that back it.
 - `--max-move-seconds N` stops a move that runs too long, and a `stop` call
   or an MCP cancel reaches a running move.
   [When the client goes away](docs/mcp.md#when-the-client-goes-away).
+- `--check-zones-during-move` stops a robot that enters a no-go zone or leaves
+  the allowed areas while it drives. It reads the position the robot reports,
+  not sensors, every 2 s unless `--watchdog-interval` says otherwise, and is
+  off by default.
+  [Check the drive, not only the plan](docs/mcp.md#check-the-drive-not-only-the-plan).
 - `--audit-log PATH` writes one JSON line per motion decision, synced to disk
   before the server goes on. [Keep an audit log](docs/mcp.md#keep-an-audit-log).
-- One server per robot: a second `apyrobo mcp` on the same robot URI and
-  machine is refused motion with `robot_in_use`.
-  [Refusal codes](docs/mcp.md#refusal-codes).
+  Each line carries the hash of the line before it, and `apyrobo mcp audit
+  verify` finds where the chain breaks. It has no key, so whoever can write the
+  file can rewrite it whole. [Check the log](docs/mcp.md#check-the-log).
 - Behaviour changes for library code: `Robot.move` refuses `speed=0` (pass
   `None` for the default); `navigate_to` needs `x` and `y`; an unknown policy
   name raises instead of falling back to `default`; the rule planner refuses

@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 CHANGELOG = ROOT / "CHANGELOG.md"
 LINK = re.compile(r"\]\(([^)#\s]+)#([^)\s]+)\)")
@@ -68,3 +70,34 @@ def test_client_count_matches_mcp_config():
     m = re.search(r"for (\w+) clients", bullet)
     assert m, "the mcp config highlight no longer says how many clients"
     assert NUMBERS[m.group(1)] == len(CLIENTS)
+
+
+@pytest.mark.parametrize(
+    "feature, caveat, link",
+    [
+        ("polygons", "In a policy file", "docs/mcp.md#options"),
+        (
+            "--check-zones-during-move",
+            "not sensors",
+            "docs/mcp.md#check-the-drive-not-only-the-plan",
+        ),
+        ("apyrobo mcp audit verify", "It has no key", "docs/mcp.md#check-the-log"),
+        ("one-click bundle", "build from the repo", "packaging/mcpb/README.md#build-and-check"),
+    ],
+)
+def test_newest_safety_features_are_listed_with_their_limits(feature, caveat, link):
+    [bullet] = [b for b in _bullets(_highlights()) if feature in " ".join(b.split())]
+    text = " ".join(bullet.split())
+    assert caveat in text
+    assert f"]({link})" in text
+
+
+def test_drive_time_highlight_matches_the_default_interval():
+    from apyrobo.safety.enforcer import SafetyPolicy
+
+    policy = SafetyPolicy()
+    assert policy.check_zones_during_move is False
+    [bullet] = [b for b in _bullets(_highlights()) if "--check-zones-during-move" in b]
+    text = " ".join(bullet.split())
+    assert f"every {policy.watchdog_interval:g} s unless `--watchdog-interval`" in text
+    assert "off by default" in text
