@@ -569,7 +569,9 @@ a number it would read in part, such as `0x10`, `1.5.2` or `2:30` (`(0x10, 1)`
 used to drive to (10, 1)), a coordinate with a digit or an arithmetic sign next
 to it, such as `(1 000, 2)`, `(3+1, 3)` or `(3*2, 3)` (`(3+1, 3)` used to drive
 to (1, 3); write each coordinate as one plain number),
-three or more numbers for one target such as `(1, 2, 3)`, and a speed it cannot
+three or more numbers for one target such as `(1, 2, 3)`,
+a place in a unit other than metres, such as `(200, 300) cm` (it used to drive
+to 200 m, 300 m), and a speed it cannot
 use: written with a decimal comma (`0,2`), in a unit other than those above
 (`knots`, `m/h`, `in/s`, `mps`, `fps`), in a wording other than the ones above (`at most 0.2 m/s`,
 `max 3 km/h`,
