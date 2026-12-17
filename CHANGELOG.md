@@ -544,6 +544,9 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- The rule planner refuses a delivery that names its drop-off first ("deliver
+  the package to (5, 1) from (1, 1)"). It used to drive it the wrong way round
+  and report completed.
 - `vda5050://` refuses a move at once while the MQTT broker is away, instead of
   waiting out the order timeout, and a stop that could not go out is logged and
   sent once the broker and the AGV are back. `get_health()` reports both.
