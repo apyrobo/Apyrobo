@@ -19,8 +19,14 @@ FROM ros:humble-ros-base
 # /cmd_vel) — exactly the interface ROS2Adapter speaks. See the integration
 # Dockerfile for why rclpy / tf-transformations are apt-pinned explicitly.
 # Retry apt downloads: a short Ubuntu archive or packages.ros.org outage
-# should not fail the image build before any test runs.
-RUN apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 update \
+# should not fail the image build before any test runs. Acquire::Retries asks
+# for the same file again, which does not help while the Ubuntu mirror is
+# mid-sync ("File has unexpected size", or a 404 for a package the index still
+# lists). So the update and the install are tried again together, after a pause,
+# up to 4 times.
+RUN for pause in 30 60 120 0; do \
+    rm -rf /var/lib/apt/lists/*; \
+    apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 update \
     && apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 \
     install -y --no-install-recommends \
     ros-humble-rclpy \
@@ -33,7 +39,12 @@ RUN apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 update \
     ros-humble-nav2-bringup \
     ros-humble-slam-toolbox \
     python3-pip \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && exit 0; \
+    if [ "$pause" = 0 ]; then echo "apt-get failed 4 times, giving up"; exit 1; fi; \
+    echo "apt-get failed, trying again in ${pause}s"; \
+    sleep "$pause"; \
+    done
 
 WORKDIR /app
 
