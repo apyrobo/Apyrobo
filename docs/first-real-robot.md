@@ -154,6 +154,15 @@ into open floor, and then send one target inside a no-go zone and check that it
 is refused and the robot stays still. Compare where the robot ends up with where
 you sent it. If they disagree, fix that before you widen anything.
 
+At a very low speed limit the robot may turn, stand still for a while and then
+start again before it drives, and Nav2 logs `Failed to make progress`. That is
+Nav2's progress checker, which by default wants 0.5 m of movement within 10 s,
+not a refusal by `apyrobo`. The limit slows turning too, so a half turn can use up
+most of those 10 s. In Gazebo, with a TurtleBot3 burger, DWB and moves of 0.8 m
+that began with a half turn, it happened in 10 of 10 moves at 0.1 m/s, 1 of 10 at
+0.15 m/s and none of 10 at 0.22 m/s. Every move still arrived. Stay clear of a
+robot that is standing still during a move, or call `stop` to end the move.
+
 ### Measure your stop
 
 Before the robot drives anywhere near a zone or a person, measure how far it
