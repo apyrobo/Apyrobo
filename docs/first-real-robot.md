@@ -232,7 +232,10 @@ example `export ROS_DOMAIN_ID=30`. A non-interactive ssh shell may skip
 The server stops the robot when its client goes away, tested on `mock://`, a
 slow test adapter and a Nav2 goal in Gazebo, not yet on hardware. A dead network link is not seen
 until TCP gives up, so set `ClientAliveInterval` and `ClientAliveCountMax` in the
-robot's `sshd_config` to bound the wait.
+robot's `sshd_config` to bound the wait. If the server itself is killed or
+freezes during a move, nothing sends the stop and Nav2 drives on to the goal
+([what we saw](mcp.md#when-the-server-itself-dies)), so keep the e-stop within
+reach.
 
 ## 6. Add a keepout filter for anywhere the robot must never enter
 
