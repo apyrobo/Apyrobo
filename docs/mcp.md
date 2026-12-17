@@ -381,6 +381,25 @@ Pick `N` longer than your longest expected move. This is tested on `mock://`
 and a slow test adapter, not on `ros2://` or hardware. `apyrobo mcp config`
 carries the flag into the config it prints, on either side of `config`.
 
+#### When the server itself dies
+
+All of this runs inside the server. If the server is killed outright (`SIGKILL`,
+which is also what the system does when memory runs out) or freezes during a move,
+it sends no stop, and on `ros2://` Nav2 drives on to the goal. We saw that in
+Gazebo with Nav2 on ROS 2 Humble every time: 4 servers killed with `SIGKILL` and 3
+frozen with `SIGSTOP` while the robot was driving. The robot kept its speed until
+it arrived, so a longer move means a longer drive.
+`--max-move-seconds` and `--check-zones-during-move` end with the server too.
+
+Do not count on a second `apyrobo mcp` to stop that move. On `ros2://` its
+`stop` cancels only a goal it sent itself, so it answered `stopped` and the robot
+drove on, 3 times out of 3. What is left is what runs outside the server: the
+robot's own e-stop, and in Nav2 a
+[keepout filter](first-real-robot.md#6-add-a-keepout-filter-for-anywhere-the-robot-must-never-enter)
+and [collision_monitor](first-real-robot.md#7-put-collision_monitor-between-nav2-and-the-base).
+Neither of the two in Nav2 ends the move. With `--audit-log`, such a move is left
+as a `started` line with no outcome (see [Check the log](#check-the-log)).
+
 ### Stopping a move
 
 The server reads its input while a move runs, so two things reach the robot
