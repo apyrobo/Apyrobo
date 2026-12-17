@@ -67,6 +67,9 @@ Each line links the docs that back it.
   planner read an exact name too ("go to the kitchen") and refuse an unknown
   one, listing the names they know.
   [Name the places](docs/mcp.md#name-the-places).
+- `apyrobo dashboard --audit-log PATH` shows the newest motion decisions a
+  running `apyrobo mcp` wrote to its audit log.
+  [Keep an audit log](docs/mcp.md#keep-an-audit-log).
 - A `vda5050://` URI can name the broker, the manufacturer and the map
   (`vda5050://AGV-0042?broker=10.0.0.5:1883&manufacturer=mir`), so `apyrobo mcp`
   can reach an AGV whose broker is not on localhost. Brokers that need a login or

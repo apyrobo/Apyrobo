@@ -877,6 +877,10 @@ not.
 `apyrobo mcp config <client> --audit-log PATH` puts the flag in the generated
 config.
 
+To watch the log in a browser, run `apyrobo dashboard --audit-log PATH` (needs
+`apyrobo[dashboard]`): its Safety Events panel shows the newest 20 decisions and
+only reads the file.
+
 #### Check the log
 
 Each line ends with `prev`, the SHA-256 of the line before it in the same file
