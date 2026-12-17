@@ -2090,7 +2090,8 @@ def cmd_mcp(args: argparse.Namespace) -> None:
             for signum in watched:
                 signal.signal(signum, signal.SIG_IGN)
         with contextlib.suppress(Exception):
-            server.toolbox.enforcer.stop()
+            # Not stop(): on ros2:// that also ends a goal someone else sent.
+            server.toolbox.enforcer.cancel()
         server.join_halt()
         _shutdown_ros2()
     if server.reader_running():
