@@ -719,6 +719,10 @@ For a starting point, copy a commented policy from
 with stairs, home with known rooms), edit the zones for your map, and check it with
 `apyrobo mcp selftest --policy-file your_policy.yaml`.
 
+Write each key once. A file with a key written twice, such as a second
+`no_go_zones:` block, is refused with a message naming the key: YAML and JSON
+readers keep only the last one, so the zones of the first block would be gone.
+
 ### Deny by default with allowed areas
 
 A no-go zone only covers the places you remembered. With at least one allowed
