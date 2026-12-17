@@ -13,8 +13,9 @@ python demo.py --fleet-size 100  # any fleet size, one 1 km² sector each
 ```
 
 **What you'll see:** All 10 drones launch simultaneously. Each claims a 1 km² sector,
-navigates, and reports back. Anomalies (thermal hotspots, debris) stream in as sectors
-complete. On mock:// each sector takes about a millisecond, so the timings show
+flies to its centre, and reports back. A sector counts as covered only when its drone got
+there. Anomalies (thermal hotspots, debris) stream in as sectors complete; the demo makes
+them up at random, no sensor is read. On mock:// each sector takes about a millisecond, so the timings show
 dispatch overhead, not flight time.
 
 **Key APYROBO APIs used:**
