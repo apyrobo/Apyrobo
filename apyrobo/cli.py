@@ -3168,12 +3168,16 @@ def cmd_dashboard(args: argparse.Namespace) -> None:
         sys.exit(1)
 
     from apyrobo.dashboard import RobotDashboard
-    dash = RobotDashboard(robot, robot_uri=robot_uri)
+    audit_log: str | None = getattr(args, "audit_log", None)
+    dash = RobotDashboard(robot, robot_uri=robot_uri, audit_log=audit_log)
     app = dash.create_fastapi_app()
 
     print(f"Dashboard starting on http://{host}:{port}")
     if host not in _LOOPBACK_HOSTS:
-        _warn_open_host(host, port, "see the robot's status and safety events")
+        seen = "see the robot's status and safety events"
+        if audit_log is not None:
+            seen = "see the robot's status, safety events and audit log"
+        _warn_open_host(host, port, seen)
     print("  Press Ctrl+C to stop\n")
     uvicorn.run(app, host=host, port=port, log_level="warning")
 
@@ -3852,6 +3856,10 @@ def main() -> None:
                         help="Address to listen on (default: 127.0.0.1, this "
                              "machine only). The dashboard has no login; "
                              "0.0.0.0 lets anyone on the network see it")
+    p_dash.add_argument("--audit-log", default=None, metavar="PATH",
+                        help="Show the newest motion decisions from the file a "
+                             "running 'apyrobo mcp --audit-log PATH' writes; "
+                             "the file is only read")
 
     # init — project scaffold
     p_init = sub.add_parser(
