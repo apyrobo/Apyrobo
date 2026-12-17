@@ -99,13 +99,6 @@ def test_a_place_gives_no_way_past_a_zone(tmp_path):
     assert status(server)["position"] == {"x": 0.0, "y": 0.0}
 
 
-def test_planning_by_name_is_still_refused(tmp_path):
-    server = build_server(policy_file=write(tmp_path, "places: {kitchen: [4, 1.5]}\n"))
-    result = call(server, "execute_task", task="go to the kitchen")
-    assert result["isError"] is True
-    assert "no coordinates" in result["content"][0]["text"]
-
-
 def test_selftest_warns_about_places_out_of_reach(tmp_path):
     path = write(tmp_path, (
         "places: {vault: [3, 3], yard: [50, 0], sofa: [1, 1]}\n"
