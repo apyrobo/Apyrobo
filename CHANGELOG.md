@@ -546,6 +546,8 @@ Each line links the docs that back it.
 ### Fixed
 - `apyrobo mcp selftest` prints `skip`, not `PASS`, for a check the policy
   leaves no room to try, and counts only the checks that ran.
+- The rule planner refuses a place given in a unit other than metres ("go to
+  (200, 300) cm"). It used to drive to 200 m, 300 m.
 - The rule planner refuses a delivery that names its drop-off first ("deliver
   the package to (5, 1) from (1, 1)"). It used to drive it the wrong way round
   and report completed.
