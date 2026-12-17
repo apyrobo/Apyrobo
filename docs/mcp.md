@@ -481,7 +481,9 @@ A pass only says the limits you wrote down hold. So the report also warns about
 what your policy leaves unset: no no-go zones, no allowed area, the built-in
 speed limits, and `--confirm-moves` off (pass that flag to `selftest` too if you run the server
 with it). The warnings do not change the exit code. They cannot cover what is
-missing from your map: a zone you never wrote down looks like free space.
+missing from your map: a zone you never wrote down looks like free space. A
+[named place](#name-the-places) inside a no-go zone or outside the allowed
+areas gets a warning too.
 
 ## Tools
 
@@ -677,7 +679,7 @@ Nothing here covers arms (joint, force or gripper limits).
 | --- | --- | --- |
 | `--robot URI` | `mock://turtlebot4` | Any APYROBO robot URI (`ros2://…`, `gazebo://…`, `mujoco://…`, `vda5050://…`). An adapter that has to connect first, such as `vda5050://`, is connected when the server starts; if that fails, the server exits with the reason. `vda5050://SERIAL` needs `pip install 'apyrobo[vda5050]'`, and here it only reaches a broker on `localhost:1883` and an AGV whose manufacturer is `apyrobo`: the URI has no place for either yet. `mujoco://` needs `apyrobo[mujoco]`. `apyrobo mcp --robot URI config <client>` adds either extra to the uvx command for you |
 | `--policy` | the policy file's `base`, else `default` | Base policy: `default` (1.5 m/s) or `strict` (0.5 m/s); the flag wins over the file's `base` |
-| `--policy-file PATH` | none | JSON or YAML policy (`name`, `base`, `max_speed`, `max_angular_speed`, `no_go_zones`, `allowed_areas`, `check_zones_during_move`, `watchdog_interval`); a no-go zone is a rectangle (`x_min`, `y_min`, `x_max`, `y_max`) or a polygon (`points: [[x, y], ...]`, 3 or more corners in order, not crossing itself), and so is an allowed area; flags on the command line override it |
+| `--policy-file PATH` | none | JSON or YAML policy (`name`, `base`, `max_speed`, `max_angular_speed`, `no_go_zones`, `allowed_areas`, `check_zones_during_move`, `watchdog_interval`, `places`); a no-go zone is a rectangle (`x_min`, `y_min`, `x_max`, `y_max`) or a polygon (`points: [[x, y], ...]`, 3 or more corners in order, not crossing itself), and so is an allowed area; `places` names spots for the agent (see [Name the places](#name-the-places)); flags on the command line override it |
 | `--max-speed M_S` | from policy | Override the speed limit |
 | `--no-go X_MIN,Y_MIN,X_MAX,Y_MAX` | none | Add a rectangular no-go zone in metres; repeat for more |
 | `--allow-area X_MIN,Y_MIN,X_MAX,Y_MAX` | none | Add a rectangle move targets may be in; with any set, a target outside all of them is refused; repeat for more |
@@ -723,6 +725,32 @@ allowed_areas:
 ```bash
 apyrobo mcp --max-speed 0.5 --allow-area 0,0,10,6 --no-go 2,2,4,4
 ```
+
+### Name the places
+
+A policy file can name the spots you send the robot to, as `[x, y]` in metres in
+the same frame as the zones:
+
+```yaml
+places:
+  kitchen: [4.0, 1.5]
+  dock 3: [5.0, 1.0]
+```
+
+`robot_status` then lists them under `places`, and the server's `instructions`
+name the first ten, so an agent asked to go to the kitchen can call
+`move_to(4.0, 1.5)`. You write the file; no tool changes it. Without the key,
+nothing changes.
+
+A name is not a permission: a move to a place goes through the same checks as
+any other, and `selftest` warns about a place inside a no-go zone or outside the
+allowed areas. The model still picks the coordinates it sends, and nothing
+checks that they are the ones you named; `--confirm-moves` shows them to you
+first. `plan_task` and `execute_task` with the rule planner do not read the
+names: "go to the kitchen" is still refused there.
+
+The server does not start when a place is not two finite numbers, a name is
+empty, or two names differ only in upper or lower case or spaces.
 
 ### Confirm every move
 

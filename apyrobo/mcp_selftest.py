@@ -15,7 +15,8 @@ user can see their limits hold before touching any client config:
 * with ``--audit-log PATH``, the server could open that file for append.
   Nothing is written to it.
 
-It then warns about what the policy leaves unset, without changing the exit
+It then warns about named places the robot may not drive to, and about what
+the policy leaves unset, without changing the exit
 code: a passing run only says the limits you wrote down hold.
 
 It only ever drives ``mock://``. Any other robot is refused before anything
@@ -32,7 +33,7 @@ import math
 import os
 import shlex
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, TextIO
 
@@ -431,6 +432,27 @@ def _check_audit_log(path: str) -> Check:
     return Check(True, name, f"{path} can be opened for append; nothing was written to it")
 
 
+def place_warnings(policy: Any, places: Mapping[str, tuple[float, float]]) -> list[str]:
+    """Named places the policy will not let the robot drive to."""
+    warnings = []
+    for name, (x, y) in places.items():
+        zone = next(
+            (
+                _zone_label(z, i) for i, z in enumerate(policy.collision_zones)
+                if _in_zone(x, y, z)
+            ),
+            None,
+        )
+        if zone is not None:
+            why = f"is inside no-go zone {zone}"
+        elif not _allowed(x, y, (), policy.allowed_areas):
+            why = "is outside every allowed area"
+        else:
+            continue
+        warnings.append(f"place {name} ({x:g}, {y:g}) {why}, so a move there is refused")
+    return warnings
+
+
 def policy_warnings(policy: Any, confirm_moves: bool) -> list[str]:
     """What the policy leaves unset. These never change the exit code."""
     from apyrobo.safety.enforcer import DEFAULT_POLICY
@@ -476,6 +498,7 @@ def _write_report(
     out: TextIO,
     max_move_seconds: float | None = None,
     watchdog_interval: float | None = None,
+    places: Mapping[str, tuple[float, float]] | None = None,
 ) -> None:
     print(
         f"apyrobo mcp selftest: robot={robot} policy={policy.name} "
@@ -484,7 +507,7 @@ def _write_report(
     )
     for check in checks:
         print(f"{'PASS' if check.ok else 'FAIL'}  {check.name}: {check.detail}", file=out)
-    for warning in policy_warnings(policy, confirm_moves):
+    for warning in place_warnings(policy, places or {}) + policy_warnings(policy, confirm_moves):
         print(f"warn  {warning}", file=out)
     print(
         "note  only the zones you set were tested; this cannot know what is missing "
@@ -677,7 +700,8 @@ def main(
         getattr(args, "confirm_moves", False) or getattr(args, "st_confirm_moves", False)
     )
     _write_report(
-        checks, robot, enforcer.policy, confirm_moves, out, max_move_seconds, watchdog_interval
+        checks, robot, enforcer.policy, confirm_moves, out, max_move_seconds, watchdog_interval,
+        server.toolbox.places,
     )
     if not all(c.ok for c in checks):
         return 1
