@@ -544,6 +544,9 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- A policy file with a key written twice is refused, naming the key. A second
+  `no_go_zones:` block used to replace the first without a word, so the zones
+  of the first were not enforced.
 - `apyrobo mcp selftest` prints `skip`, not `PASS`, for a check the policy
   leaves no room to try, and counts only the checks that ran.
 - The rule planner refuses a place given in a unit other than metres ("go to
