@@ -544,6 +544,10 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- The rule planner runs a built-in skill only when the task asks for it by
+  name ("pick the cup", "place_object"). "drop the object" used to pick, and
+  "pick the box at (1, 1)" used to close the gripper without driving there;
+  both are refused now.
 - A policy file with a key written twice is refused, naming the key. A second
   `no_go_zones:` block used to replace the first without a word, so the zones
   of the first were not enforced.
