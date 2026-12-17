@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 sys.path.insert(0, __file__.rsplit("/demos/", 1)[0])  # repo root when cloned
 
 from apyrobo import Agent, MockAdapter, Robot, SkillExecutor
+from apyrobo.core.schemas import TaskStatus
 
 # Recording pace: seconds between visible steps so demo videos play at a
 # watchable speed (set by demos/*/record.sh; 0 = full speed). Paced time is
@@ -41,7 +42,6 @@ def _pace() -> None:
 # ---------------------------------------------------------------------------
 NUM_DRONES = 10         # default fleet size; change it with --fleet-size
 GRID_COLUMNS = 5        # sectors per row of the survey grid
-SURVEY_SPEED = 0.8      # m/s (within safe speed envelope)
 SECTOR_SIZE_M = 1000    # metres per sector side
 
 # ---------------------------------------------------------------------------
@@ -55,6 +55,7 @@ class SurveyResult:
     anomalies: list[str]
     duration_s: float
     coverage_pct: float = field(default=100.0)
+    error: str | None = None  # why the drone did not reach its sector
 
 
 def sector_to_coords(col: int, row: int) -> tuple[float, float]:
@@ -62,17 +63,28 @@ def sector_to_coords(col: int, row: int) -> tuple[float, float]:
 
 
 def survey_sector(drone_id: str, col: int, row: int, agent: Agent) -> SurveyResult:
-    """Plan and execute a survey mission for one grid sector."""
+    """Fly one drone to the centre of its sector and report what it saw there."""
     adapter = MockAdapter(drone_id)
     robot = Robot(f"mock://{drone_id}", adapter)
     executor = SkillExecutor(robot)
 
     cx, cy = sector_to_coords(col, row)
-    task = f"navigate_to and survey sector ({col},{row}) at position ({cx:.0f},{cy:.0f})"
+    task = f"go to ({cx:.0f}, {cy:.0f})"
     t0 = time.monotonic()
     plan = agent.plan(task, robot)
-    executor.execute_graph(plan)
+    outcome = executor.execute_graph(plan)
     duration = time.monotonic() - t0
+
+    # A task the planner refuses is an empty plan, and running an empty plan
+    # reports completed, so check that there was a step to run.
+    error = None
+    if len(plan) == 0:
+        error = "the planner refused the task"
+    elif outcome.status is not TaskStatus.COMPLETED:
+        error = outcome.error or f"task {outcome.status.value}"
+    if error:
+        return SurveyResult(drone_id=drone_id, sector=(col, row), anomalies=[],
+                            duration_s=duration, coverage_pct=0.0, error=error)
 
     # Simulate occasional anomaly detection (thermal hotspot, debris)
     anomalies: list[str] = []
@@ -131,7 +143,10 @@ def main(argv: list[str] | None = None) -> None:
         }
         for future in as_completed(futures):
             r = future.result()
-            status = "⚠ anomaly" if r.anomalies else "✓ clear"
+            if r.error:
+                status = f"✗ not surveyed: {r.error}"
+            else:
+                status = "⚠ anomaly" if r.anomalies else "✓ clear"
             print(f"  [{r.drone_id}] sector {r.sector} → {status}  ({r.duration_s*1000:.0f} ms)")
             results.append(r)
             _pace()
@@ -139,6 +154,7 @@ def main(argv: list[str] | None = None) -> None:
     fleet_duration = time.monotonic() - t_fleet_start - _PACED_S
     single_drone_estimate = sum(r.duration_s for r in results)
 
+    covered = sum(1 for r in results if not r.error)
     anomaly_count = sum(len(r.anomalies) for r in results)
     print("\n" + "=" * 60)
     print(f"  Survey complete in {fleet_duration*1000:.0f} ms wall-clock time")
@@ -147,7 +163,7 @@ def main(argv: list[str] | None = None) -> None:
         # (i.e. real flights, not instant mocks).
         print(f"  Sequential equivalent: {single_drone_estimate*1000:.0f} ms  "
               f"(fleet is {single_drone_estimate/fleet_duration:.1f}× faster)")
-    print(f"  Sectors covered: {len(results)}/{num_drones}  "
+    print(f"  Sectors covered: {covered}/{num_drones}  "
           f"({sum(r.coverage_pct for r in results)/len(results):.0f}% avg coverage)")
     print(f"  Anomalies detected: {anomaly_count}")
     if anomaly_count:
@@ -163,6 +179,8 @@ def main(argv: list[str] | None = None) -> None:
     print("    (only `apyrobo policy check` reads it; it does not limit a drone)")
     print("  • Scale up: `python demo.py --fleet-size 100`")
     print()
+    if covered < num_drones:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

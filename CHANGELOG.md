@@ -544,6 +544,12 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- The natural-language safety demo drives each task to its own place at the
+  speed it checked. It used to drive every task at 0.5 m/s, above its own
+  0.3 m/s rule, and it now counts the accuracy it prints.
+- The drone survey demo flies its drones. Its tasks were refused, and it
+  printed 100% coverage while nothing moved; a sector now counts as covered
+  only when its drone got there.
 - The rule planner runs a built-in skill only when the task asks for it by
   name ("pick the cup", "place_object"). "drop the object" used to pick, and
   "pick the box at (1, 1)" used to close the gripper without driving there;
