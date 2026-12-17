@@ -190,15 +190,22 @@ class _PahoTransport:
                 "pip install 'apyrobo[vda5050]'"
             )
         self.on_message: Callable[[str, str], None] | None = None
+        #: Runs each time the broker has accepted a connection.
+        self.on_connected: Callable[[], None] | None = None
+        #: False once the broker is gone, until paho has reconnected by itself.
+        self.connected = True
         self._client = _paho.Client(
             callback_api_version=_paho.CallbackAPIVersion.VERSION2,
             client_id=f"apyrobo-master-{uuid.uuid4().hex[:8]}",
         )
         self._client.on_message = self._dispatch
-        self._client.on_connect = self._resubscribe
+        self._client.on_connect = self._on_connect
+        self._client.on_disconnect = self._on_disconnect
+        # paho waits up to 120 s between tries by default; a stop may be waiting.
+        self._client.reconnect_delay_set(min_delay=1, max_delay=5)
         self._topics: list[str] = []
 
-    def _resubscribe(
+    def _on_connect(
         self, client: Any, _userdata: Any, _flags: Any, reason_code: Any,
         _properties: Any,
     ) -> None:
@@ -208,12 +215,23 @@ class _PahoTransport:
             return
         for topic in list(self._topics):
             client.subscribe(topic)
+        self.connected = True
+        if self.on_connected is not None:
+            self.on_connected()
+
+    def _on_disconnect(
+        self, _client: Any, _userdata: Any, _flags: Any, reason_code: Any,
+        _properties: Any,
+    ) -> None:
+        self.connected = False
+        logger.warning("Vda5050Adapter: MQTT connection ended: %s", reason_code)
 
     def _dispatch(self, _client: Any, _userdata: Any, msg: Any) -> None:
         if self.on_message is not None:
             self.on_message(msg.topic, msg.payload.decode("utf-8", "replace"))
 
     def connect(self, host: str, port: int) -> None:
+        self.connected = True
         self._client.connect(host, port)
         self._client.loop_start()
 
@@ -227,7 +245,9 @@ class _PahoTransport:
         self._client.subscribe(topic)
 
     def publish(self, topic: str, payload: str) -> None:
-        self._client.publish(topic, payload, qos=0)
+        info = self._client.publish(topic, payload, qos=0)
+        if info.rc != 0:  # paho drops a QoS 0 message it cannot send
+            raise ConnectionError(f"MQTT publish failed (paho code {int(info.rc)})")
 
 
 # ---------------------------------------------------------------------------
@@ -296,6 +316,13 @@ class Vda5050Adapter(CapabilityAdapter):
         self._order_error: str | None = None
         self._order_stopped = False
         self._stops = 0  # stop() calls so far, see move()
+        # True while a cancelOrder could not be sent; see _cancel_order().
+        self._cancel_owed = False
+        # True once that one is sent, until the AGV is heard again: it may come
+        # back to the broker later than we do and miss it.
+        self._cancel_unheard = False
+        # Reentrant: a transport may hand us the AGV's answer inside publish().
+        self._cancel_lock = threading.RLock()
 
         logger.info(
             "Vda5050Adapter created for %s (broker=%s, topic=%s)",
@@ -315,6 +342,7 @@ class Vda5050Adapter(CapabilityAdapter):
             if self._position is None:
                 self._position_answered.clear()
         self._transport.on_message = self._on_message
+        self._transport.on_connected = self._send_owed_cancel
         self._transport.connect(host or "localhost", int(port or 1883))
         for sub in ("state", "factsheet"):
             self._transport.subscribe(f"{self._base_topic}/{sub}")
@@ -348,6 +376,7 @@ class Vda5050Adapter(CapabilityAdapter):
             return
         suffix = topic.rsplit("/", 1)[-1]
         if suffix == "state":
+            self._send_owed_cancel(agv_listens=True)
             self._handle_state(data)
         elif suffix == "connection":
             self._agv_online = data.get("connectionState") == "ONLINE"
@@ -463,6 +492,18 @@ class Vda5050Adapter(CapabilityAdapter):
             "manufacturer": self._manufacturer,
             "serialNumber": self.robot_name,
         }
+
+    @property
+    def _broker_connected(self) -> bool:
+        # An injected transport may not report its connection.
+        return self.is_connected and bool(getattr(self._transport, "connected", True))
+
+    def _no_broker(self, x: float, y: float) -> Vda5050Error:
+        return Vda5050Error(
+            f"move to ({x}, {y}) was not sent: the connection to the MQTT broker "
+            f"{self._broker} is lost. It reconnects by itself; check the broker "
+            "and the network, then try again"
+        )
 
     def _publish(self, subtopic: str, message: dict[str, Any]) -> None:
         self._transport.publish(
@@ -588,6 +629,8 @@ class Vda5050Adapter(CapabilityAdapter):
             )
         if self._version_mismatch is not None:
             raise Vda5050Error(self._version_mismatch)
+        if not self._broker_connected:
+            raise self._no_broker(x, y)
         stops_before = self._stops
         order = self._build_order(self._known_position(), x, y, speed)
         with self._lock:
@@ -604,11 +647,22 @@ class Vda5050Adapter(CapabilityAdapter):
             self._order_stopped = False
             # Cleared under the lock: a stop() from here on sets it again.
             self._order_done.clear()
-        self._publish("order", order)
+        # A stop the AGV has not heard yet goes first: after the order, it would
+        # cancel this move instead of the old one.
+        self._send_owed_cancel(agv_listens=True)
+        try:
+            if self._cancel_owed:
+                raise ConnectionError("an earlier stop could not be sent")
+            self._publish("order", order)
+        except ConnectionError as exc:
+            with self._lock:
+                self._active_order_id = None
+                self._goal_node_id = None
+            raise self._no_broker(x, y) from exc
         if self._order_stopped:
             # stop() came in between, so its cancelOrder may have reached the
             # AGV before the order did. Cancel again, now that it is out.
-            self._publish_cancel()
+            self._cancel_order()
         logger.info(
             "Vda5050Adapter: order %s → (%.2f, %.2f)", order["orderId"], x, y
         )
@@ -618,6 +672,12 @@ class Vda5050Adapter(CapabilityAdapter):
             raise Vda5050Error(
                 f"order {order['orderId']} timed out after "
                 f"{self._order_timeout_sec:.0f}s (goal ({x}, {y}))"
+            )
+        if self._order_stopped and self._cancel_owed:
+            raise Vda5050Error(
+                f"stop() ended the wait for order {order['orderId']}, but the MQTT "
+                f"broker {self._broker} is away and the stop was not sent: AGV "
+                f"{self.robot_name} may still be driving to ({x}, {y})"
             )
         if self._order_stopped:
             raise Vda5050Error(
@@ -640,12 +700,55 @@ class Vda5050Adapter(CapabilityAdapter):
                 }
             ],
         }
-        with contextlib.suppress(Exception):
-            self._publish("instantActions", action)
+        self._publish("instantActions", action)
+
+    def _cancel_order(self) -> None:
+        """Send a cancelOrder now, or as soon as the broker is back."""
+        with self._cancel_lock:
+            unheard = self._cancel_unheard
+            error = self._try_cancel()
+            self._cancel_unheard = unheard
+        if error is not None:
+            logger.error(
+                "Vda5050Adapter: the stop did not reach AGV %s, which may go on "
+                "driving: %s. It is sent as soon as the MQTT broker %s is back",
+                self.robot_name, error, self._broker,
+            )
+
+    def _send_owed_cancel(self, agv_listens: bool = False) -> None:
+        """Send the stop that could not go out while the broker was away: when
+        the broker is back, and again when the AGV is."""
+        with self._cancel_lock:
+            if not (self._cancel_owed or self._cancel_unheard):
+                return
+            error = self._try_cancel()
+            if error is None:
+                self._cancel_unheard = not agv_listens
+        if error is None:
+            logger.warning(
+                "Vda5050Adapter: the stop that could not be sent to AGV %s "
+                "earlier is now sent", self.robot_name,
+            )
+
+    def _try_cancel(self) -> Exception | None:
+        """Call with _cancel_lock held, so each stop goes out once."""
+        self._cancel_owed = self._cancel_unheard = False
+        try:
+            if not getattr(self._transport, "connected", True):
+                raise ConnectionError("no connection to the MQTT broker")
+            self._publish_cancel()
+        except Exception as exc:
+            self._cancel_owed = True
+            return exc
+        return None
 
     def stop(self) -> None:
-        """Publish cancelOrder. Never raises — safety contract (§2)."""
-        self._publish_cancel()
+        """Publish cancelOrder. Never raises — safety contract (§2).
+
+        While the MQTT broker is away nothing can reach the AGV: the stop is
+        then logged as an error and sent once the connection is back.
+        """
+        self._cancel_order()
         with self._lock:
             self._stops += 1
             if self._active_order_id is not None and not self._order_done.is_set():
@@ -700,6 +803,8 @@ class Vda5050Adapter(CapabilityAdapter):
             "adapter": "Vda5050Adapter",
             "robot": self.robot_name,
             "broker": self._broker,
+            "broker_connected": self._broker_connected,
+            "stop_pending": self._cancel_owed or self._cancel_unheard,
             "agv_online": self._agv_online,
             "battery_pct": self._battery_pct,
             "driving": self._driving,

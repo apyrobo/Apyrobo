@@ -34,6 +34,8 @@ class FakePahoClient:
 
     def loop_start(self) -> None: ...
 
+    def reconnect_delay_set(self, min_delay: int, max_delay: int) -> None: ...
+
     def subscribe(self, topic: str) -> None:
         self.subscribed.append(topic)
 

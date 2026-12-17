@@ -544,6 +544,9 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `vda5050://` refuses a move at once while the MQTT broker is away, instead of
+  waiting out the order timeout, and a stop that could not go out is logged and
+  sent once the broker and the AGV are back. `get_health()` reports both.
 - `vda5050://` hears the AGV again after the MQTT broker restarts. It used to
   get no more states, and every later move timed out. A `stop()` that comes in
   just as an order goes out now cancels that order.
@@ -562,8 +565,7 @@ Each line links the docs that back it.
   could not start.
 - `apyrobo mcp` connects the robot when it starts, so `vda5050://` can move; it
   failed every move with "not connected". When the broker cannot be reached, the
-  server exits with the reason. Over MCP it only reaches `localhost:1883` and the
-  manufacturer `apyrobo`.
+  server exits with the reason.
 - `vda5050://` no longer takes (0, 0) for the position before the AGV has sent
   one: `get_position()` raises and `move()` refuses, also while the AGV reports
   `positionInitialized` as false. An AGV that never reports a position no longer
