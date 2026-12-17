@@ -617,6 +617,46 @@ class RuleBasedProvider(AgentProvider):
             and re.match(r"\s*to\b", after) is None   # "... at (1, 2) to the dock"
         )
 
+    # What makes the place after it the drop-off: "to", or a word for handing over.
+    _HAND_OVER = re.compile(
+        r"\bto\b(?!\s+(?:pick|collect|fetch|get|grab)\b)"
+        r"|\b(?:deliver|bring|carry|transport|unload)"
+        r"|\b(?:drop|dropping|put|putting|place|placing|leave|leaving|set|setting)"
+        r"\s+(?:it|them|this|that|the|off|down)\b"
+    )
+    # What makes the place after it the pick-up.
+    _COLLECT = re.compile(r"\bfrom\b|\bpick(?:ed|ing)?\b|\b(?:collect|fetch)")
+    # A first place given as a target: "to (5, 1)", "to the desk at (5, 1)", "for
+    # (5, 1)"; not "to pick up the box at (1, 1)".
+    _FIRST_IS_TARGET = re.compile(
+        r"\b(?:to|for)(?:\s+(?!(?:from|to|for|pick|collect|fetch|get|grab|take"
+        r"|deliver|bring|carry|transport)\b)\w+){0,4}\s*$"
+    )
+
+    @classmethod
+    def pick_up_not_first(cls, task: str) -> bool:
+        """True when a delivery names two places and the first is not its pick-up.
+
+        The planner picks up at the first place and drops off at the last, so
+        "deliver the package to (5, 1) from (1, 1)" would run the wrong way round.
+        """
+        text = cls._SPEED.sub(" ", task.lower())
+        if not any(word in text for word in cls.TASK_PATTERNS[0][0]):
+            return False
+        places = list(re.finditer(cls._PLACE_PAIR, text))
+        if len(places) < 2:
+            return False
+        ends = cls._extract_coordinates(text)
+        if ends[0] == ends[-1]:
+            return False
+        between = text[places[0].end(): places[-1].start()]
+        hand_overs = list(cls._HAND_OVER.finditer(between))
+        if cls._COLLECT.search(between, hand_overs[-1].end() if hand_overs else 0):
+            return True
+        return not hand_overs and bool(
+            cls._FIRST_IS_TARGET.search(text[: places[0].start()])
+        )
+
     # A way back with no place of its own: "and come back", "then return",
     # "and back", "go home", "back to the start".
     _RETURN_LEG = re.compile(
