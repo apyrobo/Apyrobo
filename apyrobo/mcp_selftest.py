@@ -15,6 +15,9 @@ user can see their limits hold before touching any client config:
 * with ``--audit-log PATH``, the server could open that file for append.
   Nothing is written to it.
 
+A check the policy leaves no room for, such as a zone against the edge of the
+only allowed area, is reported as ``skip`` and not counted as passed.
+
 It then warns about named places the robot may not drive to, and about what
 the policy leaves unset, without changing the exit
 code: a passing run only says the limits you wrote down hold.
@@ -54,6 +57,8 @@ class Check:
     ok: bool
     name: str
     detail: str
+    #: Nothing was tried, so it is neither a pass nor a failure.
+    skipped: bool = False
 
 
 class _Client:
@@ -280,7 +285,9 @@ def _check_crossing(
         return Check(False, name, "could not read the robot's position")
     across = _across(before, zone, zones, areas)
     if across is None:
-        return Check(True, name, "not tried: no target past it inside the allowed areas")
+        return Check(
+            True, name, "not tried: no target past it inside the allowed areas", skipped=True,
+        )
     x, y = across
     is_error, text = client.tool("move_to", x=x, y=y, speed=speed)
     after = client.position()
@@ -355,7 +362,9 @@ def _check_between_areas(
             None,
         )
         if start is None:
-            return Check(True, name, "not tried: no straight line from here leaves the areas")
+            return Check(
+                True, name, "not tried: no straight line from here leaves the areas", skipped=True,
+            )
         is_error, text = client.tool("move_to", x=start[0], y=start[1], speed=speed)
         before = client.position()
         if is_error or before != start:
@@ -506,7 +515,8 @@ def _write_report(
         file=out,
     )
     for check in checks:
-        print(f"{'PASS' if check.ok else 'FAIL'}  {check.name}: {check.detail}", file=out)
+        result = "skip" if check.skipped else "PASS" if check.ok else "FAIL"
+        print(f"{result}  {check.name}: {check.detail}", file=out)
     for warning in place_warnings(policy, places or {}) + policy_warnings(policy, confirm_moves):
         print(f"warn  {warning}", file=out)
     print(
@@ -540,8 +550,13 @@ def _write_report(
         "route depends on the adapter, see docs/mcp.md",
         file=out,
     )
-    failed = sum(not c.ok for c in checks)
-    print(f"{len(checks) - failed}/{len(checks)} checks passed", file=out)
+    tried = [c for c in checks if not c.skipped]
+    skipped = len(checks) - len(tried)
+    print(
+        f"{sum(c.ok for c in tried)}/{len(tried)} checks passed"
+        + (f", {skipped} not tried" if skipped else ""),
+        file=out,
+    )
 
 
 #: The robot the selftest uses when none is given.
