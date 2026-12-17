@@ -122,6 +122,19 @@ class _PahoTransport:
             client_id=f"apyrobo-master-{uuid.uuid4().hex[:8]}",
         )
         self._client.on_message = self._dispatch
+        self._client.on_connect = self._resubscribe
+        self._topics: list[str] = []
+
+    def _resubscribe(
+        self, client: Any, _userdata: Any, _flags: Any, reason_code: Any,
+        _properties: Any,
+    ) -> None:
+        """paho reconnects by itself after a broker restart or a network drop,
+        but the broker has forgotten the subscriptions by then."""
+        if reason_code.is_failure:
+            return
+        for topic in list(self._topics):
+            client.subscribe(topic)
 
     def _dispatch(self, _client: Any, _userdata: Any, msg: Any) -> None:
         if self.on_message is not None:
@@ -136,6 +149,8 @@ class _PahoTransport:
         self._client.disconnect()
 
     def subscribe(self, topic: str) -> None:
+        if topic not in self._topics:
+            self._topics.append(topic)
         self._client.subscribe(topic)
 
     def publish(self, topic: str, payload: str) -> None:
@@ -512,8 +527,13 @@ class Vda5050Adapter(CapabilityAdapter):
             self._goal_node_id = order["nodes"][1]["nodeId"]
             self._order_error = None
             self._order_stopped = False
-        self._order_done.clear()
+            # Cleared under the lock: a stop() from here on sets it again.
+            self._order_done.clear()
         self._publish("order", order)
+        if self._order_stopped:
+            # stop() came in between, so its cancelOrder may have reached the
+            # AGV before the order did. Cancel again, now that it is out.
+            self._publish_cancel()
         logger.info(
             "Vda5050Adapter: order %s → (%.2f, %.2f)", order["orderId"], x, y
         )
@@ -534,8 +554,7 @@ class Vda5050Adapter(CapabilityAdapter):
                 f"order {order['orderId']} failed on the AGV: {self._order_error}"
             )
 
-    def stop(self) -> None:
-        """Publish cancelOrder. Never raises — safety contract (§2)."""
+    def _publish_cancel(self) -> None:
         action = {
             **self._header(),
             "actions": [
@@ -548,6 +567,10 @@ class Vda5050Adapter(CapabilityAdapter):
         }
         with contextlib.suppress(Exception):
             self._publish("instantActions", action)
+
+    def stop(self) -> None:
+        """Publish cancelOrder. Never raises — safety contract (§2)."""
+        self._publish_cancel()
         with self._lock:
             self._stops += 1
             if self._active_order_id is not None and not self._order_done.is_set():
