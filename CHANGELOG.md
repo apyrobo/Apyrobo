@@ -544,6 +544,8 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo mcp selftest` prints `skip`, not `PASS`, for a check the policy
+  leaves no room to try, and counts only the checks that ran.
 - The rule planner refuses a delivery that names its drop-off first ("deliver
   the package to (5, 1) from (1, 1)"). It used to drive it the wrong way round
   and report completed.

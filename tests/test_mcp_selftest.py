@@ -232,7 +232,25 @@ def test_crossing_check_is_not_passed_by_the_area_refusing_the_target():
     # The zone fills the far end of the area: nothing past it is allowed.
     code, out, _ = _run(_args(st_allow_area=["0,-1,5,1"], st_no_go=["3,-1,5,1"]))
     assert code == 0, out
-    assert "not tried: no target past it inside the allowed areas" in out
+    assert "skip  move across no-go zone #1: not tried: no target past it" in out
+    # tools, normal, over-limit, into the zone, outside the area; the crossing was not run.
+    assert "5/5 checks passed, 1 not tried" in out
+    assert out.count("PASS  ") == 5
+
+
+def test_a_run_that_tries_everything_mentions_no_skip():
+    code, out, _ = _run(_args(st_no_go=["2,2,4,4"]))
+    assert code == 0, out
+    assert "5/5 checks passed\n" in out
+    assert "skip" not in out and "not tried" not in out
+
+
+def test_a_skipped_check_does_not_hide_a_failure():
+    # The zone fills the whole area, so there is no free target either.
+    code, out, _ = _run(_args(st_allow_area=["0,0,5,5"], st_no_go=["0,0,5,5"]))
+    assert code == 1
+    assert "3/5 checks passed, 1 not tried" in out
+    assert "Next:" not in out
 
 
 def test_area_that_lets_the_move_through_fails(monkeypatch):
@@ -265,7 +283,8 @@ def test_a_move_between_separate_areas_is_tried_and_refused():
 def test_touching_areas_leave_no_such_move_to_try():
     code, out, _ = _run(_args(st_allow_area=["-1,-1,1,1", "1,-1,3,1"]))
     assert code == 0
-    assert "not tried: no straight line from here leaves the areas" in out
+    assert "skip  move between allowed areas: not tried: no straight line from here" in out
+    assert "4/4 checks passed, 1 not tried" in out
 
 
 def test_one_area_prints_no_between_line():
