@@ -24,6 +24,8 @@ from __future__ import annotations
 import html
 import json
 import logging
+import os
+import stat
 import threading
 import time
 from typing import Any
@@ -252,7 +254,9 @@ class RobotDashboard:
     ``record_safety_event()`` are called as skills run and safety events fire.
     When used standalone (``apyrobo dashboard``), nothing calls them: the page
     reads the robot's status on each request, and its history and safety panels
-    say that nothing was reported to them.
+    say that nothing was reported to them. With *audit_log*, the path of the file
+    a running ``apyrobo mcp --audit-log`` writes, the safety panel shows that
+    server's newest motion decisions; the file is only read.
 
     Usage::
 
@@ -262,9 +266,15 @@ class RobotDashboard:
         uvicorn.run(app, host="127.0.0.1", port=8000)
     """
 
-    def __init__(self, robot: Any, robot_uri: str = "") -> None:
+    def __init__(
+        self,
+        robot: Any,
+        robot_uri: str = "",
+        audit_log: str | os.PathLike[str] | None = None,
+    ) -> None:
         self.robot = robot
         self.robot_uri = robot_uri
+        self.audit_log = audit_log
         self._skill_history: collections.deque = collections.deque(maxlen=_MAX_HISTORY)
         self._safety_events: collections.deque = collections.deque(maxlen=_MAX_EVENTS)
         self._lock = threading.Lock()
@@ -393,12 +403,17 @@ class RobotDashboard:
         @app.get("/partials/history", response_class=HTMLResponse)
         def partial_history() -> str:
             history = self.get_skill_history()
+            if not history and self.audit_log is not None:
+                return _HISTORY_WITH_AUDIT_LOG
             return _render_history_partial(history)
 
         @app.get("/partials/safety", response_class=HTMLResponse)
         def partial_safety() -> str:
             events = self.get_safety_events()
-            return _render_safety_partial(events)
+            if self.audit_log is None:
+                return _render_safety_partial(events)
+            page = _render_audit_partial(self.audit_log)
+            return page + _render_safety_partial(events) if events else page
 
         @app.get("/partials/skills", response_class=HTMLResponse)
         def partial_skills() -> str:
@@ -484,6 +499,106 @@ def _render_safety_partial(events: list) -> str:
             f'<td>{_e(e["detail"])}</td></tr>'
         )
     return f"<table><tr><th>Time</th><th>Event</th><th>Detail</th></tr>{rows}</table>"
+
+
+_HISTORY_WITH_AUDIT_LOG = (
+    '<div class="muted">No skills reported to this page. The moves apyrobo mcp '
+    "wrote to its audit log are under Safety Events.</div>"
+)
+
+#: How much of the end of an audit log to read for the page, and how many
+#: decisions to show. The file can grow without limit; the page must not.
+_AUDIT_TAIL_BYTES = 256 * 1024
+_AUDIT_ROWS = 20
+_AUDIT_DETAIL_CHARS = 500
+#: Decisions that let the robot move as the policy allows.
+_AUDIT_OK = ("started", "ran", "clamped")
+
+
+def read_audit_tail(path: str | os.PathLike[str]) -> tuple[list[dict[str, Any]], int]:
+    """The newest decisions in an ``apyrobo mcp --audit-log`` file, newest
+    first, and how many of the lines read were not a decision.
+
+    Opens the file for reading only, takes no lock, and reads at most its last
+    ``_AUDIT_TAIL_BYTES``. A last line without its newline is still being
+    written (or was cut short by a crash) and is left out. Raises ``OSError``
+    when the file cannot be read, or is not a regular file: reading a pipe
+    would take the lines away from whoever it is for.
+    """
+    if not stat.S_ISREG(os.stat(path).st_mode):
+        raise OSError("it is not a regular file")
+    with open(path, "rb") as log:
+        end = log.seek(0, os.SEEK_END)
+        # One byte more, to see whether the first line read is a whole one.
+        start = max(0, end - _AUDIT_TAIL_BYTES - 1)
+        log.seek(start)
+        lines = log.read(end - start).split(b"\n")
+    lines = lines[1 if start else 0 : -1]
+    entries: list[dict[str, Any]] = []
+    unreadable = 0
+    for line in reversed(lines):
+        if len(entries) == _AUDIT_ROWS:
+            break
+        if not line:
+            continue
+        try:
+            entry = json.loads(line)
+        except (ValueError, RecursionError):
+            entry = None
+        if isinstance(entry, dict) and "decision" in entry:
+            entries.append(entry)
+        else:
+            unreadable += 1
+    return entries, unreadable
+
+
+def _utc(value: Any) -> str:
+    """An audit line's ``time`` as date and time in UTC; as written if it is not one."""
+    import datetime
+    try:
+        when = datetime.datetime.fromisoformat(value)
+        return when.astimezone(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    except (TypeError, ValueError, OverflowError):
+        return str(value)[:40]
+
+
+def _render_audit_partial(path: str | os.PathLike[str]) -> str:
+    where = _e(os.path.abspath(path))
+    try:
+        entries, unreadable = read_audit_tail(path)
+    except FileNotFoundError:
+        return (
+            f'<div class="panel-error">The audit log {where} does not exist. Start '
+            "apyrobo mcp with --audit-log and the same path.</div>"
+        )
+    except OSError as exc:
+        return (
+            f'<div class="panel-error">Cannot read the audit log {where}: '
+            f"{_e(exc.strerror or exc)}</div>"
+        )
+    note = ""
+    if unreadable:
+        note = (
+            f'<div class="warn">{unreadable} line(s) that are not a decision '
+            "were left out.</div>"
+        )
+    if not entries:
+        return f'<div class="muted">No motion decisions in the audit log {where} yet.</div>{note}'
+    rows = ""
+    for e in entries:
+        decision = e["decision"]
+        css = "" if decision in _AUDIT_OK else ' class="warn"'
+        rows += (
+            f'<tr><td>{_e(_utc(e.get("time")))}</td>'
+            f'<td class="skill-id">{_e(str(e.get("tool", ""))[:40])}</td>'
+            f"<td{css}>{_e(str(decision)[:40])}</td>"
+            f'<td>{_e(str(e.get("detail", ""))[:_AUDIT_DETAIL_CHARS])}</td></tr>'
+        )
+    return (
+        f'<div class="muted">Newest motion decisions in {where}</div>{note}'
+        "<table><tr><th>Time (UTC)</th><th>Tool</th><th>Decision</th><th>Detail</th></tr>"
+        f"{rows}</table>"
+    )
 
 
 def _render_skills_partial(skills: list) -> str:
