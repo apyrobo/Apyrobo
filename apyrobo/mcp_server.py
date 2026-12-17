@@ -106,6 +106,12 @@ _NO_PICK_UP = (
     "not known, so the robot will not guess. Name both ends, like 'deliver from "
     "(1, 1) to (5, 1)'."
 )
+_PICK_UP_NOT_FIRST = (
+    "Not planned: the first place this delivery names is not clearly its pick-up, "
+    "and the rule planner picks up at the first place and drops off at the last, so "
+    "the robot could drive it the wrong way round. Name the pick-up first, like "
+    "'deliver from (1, 1) to (5, 1)'."
+)
 _NOT_UNDERSTOOD = (
     "Not planned: the rule planner did not recognise this task, so the robot "
     "will not do something else and call it done. It understands: 'go to (x, y)', "
@@ -1216,6 +1222,15 @@ class RobotToolbox:
             ):
                 reason = _NO_PICK_UP if one_place else _WHICH_END
                 plan.update(steps=[], confidence=0.0, can_proceed=False, reason=reason)
+                return graph, plan
+            # "deliver the package to (5, 1) from (1, 1)" picked up at (5, 1),
+            # dropped off at (1, 1) and reported completed.
+            if any(
+                step["skill_id"].startswith("place_object") for step in steps
+            ) and RuleBasedProvider.pick_up_not_first(_rule_coordinates_text(text)):
+                plan.update(
+                    steps=[], confidence=0.0, can_proceed=False, reason=_PICK_UP_NOT_FIRST
+                )
                 return graph, plan
             # It plans one turn, or drives, never both: a second turn, a repeat
             # or a turn next to a drive would be dropped with no word.
