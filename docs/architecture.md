@@ -8,7 +8,7 @@
 
 3. **Model-agnostic AI.** APYROBO works with any LLM provider (OpenAI, Anthropic, local models via LiteLLM). Swap providers without changing robot code.
 
-4. **Safety is infrastructure, not application logic.** Safety constraints are enforced at the framework level. No AI agent can bypass them.
+4. **Safety is infrastructure, not application logic.** Safety constraints are enforced in code on every command sent through the `SafetyEnforcer`, whatever the model says. An agent with another way to the robot, [such as a shell](mcp.md#if-your-agent-also-has-a-shell), is not covered.
 
 5. **Swarm-first.** Multi-robot coordination is a first-class module, not an afterthought.
 
@@ -153,7 +153,7 @@ User / AI Agent
 
 ## Safety Architecture
 
-The safety enforcer is a **transparent wrapper** around the robot. It intercepts every command and enforces constraints before forwarding to the adapter.
+The safety enforcer is a **transparent wrapper** around the robot. It intercepts every command sent through it and enforces constraints before forwarding to the adapter.
 
 ```
 Agent calls:   enforcer.move(x=5, y=5, speed=10)

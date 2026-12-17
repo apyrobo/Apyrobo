@@ -1,8 +1,9 @@
 """
 APYROBO Safety — Safety Policy Enforcement.
 
-Hard constraints enforced at the framework level, independent of
-what any AI agent requests.  No agent can bypass safety.
+Hard constraints enforced in code on every command sent through the
+SafetyEnforcer, whatever the AI agent asks for.  An agent with another way to
+the robot, such as a shell, is not covered.
 
 Key components (Phase 3):
     - policy: SafetyPolicy schema

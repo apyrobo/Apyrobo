@@ -147,7 +147,7 @@ Each `NLSafetyPolicy` has:
 | Hardcoded limits | Source code | High | Code level |
 | No enforcement | —  | — | — |
 
-The policy store is a readable record of the rules; the check is only as strong as the code that runs it and stops on a violation. Motion limits that no agent or skill can bypass come from `SafetyEnforcer`, which wraps the robot.
+The policy store is a readable record of the rules; the check is only as strong as the code that runs it and stops on a violation. Motion limits come from `SafetyEnforcer`, which wraps the robot and checks every command sent through it; an agent with another way to the robot, [such as a shell](../mcp.md#if-your-agent-also-has-a-shell), is not covered.
 
 ---
 

@@ -1,7 +1,7 @@
 """Every command that drives a robot goes through the SafetyEnforcer.
 
-docs/comparison.md says "Every command passes through the SafetyEnforcer
-before reaching the robot". The same bypass was found and fixed one command at
+docs/comparison.md says "Every `apyrobo` command that drives a robot [...]
+sends its moves through the `SafetyEnforcer`". The same bypass was found and fixed one command at
 a time (serve --execute, voice, plan --simulate, skill compose, test-skill), so
 this file checks the claim for all of them at once, from the command line where
 it can: each entry point drives mock:// with an over-limit speed (it must reach
