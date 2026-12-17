@@ -835,16 +835,50 @@ class RuleBasedProvider(AgentProvider):
         logger.warning("RuleBasedProvider: no matching pattern for %r, returning status", task)
         return [{"skill_id": "report_status", "parameters": {}}]
 
-    @staticmethod
+    # What may stand before the verb of a request: nothing, punctuation, or a
+    # word as in "please place ...", "then pick ...", "I want you to pick ...".
+    _ASKS = r"(?:^|[^\w\s-]|\b(?:please|and|then|now|to|you|we|let'?s|just|robot))\s*"
+
+    @classmethod
+    def _asks_for_built_in(cls, skill_id: str, task_lower: str) -> bool:
+        """True when ``task_lower`` asks for the built-in ``skill_id`` by name.
+
+        Words from a built-in's description are not a request for it: "drop
+        the object" and "go near (1, 1)" used to run pick_object, because its
+        description has "object" and "near" in it. Nor is its name inside
+        another word or phrase ("replace", "stay in place"). These skills act
+        where the robot is, so a task that names a place is not one either:
+        "pick the box at (1, 1)" closed the gripper without driving there.
+        """
+        if cls._extract_coordinates(cls._SPEED.sub(" ", task_lower)):
+            return False
+        verb, *rest = skill_id.split("_")
+        task_lower = task_lower.replace("_", " ")  # "place_object" is a request too
+        # "move" without a target is still a drive, refused later for having none.
+        verbs = "navigate|move" if skill_id == "navigate_to" else re.escape(verb)
+        if not re.search(rf"{cls._ASKS}(?:{verbs})\b", task_lower):
+            return False
+        # "pick the cup" names the object; "run to the door" is not run_policy.
+        return all(
+            word in ("object", "to") or re.search(rf"\b{re.escape(word)}\b", task_lower)
+            for word in rest
+        )
+
+    @classmethod
     def _match_available_skill(
-        task_lower: str, available_skills: list[dict[str, Any]]
+        cls, task_lower: str, available_skills: list[dict[str, Any]]
     ) -> dict[str, Any] | None:
-        """Find the best matching skill from the catalog by name/description keywords."""
+        """Find the best matching skill from the catalog by name/description keywords.
+
+        A built-in skill must be asked for by name; see _asks_for_built_in.
+        """
         best: dict[str, Any] | None = None
         best_score = 0
         for skill in available_skills:
             score = 0
             sid = skill.get("skill_id", "")
+            if sid in BUILTIN_SKILLS and not cls._asks_for_built_in(sid, task_lower):
+                continue
             name = skill.get("name", "").lower()
             desc = skill.get("description", "").lower()
             # Tokenise the skill name/id into keywords
