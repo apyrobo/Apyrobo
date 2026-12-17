@@ -2846,26 +2846,42 @@ def _json_object(pairs: list[tuple[str, Any]]) -> _JsonObject:
     return obj
 
 
-def _repeated_places(text: str, data: dict[str, Any]) -> list[str]:
-    """Keys written twice under ``places``.
+def _repeated_keys(text: str, data: Any) -> list[tuple[str, str]]:
+    """Keys written twice in one mapping of a policy file, as ``(where, key)``.
 
-    Both parsers keep the last of two equal keys without a word, and the
-    robot would then drive to a spot the user thinks is somewhere else.
+    Both parsers keep the last of two equal keys without a word: a second
+    ``no_go_zones`` block would drop every zone of the first. ``where`` is
+    empty at the top level, else a path such as ``no_go_zones[0]``.
     """
     import yaml
 
-    if isinstance(data.get("places"), _JsonObject):
-        return list(data["places"].repeated)
-    if isinstance(data, _JsonObject):
-        return []
-    root = yaml.compose(text, Loader=yaml.SafeLoader)
-    keys = [
-        str(key.value)
-        for top, value in getattr(root, "value", [])
-        if top.value == "places" and isinstance(value, yaml.MappingNode)
-        for key, _ in value.value
-    ]
-    return sorted({key for key in keys if keys.count(key) > 1})
+    found: list[tuple[str, str]] = []
+    seen: set[int] = set()  # a YAML alias can point at a mapping that holds it
+
+    def walk(value: Any, at: str) -> None:
+        if id(value) in seen:
+            return
+        seen.add(id(value))
+        if isinstance(value, _JsonObject):
+            found.extend((at, key) for key in value.repeated)
+            pairs = list(value.items())
+        elif isinstance(value, yaml.MappingNode):
+            pairs = [(str(key.value), item) for key, item in value.value]
+            # "<<" merges another mapping in and may be written more than once.
+            keys = [key for key, _ in pairs if key != "<<"]
+            found.extend((at, key) for key in sorted({k for k in keys if keys.count(k) > 1}))
+        elif isinstance(value, (list, yaml.SequenceNode)):
+            items = value if isinstance(value, list) else value.value
+            for i, item in enumerate(items):
+                walk(item, f"{at}[{i}]")
+            return
+        else:
+            return
+        for key, item in pairs:
+            walk(item, f"{at}.{key}" if at else key)
+
+    walk(data if isinstance(data, _JsonObject) else yaml.compose(text, Loader=yaml.SafeLoader), "")
+    return found
 
 
 def _file_places(raw: Any, where: str) -> dict[str, tuple[float, float]]:
@@ -2923,7 +2939,8 @@ def load_policy_file(path: str | Path) -> dict[str, Any]:
     present, must list at least one area: an empty list would quietly mean
     "anywhere".
 
-    Any problem (missing file, bad syntax, unknown key, wrong type) raises
+    Any problem (missing file, bad syntax, unknown key, a key written twice,
+    wrong type) raises
     ``ValueError`` with a readable message; nothing falls back silently.
     """
     import yaml
@@ -2946,6 +2963,13 @@ def load_policy_file(path: str | Path) -> dict[str, Any]:
         raise ValueError(f"policy file {where} is not valid {fmt}: {exc}") from None
     if not isinstance(data, dict):
         raise ValueError(f"policy file {where} must contain a mapping of settings at the top level")
+    repeated = _repeated_keys(text, data)
+    if repeated:
+        at, key = repeated[0]
+        raise ValueError(
+            f"{where}: {at or 'the file'} lists {key!r} twice, and only the last one "
+            "would count; write it once"
+        )
     unknown = sorted(set(data) - _POLICY_FILE_KEYS)
     if unknown:
         raise ValueError(
@@ -3001,9 +3025,6 @@ def load_policy_file(path: str | Path) -> dict[str, Any]:
             data["watchdog_interval"], f"{where}: watchdog_interval"
         )
     if "places" in data:
-        repeated = _repeated_places(text, data)
-        if repeated:
-            raise ValueError(f"{where}: places lists {', '.join(map(repr, repeated))} twice")
         out["places"] = _file_places(data["places"], where)
     return out
 
