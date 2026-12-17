@@ -54,9 +54,9 @@ allowed_areas:
     y_max: 8.0
 
 # Names for spots you send the robot to, as [x, y] in metres. The agent reads
-# them from robot_status and calls move_to with the numbers; plan_task and
-# execute_task do not know the names. A place is not a limit: a move to it is
-# checked like any other.
+# them from robot_status and calls move_to with the numbers, or names one in a
+# task: "go to the kitchen". A place is not a limit: a move to it is checked
+# like any other.
 places:
   dock: [0.0, 0.0]
   sofa: [3.5, 1.5]

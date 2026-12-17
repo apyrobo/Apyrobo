@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import IO, Any
 
 from apyrobo.__version__ import __version__
+from apyrobo.place_names import NamedTask, known_places_text, place_key, resolve_places
 
 logger = logging.getLogger(__name__)
 
@@ -149,6 +150,12 @@ _DROPPED_ACTION = (
     "makes drives, pick-ups, deliveries, one turn, stop and status reports. "
     "Send the drive alone, like 'go to (1, 1)', and do the rest yourself, or "
     "start the server with --provider llm."
+)
+_PLACE_UNCLEAR = (
+    "Not planned: this task names a place, but the rule planner could read only "
+    "part of it, so the robot will not guess. Give each place by its exact name or "
+    "its coordinates, with nothing else around it, like 'go to dock' or 'deliver "
+    "the package from dock to (5, 1)'."
 )
 _REPEAT_WORD = re.compile(r"\b(?:twice|thrice|again|times)\b")
 _NO_ANGLE = (
@@ -867,11 +874,22 @@ class RobotToolbox:
         more = len(self.places) - len(shown)
         if more:
             shown.append(f"and {more} more in robot_status")
-        return (
+        text = (
             "Places the user named, (x, y) in metres: " + ", ".join(shown) + ". To go to "
-            "one, call move_to with its coordinates; plan_task and execute_task do not "
-            "know the names."
+            "one, call move_to with its coordinates"
         )
+        if self._rule_planner():
+            return text + (
+                ", or name it in plan_task or execute_task, like "
+                f"'go to {next(iter(self.places))}'."
+            )
+        return text + "; plan_task and execute_task are not given the names."
+
+    def _rule_planner(self) -> bool:
+        """True when tasks go straight to the rule planner."""
+        from apyrobo.skills.agent import RuleBasedProvider
+
+        return isinstance(getattr(self.agent, "provider", None), RuleBasedProvider)
 
     def _policy_summary(self) -> dict[str, Any]:
         p = self.enforcer.policy
@@ -1105,11 +1123,14 @@ class RobotToolbox:
         return text
 
     def _plan(self, task: str) -> tuple[Any, dict[str, Any]]:
-        from apyrobo.skills.agent import RuleBasedProvider
-
         text = task
-        if isinstance(getattr(self.agent, "provider", None), RuleBasedProvider):
-            text = self._rule_planner_text(task)
+        named: NamedTask | None = None
+        if self._rule_planner():
+            if self.places:
+                named = resolve_places(task, self.places)
+                if not named.unclear:
+                    text = named.text
+            text = self._rule_planner_text(text)
         # Unchecked: _check_plan below is the check Agent.plan would run.
         from apyrobo.skills.agent import Agent
 
@@ -1117,7 +1138,26 @@ class RobotToolbox:
             graph = self.agent.plan(text, self.robot, check=False)
         else:
             graph = self.agent.plan(text, self.robot)
-        return self._check_plan(task, text, graph)
+        graph, plan = self._check_plan(task, text, graph)
+        if named is not None:
+            self._check_places(plan, named)
+        return graph, plan
+
+    def _check_places(self, plan: dict[str, Any], named: NamedTask) -> None:
+        """Refuse a task whose place names were read only in part; say which are known."""
+        from apyrobo.skills.agent import RuleBasedProvider
+
+        if named.unclear:
+            # A negation or a condition has its own, more useful answer.
+            if RuleBasedProvider.cannot_read(plan["task"]) is None:
+                plan.update(
+                    steps=[], confidence=0.0, can_proceed=False,
+                    reason=f"{_PLACE_UNCLEAR} {known_places_text(self.places)}",
+                )
+        elif plan.get("reason") == _NO_TARGET:
+            plan["reason"] = f"{_NO_TARGET} {known_places_text(self.places)}"
+        elif named.used and not plan.get("reason"):
+            plan["places"] = {name: {"x": x, "y": y} for name, (x, y) in named.used.items()}
 
     def _check_plan(self, task: str, text: str, graph: Any) -> tuple[Any, dict[str, Any]]:
         """Describe a plan, refused with a reason when the rule planner misread it."""
@@ -2813,11 +2853,6 @@ def _repeated_places(text: str, data: dict[str, Any]) -> list[str]:
     return sorted({key for key in keys if keys.count(key) > 1})
 
 
-def place_key(name: str) -> str:
-    """How two place names compare: upper or lower case and extra spaces don't count."""
-    return " ".join(name.split()).casefold()
-
-
 def _file_places(raw: Any, where: str) -> dict[str, tuple[float, float]]:
     """The ``places`` of a policy file, ``{name: [x, y]}`` in metres."""
     if raw is None:  # the key with every place commented out
@@ -2836,7 +2871,7 @@ def _file_places(raw: Any, where: str) -> dict[str, tuple[float, float]]:
         if key in seen:
             raise ValueError(
                 f"{where}: places {seen[key]!r} and {name!r} are the same name; "
-                "upper or lower case and extra spaces do not count"
+                "upper or lower case, extra spaces and a leading 'the' do not count"
             )
         seen[key] = name
         numbers: list[float] = []
