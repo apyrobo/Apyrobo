@@ -474,6 +474,9 @@ target outside them, and with more than one area, a move from one to another
 through the space between them; with a polygon area, a move whose straight line
 leaves it, such as across the inside corner of an L (it may first drive to a
 spot inside the area to find one). It exits 0 if all of that held, 1 if not.
+A check your policy leaves no room for, such as a move across a zone that
+touches the edge of the only allowed area, prints `skip` and is not counted as
+passed.
 
 ```bash
 apyrobo mcp selftest --max-speed 0.5 --no-go 2,2,4,4

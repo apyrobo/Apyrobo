@@ -126,7 +126,7 @@ def test_convex_polygon_area_has_no_such_move_to_try(tmp_path):
     p.write_text("allowed_areas:\n  - {points: [[-2, -2], [6, -2], [-2, 6]]}\n")
     code, out, _ = _selftest(p)
     assert code == 0, out
-    assert "PASS  move across the area's edge: not tried" in out
+    assert "skip  move across the area's edge: not tried" in out
 
 
 def test_selftest_fails_when_the_server_lets_the_corner_move_through(l_flat, monkeypatch):
