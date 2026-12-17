@@ -14,6 +14,14 @@ this is APYROBO's first non-ROS base.
     robot.move(x=12.0, y=3.5)     # → publishes a VDA5050 Order
     robot.stop()                  # → instantAction cancelOrder
 
+Where only a URI fits, such as `apyrobo mcp --robot`, it can carry the same
+settings (quote it in a shell)::
+
+    vda5050://AGV-0042?broker=10.0.0.5:1883&manufacturer=mir
+
+It takes `broker`, `manufacturer` and `map_id`; a keyword argument wins over
+the URI. Brokers that need a login or TLS are not supported.
+
 Topic layout (VDA5050 §6.2), master side:
 
     {interface}/v{major}/{manufacturer}/{serial}/order           ← we publish
@@ -55,11 +63,13 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
+import re
 import threading
 import time
 import uuid
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import unquote
 
 from apyrobo.core.adapters import CapabilityAdapter, register_adapter
 from apyrobo.core.schemas import (
@@ -86,6 +96,69 @@ class Vda5050Error(RuntimeError):
 #: parsing and topic layout follow 2.x; other majors are refused up front
 #: rather than silently talking past the AGV.
 SUPPORTED_MAJOR_VERSIONS: frozenset[str] = frozenset({"2"})
+
+
+DEFAULT_BROKER = "localhost:1883"
+DEFAULT_MANUFACTURER = "apyrobo"
+
+#: What a vda5050:// URI may set after the "?".
+URI_KEYS = ("broker", "manufacturer", "map_id")
+
+_BROKER_RE = re.compile(r"[^\s:/@?#]+(?::(\d{1,5}))?")
+
+
+def parse_robot_name(name: str) -> tuple[str, dict[str, str]]:
+    """Split ``SERIAL?broker=HOST:PORT&manufacturer=NAME`` into its parts.
+
+    Raises ValueError for anything it cannot use. The messages never repeat a
+    value, because it may be a password put there by mistake.
+    """
+    serial, _, query = name.partition("?")
+    if "@" in serial:
+        raise ValueError(
+            "a vda5050:// URI takes no user name or password: brokers that "
+            "need a login are not supported"
+        )
+    if not serial:
+        raise ValueError(
+            "a vda5050:// URI needs the AGV's serial number: "
+            "vda5050://SERIAL?broker=HOST:PORT"
+        )
+    allowed = ", ".join(URI_KEYS)
+    settings: dict[str, str] = {}
+    for part in query.split("&") if query else ():
+        raw_key, _, raw_value = part.partition("=")
+        key, value = unquote(raw_key), unquote(raw_value)
+        if key not in URI_KEYS:
+            # A part without "=" may be a stray value, so it is not named.
+            what = f"{key!r}" if "=" in part else "a part without '='"
+            raise ValueError(f"a vda5050:// URI cannot set {what}; it takes {allowed}")
+        if key in settings:
+            raise ValueError(f"a vda5050:// URI sets {key} twice")
+        if not value.strip():
+            raise ValueError(f"a vda5050:// URI sets {key} to nothing")
+        settings[key] = value
+    if "broker" in settings:
+        match = _BROKER_RE.fullmatch(settings["broker"])
+        if not match or (match[1] and not 1 <= int(match[1]) <= 65535):
+            raise ValueError(
+                "broker in a vda5050:// URI must be HOST or HOST:PORT; a login, "
+                "TLS and IPv6 addresses are not supported"
+            )
+    if re.search(r"[/+#\x00]", settings.get("manufacturer", "")):
+        raise ValueError(
+            "manufacturer in a vda5050:// URI cannot contain '/', '+' or '#': "
+            "it is one level of the MQTT topic"
+        )
+    return serial, settings
+
+
+def robot_key(name: str) -> str:
+    """One string per AGV, however its URI is written (see robot_lock)."""
+    serial, settings = parse_robot_name(name)
+    host, _, port = settings.get("broker", DEFAULT_BROKER).partition(":")
+    manufacturer = settings.get("manufacturer", DEFAULT_MANUFACTURER)
+    return f"{host.lower()}:{int(port or 1883)}/{manufacturer}/{serial}"
 
 
 def _major(version: str) -> str:
@@ -169,9 +242,11 @@ class Vda5050Adapter(CapabilityAdapter):
     POSITION_TIMEOUT_SEC = 3.0
 
     def __init__(self, robot_name: str, **kwargs: Any) -> None:
+        robot_name, from_uri = parse_robot_name(robot_name)
+        kwargs = {**from_uri, **kwargs}
         super().__init__(robot_name, **kwargs)
-        self._broker: str = kwargs.get("broker", "localhost:1883")
-        self._manufacturer: str = kwargs.get("manufacturer", "apyrobo")
+        self._broker: str = kwargs.get("broker", DEFAULT_BROKER)
+        self._manufacturer: str = kwargs.get("manufacturer", DEFAULT_MANUFACTURER)
         self._interface: str = kwargs.get("interface_name", "uagv")
         self._version: str = kwargs.get("protocol_version", "2.0.0")
         self._map_id: str = kwargs.get("map_id", "map")

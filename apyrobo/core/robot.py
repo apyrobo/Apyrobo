@@ -55,8 +55,10 @@ class Robot:
                              "e.g. mock://turtlebot4 or ros2://turtlebot4)")
 
         adapter = get_adapter(scheme, robot_name, **kwargs)
-        robot = cls(robot_id=robot_name, adapter=adapter)
-        logger.info("Discovered robot %s via %s adapter", robot_name, scheme)
+        # The adapter's name, because a vda5050:// URI can carry settings too.
+        robot_id = getattr(adapter, "robot_name", robot_name)
+        robot = cls(robot_id=robot_id, adapter=adapter)
+        logger.info("Discovered robot %s via %s adapter", robot_id, scheme)
         return robot
 
     # ------------------------------------------------------------------
