@@ -185,3 +185,20 @@ def test_docs_name_the_broker_and_manufacturer_the_server_uses(broker: _Broker) 
     row = next(line for line in text.splitlines() if line.startswith("| `--robot URI`"))
     assert f"`{adapter._broker}`" in row
     assert f"manufacturer is `{adapter._manufacturer}`" in row
+
+
+def test_docs_row_names_every_uri_setting_and_its_example_parses() -> None:
+    import re
+    from pathlib import Path
+
+    from apyrobo.core.vda5050_adapter import URI_KEYS, parse_robot_name
+
+    text = (Path(__file__).parents[1] / "docs" / "mcp.md").read_text(encoding="utf-8")
+    row = next(line for line in text.splitlines() if line.startswith("| `--robot URI`"))
+    for key in URI_KEYS:
+        assert f"`{key}`" in row
+    example = re.search(r"'vda5050://([^']+)'", row)
+    assert example is not None
+    serial, settings = parse_robot_name(example[1])
+    assert serial == "AGV-0042"
+    assert settings == {"broker": "10.0.0.5:1883", "manufacturer": "mir"}

@@ -65,6 +65,10 @@ Each line links the docs that back it.
   `move_to` with their coordinates, and `apyrobo mcp selftest` warns about a
   place the policy would refuse. `plan_task` and `execute_task` do not read the
   names yet. [Name the places](docs/mcp.md#name-the-places).
+- A `vda5050://` URI can name the broker, the manufacturer and the map
+  (`vda5050://AGV-0042?broker=10.0.0.5:1883&manufacturer=mir`), so `apyrobo mcp`
+  can reach an AGV whose broker is not on localhost. Brokers that need a login or
+  TLS are not supported. [Options](docs/mcp.md#options).
 - `--check-zones-during-move` on `ros2://` also stops the robot when no odometry
   message has arrived for 1 s or two watchdog intervals, whichever is longer
   (4 s by default), with the code `position_stale_during_move`. Other adapters
