@@ -63,8 +63,10 @@ Each line links the docs that back it.
 - A policy file can name places (`places: {kitchen: [4.0, 1.5]}`).
   `robot_status` and the server's instructions list them, so an agent can call
   `move_to` with their coordinates, and `apyrobo mcp selftest` warns about a
-  place the policy would refuse. `plan_task` and `execute_task` do not read the
-  names yet. [Name the places](docs/mcp.md#name-the-places).
+  place the policy would refuse. `plan_task` and `execute_task` with the rule
+  planner read an exact name too ("go to the kitchen") and refuse an unknown
+  one, listing the names they know.
+  [Name the places](docs/mcp.md#name-the-places).
 - A `vda5050://` URI can name the broker, the manufacturer and the map
   (`vda5050://AGV-0042?broker=10.0.0.5:1883&manufacturer=mir`), so `apyrobo mcp`
   can reach an AGV whose broker is not on localhost. Brokers that need a login or

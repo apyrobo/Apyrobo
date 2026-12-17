@@ -746,11 +746,19 @@ A name is not a permission: a move to a place goes through the same checks as
 any other, and `selftest` warns about a place inside a no-go zone or outside the
 allowed areas. The model still picks the coordinates it sends, and nothing
 checks that they are the ones you named; `--confirm-moves` shows them to you
-first. `plan_task` and `execute_task` with the rule planner do not read the
-names: "go to the kitchen" is still refused there.
+first.
+
+`plan_task` and `execute_task` with the rule planner read the names too: "go to
+the kitchen", "deliver the package to dock 3", "deliver from the kitchen to
+dock 3". Only an exact name right after "to", "at" or "from" counts; upper or
+lower case, extra spaces and a leading "the" do not matter. An unknown place, a
+near miss such as "dock 30", or a task that can be read only in part is refused,
+and the reply lists the known names. An LLM planner (`--provider llm`) is not
+given the names.
 
 The server does not start when a place is not two finite numbers, a name is
-empty, or two names differ only in upper or lower case or spaces.
+empty, or two names differ only in upper or lower case, spaces or a leading
+"the".
 
 ### Confirm every move
 
