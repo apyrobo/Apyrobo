@@ -144,6 +144,19 @@ class RuleBasedProvider(AgentProvider):
     _LEADING_POINT = re.compile(r"(?<![\w.])\.\d")
     # A fraction ("1/2"), read as its first number.
     _FRACTION = re.compile(r"\d\s*/\s*\d")
+    # A target in a length unit other than metres ("(200, 300) cm", "2, 3 feet",
+    # "in cm, go to (200, 300)"): the unit was dropped, so "(200, 300) cm" drove
+    # to 200 m, 300 m. "in" for inches only counts at the end of a phrase, so
+    # "(2, 3) in the kitchen" is not one.
+    _LENGTH_UNIT = (
+        r"(?:(?:cm|mm|km|dm|ft|feet|foot|inch(?:es)?|yards?|yds?|miles?"
+        r"|(?:centi|milli|kilo|deci)met(?:er|re)s?)(?![a-z/]|\s*per\b))"
+    )
+    _OTHER_LENGTH_UNIT = re.compile(
+        r"-?\d+\.?\d*\s*,\s*-?\d+\.?\d*\s*\)?\s*[\[(]?\s*"
+        rf"(?:{_LENGTH_UNIT}|in(?=\s*(?:$|[.,;!?)\]]|at\b)))"
+        rf"|\bin\s+{_LENGTH_UNIT}"
+    )
     # A speed with a decimal comma ("speed 0,2", "0,2 m/s"), read as 0.
     _DECIMAL_COMMA_SPEED = re.compile(
         r"\bspeed\s*(?:of\s+|[:=]\s*)?-?\d+,\d|\d,\d+\s*m/s"
@@ -368,6 +381,13 @@ class RuleBasedProvider(AgentProvider):
                 "Not planned: this task has a fraction (like 1/2) that the rule "
                 "planner cannot read, so the robot will not guess. Write it as a "
                 "decimal, like 'at 0.5 m/s'."
+            )
+        if cls._OTHER_LENGTH_UNIT.search(text):
+            return (
+                "Not planned: this task gives a place in a unit other than metres "
+                "(like '(200, 300) cm'), and the rule planner reads every "
+                "coordinate as metres, so the robot would drive to the wrong "
+                "place. Write it in metres, like 'go to (2, 3)'."
             )
         if cls._DECIMAL_COMMA_SPEED.search(text):
             return (
