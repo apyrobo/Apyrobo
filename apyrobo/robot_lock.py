@@ -36,8 +36,19 @@ def needs_lock(robot_uri: str) -> bool:
 
 
 def lock_path(robot_uri: str, directory: str | Path | None = None) -> Path:
-    """The lock file for *robot_uri*: one name per URI, in the temp dir."""
-    digest = hashlib.sha256(robot_uri.strip().encode("utf-8")).hexdigest()[:16]
+    """The lock file for *robot_uri*: one name per URI, in the temp dir.
+
+    A ``vda5050://`` URI can name the same AGV in several ways (with or without
+    the default broker, settings in another order), so there it is one name per
+    broker, manufacturer and serial number.
+    """
+    key = robot_uri.strip()
+    scheme, _, name = key.partition("://")
+    if scheme == "vda5050":
+        from apyrobo.core.vda5050_adapter import robot_key
+
+        key = f"{scheme}://{robot_key(name)}"
+    digest = hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
     base = Path(directory) if directory is not None else Path(tempfile.gettempdir())
     return base / f"apyrobo-robot-{digest}.lock"
 

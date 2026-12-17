@@ -231,6 +231,10 @@ def _check_robot(robot: str, remote: bool) -> None:
     if not name:
         raise ValueError(f"Invalid robot URI: {robot!r}  (expected scheme://name, "
                          "e.g. mock://turtlebot4 or ros2://turtlebot4)")
+    if scheme == "vda5050":
+        from apyrobo.core.vda5050_adapter import parse_robot_name
+
+        parse_robot_name(name)
     if remote:
         return
     from apyrobo.core.adapters import _ADAPTER_REGISTRY, _load_entry_point_adapter
