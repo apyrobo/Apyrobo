@@ -140,7 +140,7 @@ from apyrobo import SafetyEnforcer
 | `stop()` | `()` | Always allowed |
 | `rotate()` | `(angle_rad, speed=None)` | Angular speed enforcement |
 | `check_watchdog()` | `() -> dict \| None` | Check odometry divergence |
-| `escalate()` | `(reason, context=None) -> bool` | Trigger human escalation |
+| `escalate()` | `(reason, context=None) -> bool` | Stop, send the webhook, wait for a person. If the stop fails, the webhook says so and the stop error is raised at once |
 | `acknowledge_escalation()` | `()` | Human ACK |
 | `swap_policy()` | `(new_policy) -> SafetyPolicy` | Hot-swap policy |
 | `add_collision_zone()` | `(zone: dict)` | Add zone at runtime; `ValueError` if min > max or a bound is not a number |
