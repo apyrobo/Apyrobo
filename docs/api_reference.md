@@ -140,6 +140,7 @@ from apyrobo import SafetyEnforcer
 | `stop()` | `()` | Always allowed |
 | `rotate()` | `(angle_rad, speed=None)` | Angular speed enforcement |
 | `check_watchdog()` | `() -> dict \| None` | Check odometry divergence |
+| `end_watch_if_arrived()` | `() -> bool` | When the last move has returned and the robot is within 0.5 m of its target, end the move timeout, the watchdog and the drive-time zone check without stopping the robot |
 | `escalate()` | `(reason, context=None) -> bool` | Stop, send the webhook, wait for a person. If the stop fails, the webhook says so and the stop error is raised at once |
 | `acknowledge_escalation()` | `()` | Human ACK |
 | `swap_policy()` | `(new_policy) -> SafetyPolicy` | Hot-swap policy |
@@ -163,7 +164,7 @@ from apyrobo import SafetyPolicy
 | `max_angular_speed` | `float` | `2.0` | Angular speed cap (rad/s); must be finite and above 0, else `ValueError` |
 | `collision_zones` | `list[dict]` | `[]` | No-go rectangles (`x_min`, `x_max`, `y_min`, `y_max`; a bound left out is open) or simple polygons (`points`: `[[x, y], ...]`); `ValueError` if min > max, a bound is not a number, or a polygon is not simple |
 | `human_proximity_limit` | `float` | `0.5` | Min human distance (m), 0 or more |
-| `move_timeout` | `float \| None` | `120.0` | Auto-stop after (s); above 0, `None` for no timeout |
+| `move_timeout` | `float \| None` | `120.0` | Auto-stop after (s); above 0, `None` for no timeout. Ignored once the move has returned and the robot has been within 0.5 m of its target |
 | `watchdog_tolerance` | `float` | `2.0` | Max odometry divergence (m), 0 or more, infinity to never stop for it: how far the robot may fall back from its closest approach to the commanded position before the watchdog stops it. A robot still driving toward a distant goal is not stopped. The watchdog checks every `watchdog_interval` (2 s) after a move until `stop()`, `cancel()` or `disconnect()`, or until the enforcer is no longer referenced and its `move_timeout` has passed |
 | `min_battery_pct` | `float` | `15.0` | Min battery to accept tasks, 0 to 100; 0 for no floor |
 | `check_zones_during_move` | `bool` | `False` | When `True`, each watchdog tick during a move (every `watchdog_interval`) also checks the robot's reported position: entering a collision zone, or leaving every allowed area, stops the robot and records `zone_entered_during_move` or `left_allowed_area_during_move`. It checks the odometry the adapter reports, not sensors, and only as often as the watchdog runs; a zone or area the robot was already in when the move started counts only after it has left it once. If the adapter's `get_position_age()` says the position is older than 1 s or two watchdog intervals, whichever is longer, the robot is stopped with `position_stale_during_move`. `apyrobo mcp --check-zones-during-move` turns it on for the MCP server |

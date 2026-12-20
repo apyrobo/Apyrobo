@@ -683,7 +683,10 @@ class TestEscalationExtra:
 # ===========================================================================
 
 class TestMoveTimeoutExtra:
-    def test_move_timeout_recorded_in_interventions(self, mock_robot: Robot) -> None:
+    def test_move_timeout_recorded_in_interventions(
+        self, mock_robot: Robot, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(mock_robot, "move", lambda **_: None)  # never gets there
         policy = SafetyPolicy(name="timeout", move_timeout=0.05)
         enforcer = SafetyEnforcer(mock_robot, policy=policy)
         enforcer.move(x=10.0, y=10.0, speed=0.5)

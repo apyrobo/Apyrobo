@@ -104,8 +104,11 @@ class TestWatchdog:
 class TestMoveTimeout:
     """Move timeout auto-stops the robot."""
 
-    def test_move_timeout_auto_stop(self, mock_robot: Robot) -> None:
-        """Robot is auto-stopped when move timeout expires."""
+    def test_move_timeout_auto_stop(
+        self, mock_robot: Robot, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Robot is auto-stopped when move timeout expires before it arrives."""
+        monkeypatch.setattr(mock_robot, "move", lambda **_: None)  # never gets there
         policy = SafetyPolicy(name="fast_timeout", move_timeout=0.1)
         enforcer = SafetyEnforcer(mock_robot, policy=policy)
         enforcer.move(x=10.0, y=10.0, speed=0.5)
