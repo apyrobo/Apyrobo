@@ -37,7 +37,7 @@ def _section() -> str:
 
 def test_links_into_and_out_of_the_section_resolve() -> None:
     links = re.findall(r"\]\(([^)#]*)#([^)]+)\)", _section())
-    assert len(links) == 3
+    assert len(links) == 4
     for page, anchor in links:
         assert anchor in _anchors(DOCS / (page or "mcp.md")), (page, anchor)
     guide = (DOCS / "first-real-robot.md").read_text(encoding="utf-8")
