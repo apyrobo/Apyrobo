@@ -63,7 +63,7 @@ from apyrobo import Robot, Agent
 robot = Robot.discover("ros2://turtlebot4")
 print(robot.capabilities())
 
-agent = Agent(provider="llm", model="claude-sonnet-4-20250514")
+agent = Agent(provider="llm", model="claude-sonnet-5-5")
 result = agent.execute("navigate to the charging dock", robot)
 print(result.status)
 ```

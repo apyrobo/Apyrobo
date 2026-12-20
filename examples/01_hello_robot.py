@@ -32,7 +32,7 @@ def main() -> None:
 
     # ── 2. Execute a task ────────────────────────────────────
     # "rule" provider needs no API key — great for testing.
-    # Swap to provider="llm", model="claude-sonnet-4-20250514" for a real LLM.
+    # Swap to provider="llm", model="claude-sonnet-5-5" for a real LLM.
     agent = Agent(provider="rule")
 
     print(f"Task: {TASK!r}")

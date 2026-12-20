@@ -735,7 +735,7 @@ Nothing here covers arms (joint, force or gripper limits).
 | `--max-move-seconds N` | off | Stop a `move_to`, `rotate` or `execute_task` still running after `N` seconds and report it like a stop (see [When the client goes away](#when-the-client-goes-away)) |
 | `--check-zones-during-move` | off | While a move runs, also check the position the robot reports every 2 s: entering a no-go zone or leaving the allowed areas stops it (see [Check the drive, not only the plan](#check-the-drive-not-only-the-plan)); `check_zones_during_move: true` in a policy file does the same |
 | `--watchdog-interval SECONDS` | 2 | How often, during a move, the watchdog and the drive-time zone check read the position the robot reports; 0.2 to 10, anything else stops the start with a message. A shorter interval catches a zone edge sooner (see [Check the drive, not only the plan](#check-the-drive-not-only-the-plan)); `watchdog_interval` in a policy file does the same, and the flag wins |
-| `--provider` | `rule` | Planner for `plan_task` / `execute_task`; `llm` needs `pip install 'apyrobo[llm]'`, and without it the server does not start. `apyrobo mcp --provider llm config <client>` adds that extra to the uvx command for you |
+| `--provider` | `rule` | Planner for `plan_task` / `execute_task`; `llm` plans with OpenAI's `gpt-6-luna` (there is no `--model` here), so set `OPENAI_API_KEY`. It needs `pip install 'apyrobo[llm]'`, and without it the server does not start. `apyrobo mcp --provider llm config <client>` adds that extra to the uvx command for you |
 
 For a starting point, copy a commented policy from
 [`examples/policies/`](../examples/policies/) (warehouse aisle, lab bench, home

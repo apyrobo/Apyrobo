@@ -92,10 +92,10 @@ To use an LLM provider, install the extra (`pip install 'apyrobo[llm]'`):
 from apyrobo import Agent
 
 # With OpenAI (requires OPENAI_API_KEY env var)
-agent = Agent(provider="llm", model="gpt-4")
+agent = Agent(provider="llm", model="gpt-6-luna")
 
 # With Anthropic
-agent = Agent(provider="llm", model="claude-sonnet-4-20250514")
+agent = Agent(provider="llm", model="claude-sonnet-5-5")
 
 # With any LiteLLM-supported model
 agent = Agent(provider="llm", model="ollama/llama3")

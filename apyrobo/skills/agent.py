@@ -22,6 +22,7 @@ from typing import Any, Generator
 
 from apyrobo.core.robot import Robot
 from apyrobo.core.schemas import TaskResult, TaskStatus, RecoveryAction
+from apyrobo.llm_models import DEFAULT_MAX_TOKENS, DEFAULT_OPENAI_MODEL
 from apyrobo.skills.skill import Skill, BUILTIN_SKILLS
 from apyrobo.skills.executor import SkillGraph, SkillExecutor, ExecutionEvent, ExecutionState, SkillStatus
 from apyrobo.skills.registry import SkillRegistry, DEFAULT_REGISTRY_DIR
@@ -1029,8 +1030,7 @@ class RuleBasedProvider(AgentProvider):
 # The litellm calls below send no temperature: newer Claude and GPT models take
 # only their default, and litellm refuses any other value before it sends the call.
 
-# A reasoning model spends part of this before it writes the plan.
-_PLAN_MAX_TOKENS = 4096
+_PLAN_MAX_TOKENS = DEFAULT_MAX_TOKENS
 
 
 def _empty_answer_error(model: str, finish_reason: str | None) -> RuntimeError:
@@ -1049,8 +1049,8 @@ class LLMProvider(AgentProvider):
 
     Supports OpenAI, Anthropic, local models, etc.
     Set the model via the 'model' parameter, e.g.:
-        - "gpt-4o"
-        - "claude-sonnet-4-20250514"
+        - "gpt-6-luna"
+        - "claude-sonnet-5-5"
         - "ollama/llama3"
     """
 
@@ -1072,7 +1072,7 @@ Rules:
 
 Respond ONLY with a JSON array. No explanation, no markdown."""
 
-    def __init__(self, model: str = "gpt-4o-mini") -> None:
+    def __init__(self, model: str = DEFAULT_OPENAI_MODEL) -> None:
         self._model = model
 
     @property
@@ -1192,7 +1192,7 @@ class ToolCallingProvider(AgentProvider):
     skill functions rather than generating raw JSON.
     """
 
-    def __init__(self, model: str = "gpt-4o") -> None:
+    def __init__(self, model: str = DEFAULT_OPENAI_MODEL) -> None:
         self._model = model
 
     @property
@@ -1590,7 +1590,7 @@ class Agent:
 
     Usage:
         agent = Agent(provider="rule")             # no API key needed
-        agent = Agent(provider="llm", model="gpt-4o")  # requires litellm
+        agent = Agent(provider="llm", model="gpt-6-luna")  # requires litellm
         agent = Agent(provider="routed", router=router) # edge/cloud routing
 
         # With urgency (IN-01):

@@ -184,7 +184,7 @@ APYROBO is **swarm-first**. The `SwarmCoordinator` splits tasks across robots ba
 ### 5. LLM Integration
 
 **APYROBO** is model-agnostic via LiteLLM:
-- OpenAI (GPT-4, GPT-4o)
+- OpenAI (GPT)
 - Anthropic (Claude)
 - Local models (Ollama, vLLM)
 - Multi-tier routing with circuit breakers

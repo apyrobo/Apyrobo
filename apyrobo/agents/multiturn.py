@@ -17,6 +17,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
+from apyrobo.llm_models import DEFAULT_MAX_TOKENS, DEFAULT_OPENAI_MODEL
+
 logger = logging.getLogger(__name__)
 
 # Rough tokens-per-char estimate for context window truncation.
@@ -114,7 +116,7 @@ class MultiTurnAgent:
         follow = agent.chat("actually, go to the living room instead")
     """
 
-    def __init__(self, model: str = "gpt-4o", system_prompt: str = "") -> None:
+    def __init__(self, model: str = DEFAULT_OPENAI_MODEL, system_prompt: str = "") -> None:
         self.model = model
         self.history = ConversationHistory()
         if system_prompt:
@@ -151,7 +153,7 @@ class MultiTurnAgent:
             response = litellm.completion(
                 model=self.model,
                 messages=messages,
-                max_tokens=512,
+                max_tokens=DEFAULT_MAX_TOKENS,
             )
             return response.choices[0].message.content or ""
         except Exception as exc:

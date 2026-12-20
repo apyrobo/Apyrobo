@@ -1628,6 +1628,12 @@ Each line links the docs that back it.
   simulated AGV, not hardware.
 
 ### Changed
+- The default models are `claude-sonnet-5-5` and `gpt-6-luna`. The old Claude
+  default is switched off, so `--provider claude` could not plan; `gpt-4o` and
+  `gpt-4o-mini` go on 14 January 2027. A model you set yourself is passed on
+  unchanged. The `llm` extra now needs `litellm>=1.104.6`, the first release that
+  knows both names. `MultiTurnAgent` and `LiteLLMVLMAdapter` leave the model 4096
+  tokens instead of 512, because the new defaults think before they answer.
 - The rule planner refuses a task with a word its plan does not use, and names
   that word. "Pretend to go to (1, 1)", "go to (1, 1) twice" and "why did you go
   to (1, 1)?" used to drive to (1, 1). "Slowly" is refused with a hint to write a

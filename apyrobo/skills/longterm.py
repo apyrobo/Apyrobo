@@ -17,6 +17,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Callable
 
+from apyrobo.llm_models import DEFAULT_OPENAI_MODEL
+
 logger = logging.getLogger(__name__)
 
 
@@ -172,7 +174,7 @@ class LongHorizonPlanner:
         )
 
         provider = getattr(self._agent, "_provider", None)
-        model = getattr(provider, "model", "gpt-4o")
+        model = getattr(provider, "model", DEFAULT_OPENAI_MODEL)
 
         response = litellm.completion(
             model=model,
