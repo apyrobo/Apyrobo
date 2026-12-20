@@ -554,6 +554,11 @@ Each line links the docs that back it.
 - `apyrobo mcp` no longer answers `stopped` when the robot has not confirmed the
   stop (`ros2://` and `vda5050://`). It answers `stop_not_confirmed`, says that
   the robot may still be moving, and logs `not_confirmed`.
+- The safety enforcer no longer stops a robot for a move that has arrived. The
+  move timeout (120 s by default) leaves it alone, and `apyrobo mcp` ends its
+  watchdog and drive-time zone check once the call has returned and the robot is
+  within 0.5 m of its target, so it does not stop whoever drives the robot next.
+  A watchdog stop logs one line instead of a Python traceback.
 - A skill with retries no longer sends a move again after the safety enforcer
   stopped it, and `RollbackExecutor` leaves a stopped robot where it is and lists
   the steps it did not undo.
