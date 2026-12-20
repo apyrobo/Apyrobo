@@ -1,8 +1,10 @@
-"""The [Unreleased] Highlights block stays short and its links keep working."""
+"""The newest Highlights block stays short and its links keep working."""
 
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -13,11 +15,18 @@ LINK = re.compile(r"\]\(([^)#\s]+)#([^)\s]+)\)")
 
 
 def _highlights() -> str:
-    text = CHANGELOG.read_text(encoding="utf-8")
-    unreleased = text.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
-    assert "### Highlights" in unreleased, "[Unreleased] has no Highlights block"
-    assert unreleased.index("### Highlights") < unreleased.index("### Added")
-    return unreleased.split("### Highlights", 1)[1].split("\n### ", 1)[0]
+    """The newest Highlights block: [Unreleased], or the latest release.
+
+    scripts/bump_version.sh moves the block from [Unreleased] into the new
+    version's section, and these tests have to pass on that commit too.
+    """
+    sections = CHANGELOG.read_text(encoding="utf-8").split("\n## [")[1:3]
+    assert sections[0].startswith("Unreleased]")
+    found = [s for s in sections if "\n### Highlights" in s]
+    assert found, "neither [Unreleased] nor the latest release has a Highlights block"
+    newest = found[0]
+    assert newest.index("### Highlights") < newest.index("### Added")
+    return newest.split("### Highlights", 1)[1].split("\n### ", 1)[0]
 
 
 def _bullets(block: str) -> list[str]:
@@ -82,6 +91,8 @@ def test_client_count_matches_mcp_config():
             "docs/mcp.md#check-the-drive-not-only-the-plan",
         ),
         ("apyrobo mcp audit verify", "It has no key", "docs/mcp.md#check-the-log"),
+        ("name places", "an unknown name is refused", "docs/mcp.md#name-the-places"),
+        ("apyrobo dashboard --audit-log PATH", "newest", "docs/mcp.md#keep-an-audit-log"),
         ("one-click bundle", "build from the repo", "packaging/mcpb/README.md#build-and-check"),
     ],
 )
@@ -101,3 +112,18 @@ def test_drive_time_highlight_matches_the_default_interval():
     text = " ".join(bullet.split())
     assert f"every {policy.watchdog_interval:g} s unless `--watchdog-interval`" in text
     assert "off by default" in text
+
+
+@pytest.mark.skipif(not (shutil.which("bash") and shutil.which("awk")), reason="needs bash and awk")
+def test_releasing_command_prints_the_highlights_with_absolute_links():
+    """docs/RELEASING.md step 3: the block to paste on the GitHub Release page."""
+    step = (ROOT / "docs" / "RELEASING.md").read_text(encoding="utf-8")
+    step = step.split("## 3. Tag", 1)[1].split("\n## ", 1)[0]
+    [command] = [c for c in re.findall(r"```bash\n(.*?)```", step, re.S) if "awk" in c]
+    out = subprocess.run(
+        ["bash", "-c", command.replace("vX.Y.Z", "v9.8.7")],
+        cwd=ROOT, capture_output=True, text=True, check=True, timeout=30,
+    ).stdout
+    base = "https://github.com/apyrobo/Apyrobo/blob/v9.8.7/"
+    assert out.strip() == _highlights().strip().replace("](", f"]({base}")
+    assert f"]({base}docs/mcp.md#name-the-places)" in out
