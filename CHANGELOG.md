@@ -551,6 +551,10 @@ Each line links the docs that back it.
   planners sent a temperature that litellm refuses for them, so each plan fell
   back to the rule planner with one warning. They now send none, leave the model
   4096 tokens instead of 1000, and say so when the model answers without any text.
+- `stop()`, `cancel()` and `emergency_stop()` on `ros2://` end a running move when
+  the robot has no Nav2. The `/cmd_vel` loop kept sending speeds after the zero,
+  and the move reported success at the goal. `move()` now raises
+  `Ros2NavigationError`, as it does with Nav2.
 - `apyrobo mcp` no longer answers `stopped` when the robot has not confirmed the
   stop (`ros2://` and `vda5050://`). It answers `stop_not_confirmed`, says that
   the robot may still be moving, and logs `not_confirmed`.

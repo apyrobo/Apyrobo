@@ -23,6 +23,7 @@ from __future__ import annotations
 import contextlib
 import math
 import os
+import threading
 import time
 
 import pytest
@@ -119,3 +120,43 @@ def test_stop_is_safe_and_leaves_robot_queryable(robot):
     assert isinstance(pos, tuple) and len(pos) == 2
     health = robot._adapter.get_health()
     assert isinstance(health, dict)
+
+
+@pytest.mark.integration
+def test_stop_ends_a_running_move(robot):
+    """A stop from another thread ends the cmd_vel move; the robot stays put."""
+    from apyrobo.core.ros2_bridge import Ros2NavigationError
+
+    x0, y0 = robot.get_position()
+    outcome = []
+
+    def drive():
+        try:
+            robot.move(x=x0 + 4.0, y=y0)
+            outcome.append(None)
+        except Exception as e:
+            outcome.append(e)
+
+    mover = threading.Thread(target=drive, daemon=True)
+    mover.start()
+    deadline = time.time() + 30.0
+    while time.time() < deadline:
+        x, y = robot.get_position()
+        if math.hypot(x - x0, y - y0) > 0.3:
+            break
+        time.sleep(0.05)
+    else:
+        robot.stop()
+        pytest.fail("the robot did not start driving")
+
+    robot.stop()
+    mover.join(timeout=5.0)
+    assert not mover.is_alive(), "move() was still running 5 s after stop()"
+    assert isinstance(outcome[0], Ros2NavigationError), f"move() ended with {outcome[0]!r}"
+
+    time.sleep(1.0)  # let it come to rest
+    x1, y1 = robot.get_position()
+    time.sleep(2.0)
+    x2, y2 = robot.get_position()
+    assert math.hypot(x2 - x1, y2 - y1) < 0.1, "the robot drove on after stop()"
+    assert math.hypot(x1 - x0, y1 - y0) < 2.0

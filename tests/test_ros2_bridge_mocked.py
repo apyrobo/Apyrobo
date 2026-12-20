@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 import sys
+import threading
 import time
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch, call
@@ -1087,6 +1088,141 @@ class TestMoveCmdVel:
         # Target directly behind — yaw error will be ~pi
         adapter._move_cmd_vel(-100.0, 0.0, speed=0.5)
         assert adapter._cmd_vel_pub.publish.call_count >= 1
+
+
+class TestStopEndsCmdVelMove:
+    """Without Nav2, a stop from another thread ends the running move."""
+
+    @pytest.fixture(autouse=True)
+    def _zero_twist(self):
+        def zero_twist():  # as in ROS: a new Twist is all zeros
+            return SimpleNamespace(
+                linear=SimpleNamespace(x=0.0, y=0.0, z=0.0),
+                angular=SimpleNamespace(x=0.0, y=0.0, z=0.0),
+            )
+
+        with patch.object(bridge_module, "Twist", zero_twist):
+            yield
+
+    @staticmethod
+    def _speeds(adapter):
+        """Record (linear, angular) of every Twist that goes out."""
+        sent = []
+        adapter._cmd_vel_pub.publish.side_effect = (
+            lambda t: sent.append((float(t.linear.x), float(t.angular.z)))
+        )
+        return sent
+
+    @pytest.mark.parametrize("halt", ["stop", "cancel", "emergency_stop"])
+    def test_no_speed_after_the_stop_and_move_raises(self, halt):
+        adapter, _ = _build_adapter(has_nav2=False)
+        adapter._position = (0.0, 0.0)
+        adapter._nav_timeout_sec = 10.0
+        sent = self._speeds(adapter)
+        errors = []
+
+        def drive():
+            try:
+                adapter.move(5.0, 0.0, speed=0.5)
+            except Exception as e:
+                errors.append(e)
+
+        mover = threading.Thread(target=drive, daemon=True)
+        mover.start()
+        deadline = time.time() + 5.0
+        while len(sent) < 2 and time.time() < deadline:
+            time.sleep(0.005)
+        assert sent and sent[0][0] > 0
+
+        getattr(adapter, halt)()
+        mover.join(timeout=5.0)
+
+        assert not mover.is_alive()
+        assert len(errors) == 1
+        assert isinstance(errors[0], bridge_module.Ros2NavigationError)
+        assert errors[0].nav_state == NavState.CANCELLED
+        assert sent[-1] == (0.0, 0.0)
+        expected = RobotState.E_STOPPED if halt == "emergency_stop" else RobotState.IDLE
+        assert adapter._state_machine == expected
+
+    @pytest.mark.parametrize("halt", ["stop", "cancel", "emergency_stop"])
+    def test_stop_during_the_wait_wins_over_the_next_speed(self, halt):
+        """The stop lands while the loop sleeps; only zeros follow it."""
+        adapter, _ = _build_adapter(has_nav2=False)
+        adapter._position = (0.0, 0.0)
+        adapter._nav_timeout_sec = 1.0
+        sent = self._speeds(adapter)
+        before = []
+
+        def sleep(_seconds):
+            if not before:
+                before.append(len(sent))
+                getattr(adapter, halt)()
+
+        with (
+            patch.object(bridge_module.time, "sleep", side_effect=sleep),
+            pytest.raises(bridge_module.Ros2NavigationError, match="cancelled"),
+        ):
+            adapter.move(5.0, 0.0, speed=0.5)
+        assert before == [1]
+        assert set(sent[1:]) == {(0.0, 0.0)}
+
+    def test_stop_between_the_loop_check_and_the_publish(self):
+        adapter, _ = _build_adapter(has_nav2=False)
+        adapter._position = (0.0, 0.0)
+        adapter._nav_timeout_sec = 1.0
+        sent = self._speeds(adapter)
+
+        def stop_while_steering(angle):
+            adapter.stop()
+            return angle
+
+        with (
+            patch.object(adapter, "_normalize_angle", side_effect=stop_while_steering),
+            pytest.raises(bridge_module.Ros2NavigationError),
+        ):
+            adapter.move(5.0, 0.0, speed=0.5)
+        assert set(sent) == {(0.0, 0.0)}
+
+    def test_stop_at_the_goal_is_still_a_stop(self):
+        """A robot that coasts into the goal after a stop did not arrive."""
+        adapter, _ = _build_adapter(has_nav2=False)
+        adapter._position = (0.0, 0.0)
+        adapter._nav_timeout_sec = 1.0
+
+        def sleep(_seconds):
+            adapter.stop()
+            adapter._position = (5.0, 0.0)
+
+        with (
+            patch.object(bridge_module.time, "sleep", side_effect=sleep),
+            pytest.raises(bridge_module.Ros2NavigationError),
+        ):
+            adapter.move(5.0, 0.0, speed=0.5)
+
+    def test_reset_right_after_an_estop_does_not_resume_the_move(self):
+        adapter, _ = _build_adapter(has_nav2=False)
+        adapter._position = (0.0, 0.0)
+        adapter._nav_timeout_sec = 1.0
+        sent = self._speeds(adapter)
+
+        def sleep(_seconds):
+            adapter.emergency_stop()
+            adapter.reset_estop()
+
+        with (
+            patch.object(bridge_module.time, "sleep", side_effect=sleep),
+            pytest.raises(bridge_module.Ros2NavigationError),
+        ):
+            adapter.move(5.0, 0.0, speed=0.5)
+        assert set(sent[1:]) == {(0.0, 0.0)}
+
+    def test_a_new_move_drives_after_a_stop(self):
+        adapter, _ = _build_adapter(has_nav2=False)
+        adapter.stop()
+        adapter._position = (1.0, 2.0)
+        adapter.move(1.0, 2.0, speed=0.5)
+        assert adapter._nav_state == NavState.SUCCEEDED
 
 
 # ===========================================================================

@@ -1276,8 +1276,9 @@ if _HAS_ROS2:
             """
             Proportional controller via cmd_vel — used when Nav2 is unavailable.
 
-            Runs a control loop at CMD_VEL_HZ until within GOAL_TOLERANCE_M
-            or timeout.
+            Runs a control loop at CMD_VEL_HZ until within GOAL_TOLERANCE_M,
+            timeout, or a stop(), cancel() or emergency_stop() from another
+            thread.
             """
             speed = speed or self.default_speed
             self._nav_state = NavState.NAVIGATING
@@ -1287,7 +1288,7 @@ if _HAS_ROS2:
             controller_mode = self._config.get("cmd_vel_controller", "pure_pursuit")
             logger.info("cmd_vel: driving to (%.2f, %.2f) speed=%.2f mode=%s", x, y, speed, controller_mode)
 
-            while time.time() - t0 < self._nav_timeout_sec:
+            while self._cmd_vel_may_drive() and time.time() - t0 < self._nav_timeout_sec:
                 dx = x - self._position[0]
                 dy = y - self._position[1]
                 distance = math.sqrt(dx * dx + dy * dy)
@@ -1318,13 +1319,31 @@ if _HAS_ROS2:
                         twist.linear.x *= 0.25
                     twist.angular.z = max(-1.5, min(1.5, twist.linear.x * curvature * self.PROPORTIONAL_GAIN_ANGULAR))
 
+                # Right before the speed goes out: a stop may have come in
+                # since the top of the loop.
+                if not self._cmd_vel_may_drive():
+                    break
                 self._cmd_vel_pub.publish(twist)
                 time.sleep(dt)
 
-            # Timeout
+            # Zero last, also after a stop that arrived between the check and
+            # the publish above.
             self._publish_stop()
+            if not self._cmd_vel_may_drive():
+                self._nav_state = NavState.CANCELLED
+                logger.info("cmd_vel: stopped before the goal")
+                return
+
+            # Timeout
             self._nav_state = NavState.TIMED_OUT
             logger.error("cmd_vel: timed out after %.0fs", self._nav_timeout_sec)
+
+        def _cmd_vel_may_drive(self) -> bool:
+            """False once stop(), cancel() or emergency_stop() ended the move."""
+            return (
+                self._nav_state == NavState.NAVIGATING
+                and self._state_machine != RobotState.E_STOPPED
+            )
 
         # ==================================================================
         # Stop
@@ -1372,6 +1391,9 @@ if _HAS_ROS2:
         def emergency_stop(self) -> None:
             """RT-06: enter E_STOPPED state and publish zero velocity."""
             self._state_machine = RobotState.E_STOPPED
+            if not self._has_nav2 and self._nav_state == NavState.NAVIGATING:
+                # Ends the /cmd_vel loop, also if reset_estop() follows at once.
+                self._nav_state = NavState.CANCELLED
             self._publish_stop()
             if self._has_nav2:
                 self._cancel_every_nav2_goal()
