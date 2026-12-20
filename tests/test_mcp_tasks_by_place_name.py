@@ -170,8 +170,10 @@ def test_without_places_the_refusal_is_as_before():
     assert reason.startswith("No target") and "by name" not in reason
 
 
-def test_coordinates_next_to_an_unused_name_still_plan(server):
-    assert drives(plan(server, "go to (3, 3) near the kitchen")) == [(3.0, 3.0)]
+def test_a_name_the_drive_does_not_use_is_refused(server):
+    made = plan(server, "go to (3, 3) near the kitchen")
+    assert drives(made) == []
+    assert "'near'" in made["reason"]
 
 
 def test_a_name_without_a_letter_is_never_read_as_a_place():

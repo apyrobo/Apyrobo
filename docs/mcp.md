@@ -623,6 +623,15 @@ wait 5 seconds", "and take a photo") is refused as well: it used to drive and
 report `completed` with the wait or the photo dropped. A stop, a status report,
 a speed or "please" after the drive still plans.
 
+Last, every word of a task has to count. When the plan makes no use of a word,
+the task is refused and the reason names the first such word: "pretend to go to
+(1, 1)", "go to (1, 1) twice", "go to (1, 1) tomorrow", "why did you go to
+(1, 1)?" and "go to (1, 1) slowly" move nothing. For a slower drive, give a
+speed: "go to (1, 1) at 0.2 m/s". Courtesies ("please", "can you ...?", "now"),
+"then stop" and a description before the coordinates ("go to the desk at
+(1, 1)") are fine. The description itself is not checked: the robot drives to
+the coordinates. A task that only asks for a stop is never refused for its wording.
+
 `plan_task` checks each drive in the plan against the policy without moving:
 a target in a no-go zone, a target outside every allowed area, and a straight
 route that crosses a zone or leaves the allowed areas (from where the robot is,
