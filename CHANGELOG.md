@@ -544,6 +544,9 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- A skill with retries no longer sends a move again after the safety enforcer
+  stopped it, and `RollbackExecutor` leaves a stopped robot where it is and lists
+  the steps it did not undo.
 - `SafetyEnforcer.escalate()` asks a person for help when the stop itself fails.
   The stop error used to come out first and no webhook was sent. The webhook now
   carries `stop_error` and `may_still_be_moving`, and the error is raised at once.
