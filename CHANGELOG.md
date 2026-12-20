@@ -544,6 +544,9 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `SafetyEnforcer.escalate()` asks a person for help when the stop itself fails.
+  The stop error used to come out first and no webhook was sent. The webhook now
+  carries `stop_error` and `may_still_be_moving`, and the error is raised at once.
 - `stop()` on `ros2://` ends every goal on Nav2's NavigateToPose action, also one
   sent from RViz or by a server that has since died; it used to answer "stopped"
   while the robot drove on. `get_health()["stop_pending"]` is true while Nav2 has
