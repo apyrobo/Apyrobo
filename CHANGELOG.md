@@ -547,6 +547,9 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo mcp` no longer answers `stopped` when the robot has not confirmed the
+  stop (`ros2://` and `vda5050://`). It answers `stop_not_confirmed`, says that
+  the robot may still be moving, and logs `not_confirmed`.
 - A skill with retries no longer sends a move again after the safety enforcer
   stopped it, and `RollbackExecutor` leaves a stopped robot where it is and lists
   the steps it did not undo.

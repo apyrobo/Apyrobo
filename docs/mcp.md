@@ -395,9 +395,9 @@ A second `apyrobo mcp` can end that move: on `ros2://` its `stop` asks Nav2 to
 cancel every goal on the NavigateToPose action, whoever sent it. A test in CI
 does this in Gazebo, with the goal sent by another program. Starting the second
 server does not stop the robot; calling `stop` does. Do not make it your only
-way out: it takes time to start, it needs Nav2 to answer, and the tool says
-`stopped` even when Nav2 did not confirm. What does not depend on a server is the
-robot's own e-stop, and in Nav2 a
+way out: it takes time to start, and it needs Nav2 to answer. When Nav2 does not
+confirm, the tool says so (see [Stopping a move](#stopping-a-move)). What does not
+depend on a server is the robot's own e-stop, and in Nav2 a
 [keepout filter](first-real-robot.md#6-add-a-keepout-filter-for-anywhere-the-robot-must-never-enter)
 and [collision_monitor](first-real-robot.md#7-put-collision_monitor-between-nav2-and-the-base).
 Neither of the two in Nav2 ends the move. With `--audit-log`, such a move is left
@@ -429,6 +429,17 @@ transform and Nav2 feedback, not a fresh query.
 Either way the stop is repeated until the move returns, `execute_task` drops
 its remaining steps, and a motion request sent before a `stop` but not started
 yet is refused. Later moves run as usual.
+
+**When the robot does not confirm the stop.** `stop` answers
+`"status": "stopped"` unless the adapter reports that the stop is still pending.
+Then it answers `"status": "stop_not_confirmed"` with a `stop_note`: the robot
+may still be moving, use its own e-stop. The `STOPPED:` reply of the move says
+the same, and the audit log's `stop` line is `not_confirmed`. Two adapters report
+this: `ros2://` while Nav2 has not confirmed the cancel, and `vda5050://` while
+the stop could not be delivered, for example because the MQTT broker is away. On
+the others `stopped` means that the stop was sent without an error. This is
+tested with a mock that reports a pending stop and with the `vda5050://` adapter
+while its (simulated) broker is away, not on hardware.
 
 **A client that times out now stops the robot.** Most clients give up on a long
 tool call and send that cancel, so a long Nav2 move can stop partway through.
@@ -892,7 +903,7 @@ Each line has `time` (UTC), `tool` (`move_to`, `rotate`, `execute_task` or
 speed the server passed to the robot adapter where one applies (null on a Nav2
 drive whose controller does not take the limit, see [Speed on `ros2://`](#speed-on-ros2)), `policy`, and
 `prev` (see [Check the log](#check-the-log)). A
-refusal, a failure or a `not_limited` drive adds `detail`, cut to 500 characters. Read-only tools are not logged.
+refusal, a failure, a `not_limited` drive or a `not_confirmed` stop adds `detail`, cut to 500 characters. Read-only tools are not logged.
 The line of a `stop` call, and of a move that a `stop` ended, also has
 `stop_received`: the UTC time the server read the stop, before it told the
 robot. Their `time` is later, because it is when the line was written, after
@@ -901,7 +912,8 @@ the move and the stop had returned.
 | `decision` | Meaning |
 | --- | --- |
 | `started` | The motion call passed the client checks and is about to run; the next line says how it ended |
-| `ran` | It finished as asked (`stop` logs only this) |
+| `ran` | It finished as asked |
+| `not_confirmed` | A `stop` was requested, but the robot had not confirmed it when the server answered, so it may still have been moving (see [Stopping a move](#stopping-a-move)) |
 | `clamped` | It finished with a speed the policy lowered |
 | `not_limited` | It finished on `ros2://` through Nav2, but nothing listened on Nav2's `speed_limit` topic, so the policy's speed limit did not apply; `enforced_speed` is null |
 | `refused` | The policy said no (a no-go zone, an allowed area), the client had gone, a `stop` came in after the request, or it cannot confirm; earlier steps of an `execute_task` may have run |
