@@ -555,11 +555,13 @@ class WebhookEmitter:
             except Exception as e:
                 logger.warning("Webhook callback %s error: %s", name, e)
 
-        # HTTP targets (async via thread)
+        # HTTP targets (async via thread). An escalation asks a person for help,
+        # so the process does not exit before that request is done.
+        daemon = event_type != "safety_escalation"
         for target in self._targets.values():
             if target.should_receive(event_type):
                 threading.Thread(
-                    target=self._send_http, args=(target, payload), daemon=True
+                    target=self._send_http, args=(target, payload), daemon=daemon
                 ).start()
 
     def _send_http(self, target: WebhookTarget, payload: dict[str, Any]) -> None:
