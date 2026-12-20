@@ -9,7 +9,7 @@ robot:
 
 agent:
   provider: auto                # "auto", "rule", or "llm"
-  # model: gpt-4o-mini          # uncomment for LLM provider
+  # model: gpt-6-luna           # uncomment for LLM provider
 
 safety:
   policy_name: warehouse

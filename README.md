@@ -189,7 +189,7 @@ print(f"{result.status.value}: {result.steps_completed}/{result.steps_total} ste
 # → completed: 2/2 steps
 
 # LLM-backed — any LiteLLM model string
-agent = Agent(provider="llm", model="claude-sonnet-4-20250514")
+agent = Agent(provider="llm", model="claude-sonnet-5-5")
 result = agent.execute("pick up the object at (5, 3)", robot)
 ```
 

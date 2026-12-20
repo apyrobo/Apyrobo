@@ -21,6 +21,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from apyrobo.llm_models import DEFAULT_OPENAI_MODEL
+
 logger = logging.getLogger(__name__)
 
 
@@ -89,7 +91,7 @@ class ToolCallingAgent:
         result = agent.run("go to position 3, 5")
     """
 
-    def __init__(self, tools: list[SkillTool], model: str = "gpt-4o") -> None:
+    def __init__(self, tools: list[SkillTool], model: str = DEFAULT_OPENAI_MODEL) -> None:
         self.tools = tools
         self.model = model
         self._tool_map: dict[str, SkillTool] = {t.name: t for t in tools}
