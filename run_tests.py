@@ -2902,6 +2902,7 @@ def test_sf01_move_timeout_timer_starts():
 
 def test_sf01_move_timeout_fires():
     robot = Robot.discover("mock://sf01")
+    robot.get_position = lambda: (0.0, 0.0)  # move() returns at once, not there yet
     policy = SafetyPolicy(name="quick", move_timeout=0.1)
     enforcer = SafetyEnforcer(robot, policy=policy)
     enforcer.move(x=5.0, y=5.0)
