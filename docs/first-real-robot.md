@@ -90,6 +90,10 @@ reads the robot's reported position, not sensors. On `ros2://` it also stops the
 robot when no odometry has arrived for more than 1 s. See
 [Check the drive, not only the plan](mcp.md#check-the-drive-not-only-the-plan).
 
+The file can also name the spots you send the robot to, like `kitchen: [4.0, 1.5]`
+under `places:`, read off the map the same way. See
+[Name the places](mcp.md#name-the-places).
+
 ## 3. Check it on `mock://`
 
 Install APYROBO from GitHub on the robot, in a shell where ROS 2 is sourced, so
