@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any, Callable
 
 from apyrobo.core.schemas import RecoveryAction, TaskResult, TaskStatus
 from apyrobo.observability import emit_event
-from apyrobo.skills.executor import SkillExecutor, SkillGraph
+from apyrobo.skills.executor import SkillExecutor, SkillGraph, empty_plan_result
 from apyrobo.skills.skill import SkillStatus
 
 if TYPE_CHECKING:
@@ -153,9 +153,15 @@ class FailoverExecutor:
     # ------------------------------------------------------------------
 
     def execute_graph(self, graph: SkillGraph) -> TaskResult:
-        """Execute graph; on first skill failure, run safe-state then return FAILED."""
+        """Execute graph; on first skill failure, run safe-state then return FAILED.
+
+        A graph with no skills is FAILED too. No skill failed, so no safe-state
+        action runs.
+        """
         robot = self._executor._robot
         order = graph.get_execution_order()
+        if not order:
+            return empty_plan_result()
         completed = 0
 
         for skill in order:
