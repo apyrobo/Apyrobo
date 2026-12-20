@@ -75,8 +75,8 @@ def survey_sector(drone_id: str, col: int, row: int, agent: Agent) -> SurveyResu
     outcome = executor.execute_graph(plan)
     duration = time.monotonic() - t0
 
-    # A task the planner refuses is an empty plan, and running an empty plan
-    # reports completed, so check that there was a step to run.
+    # A task the planner refuses is an empty plan. apyrobo 4.0.0 reports an empty
+    # plan as completed, so check here that there was a step to run.
     error = None
     if len(plan) == 0:
         error = "the planner refused the task"

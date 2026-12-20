@@ -609,7 +609,9 @@ class SkillExecutor:
                       If False (default), execute in topological order.
             trace_id: Optional trace ID for correlation.
 
-        Returns a TaskResult summarising the outcome.
+        Returns a TaskResult summarising the outcome. A graph with no skills
+        is FAILED: nothing ran, and a planner returns an empty graph for a task
+        it refuses.
         """
         # OB-03: Wrap in trace context
         trace_kwargs: dict[str, Any] = {"component": "executor", "skill_count": len(graph)}
@@ -649,7 +651,17 @@ class SkillExecutor:
                         recovery_actions_taken=[RecoveryAction.ABORT],
                     )
 
-            if parallel:
+            if len(graph) == 0:
+                result = TaskResult(
+                    task_name="graph_0_skills",
+                    status=TaskStatus.FAILED,
+                    error=(
+                        "The plan has no steps, so nothing ran. A planner returns "
+                        "an empty plan for a task it refuses."
+                    ),
+                    recovery_actions_taken=[RecoveryAction.ABORT],
+                )
+            elif parallel:
                 result = self._execute_graph_parallel(graph)
             else:
                 result = self._execute_graph_sequential(graph)
