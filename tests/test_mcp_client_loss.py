@@ -49,6 +49,7 @@ class SlowRobot:
         self._stop = self.robot.stop
         self.robot.move = self._blocking_move
         self.robot.stop = self._counting_stop
+        self.robot.cancel = self._counting_stop  # what an idle client's loss sends
 
     def _blocking_move(self, x, y, speed=None):
         self.moves.append((x, y))
@@ -140,6 +141,23 @@ def test_stop_repeats_until_the_motion_call_ends(server):
         time.sleep(0.01)
     server._motion_running = False
     assert robot.stops >= 2
+
+
+@pytest.mark.parametrize(("moving", "expected"), [(True, "stop"), (False, "cancel")])
+def test_an_idle_client_leaving_does_not_send_a_stop(server, moving, expected):
+    """On ros2:// stop() also ends a goal someone else sent; cancel() does not."""
+    calls = []
+
+    def record(name):
+        calls.append(name)
+        server._motion_running = False
+
+    server.toolbox.enforcer.stop = lambda: record("stop")
+    server.toolbox.enforcer.cancel = lambda: record("cancel")
+    server._motion_running = moving
+    server.client_lost("stdin closed")
+    server.join_halt()
+    assert calls == [expected]
 
 
 def test_client_lost_twice_is_one_halt(server):

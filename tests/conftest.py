@@ -28,6 +28,7 @@ try:
     import std_msgs.msg  # noqa: F401
     import action_msgs  # noqa: F401
     import action_msgs.msg  # noqa: F401
+    import action_msgs.srv  # noqa: F401
     import builtin_interfaces  # noqa: F401
     import builtin_interfaces.msg  # noqa: F401
 except ImportError:

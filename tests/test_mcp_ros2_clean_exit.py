@@ -35,7 +35,7 @@ class _Server:
         self.toolbox.enforcer.policy.max_speed = 0.5
         self.toolbox.enforcer.policy.collision_zones = []
         self.toolbox.enforcer.policy.allowed_areas = []
-        self.toolbox.enforcer.stop.side_effect = lambda: order.append("stop")
+        self.toolbox.enforcer.cancel.side_effect = lambda: order.append("cancel")
 
     def serve(self, watch_client: bool = True) -> None:
         self.order.append("serve")
@@ -74,7 +74,7 @@ def test_ros2_node_is_shut_down_after_the_robot_is_stopped(monkeypatch):
     manager = _fake_bridge(monkeypatch, started=True, order=order)
     _run(monkeypatch, order)
     manager.shutdown.assert_called_once()
-    assert order == ["serve", "stop", "join_halt", "ros2_shutdown"]
+    assert order == ["serve", "cancel", "join_halt", "ros2_shutdown"]
 
 
 def test_no_ros2_shutdown_when_no_ros2_robot_started(monkeypatch):

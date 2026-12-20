@@ -36,6 +36,8 @@ _std_msgs_mock = MagicMock()
 _std_msgs_msg_mock = MagicMock()
 _action_msgs_mock = MagicMock()
 _action_msgs_msg_mock = MagicMock()
+_action_msgs_srv_mock = MagicMock()
+_action_msgs_srv_mock.CancelGoal.Response.ERROR_NONE = 0
 _builtin_interfaces_mock = MagicMock()
 _builtin_interfaces_msg_mock = MagicMock()
 _tf_transformations_mock = MagicMock()
@@ -84,6 +86,7 @@ ros2_mocks = {
     "std_msgs.msg": _std_msgs_msg_mock,
     "action_msgs": _action_msgs_mock,
     "action_msgs.msg": _action_msgs_msg_mock,
+    "action_msgs.srv": _action_msgs_srv_mock,
     "builtin_interfaces": _builtin_interfaces_mock,
     "builtin_interfaces.msg": _builtin_interfaces_msg_mock,
     "tf_transformations": _tf_transformations_mock,
@@ -621,6 +624,88 @@ class TestStopAndEStop:
         zero = ("publish", 0.0, 0.0)
         assert events == [zero, ("cancel",), ("waiting",), ("waiting",), zero]
         assert adapter._nav_state == NavState.CANCELLED
+
+    @staticmethod
+    def _nav2_adapter(return_code=0, answers=True):
+        """An adapter whose Nav2 answers "cancel every goal" with *return_code*."""
+        node = _make_node()
+        client, _, _ = _make_nav2_client()
+        cancel_client = MagicMock()
+        cancel_client.service_is_ready.return_value = True
+        future = MagicMock()
+        future.done.return_value = answers
+        future.result.return_value = SimpleNamespace(return_code=return_code)
+        future.add_done_callback.side_effect = lambda cb: cb(future) if answers else None
+        cancel_client.call_async.return_value = future
+        node.create_client.return_value = cancel_client
+        adapter, _ = _build_adapter(
+            has_nav2=True, node=node, nav2_client=client,
+            odom_wait_sec=0, controller_param_timeout_sec=0,
+        )
+        adapter._cancel_client = cancel_client
+        adapter.CANCEL_WAIT_SEC = 0.05
+        return adapter, node
+
+    def test_the_cancel_service_is_the_one_of_the_nav2_action(self):
+        _, node = self._nav2_adapter()
+        services = [c.args[1] for c in node.create_client.call_args_list]
+        assert "navigate_to_pose/_action/cancel_goal" in services
+
+    @pytest.mark.parametrize("halt", ["stop", "emergency_stop"])
+    def test_stop_cancels_a_goal_someone_else_sent(self, halt):
+        adapter, _ = self._nav2_adapter()
+        assert adapter._goal_handle is None
+        getattr(adapter, halt)()
+        adapter._cancel_client.call_async.assert_called_once()
+        assert adapter.get_health()["stop_pending"] is False
+
+    @pytest.mark.parametrize("nav2", [{"answers": False}, {"return_code": 1}])
+    def test_a_stop_nav2_does_not_confirm_is_reported(self, nav2, caplog):
+        adapter, _ = self._nav2_adapter(**nav2)
+        with caplog.at_level("ERROR"):
+            adapter.stop()
+        assert "Nav2 did not confirm the stop" in caplog.text
+        assert adapter.get_health()["stop_pending"] is True
+
+    def test_a_stop_without_a_cancel_service_is_reported(self):
+        adapter, _ = self._nav2_adapter()
+        adapter._cancel_client.service_is_ready.return_value = False
+        adapter.stop()
+        assert adapter.get_health()["stop_pending"] is True
+
+    def test_a_late_answer_settles_the_stop(self):
+        adapter, _ = self._nav2_adapter(answers=False)
+        adapter.stop()
+        future = adapter._cancel_client.call_async.return_value
+        future.add_done_callback.call_args.args[0](future)
+        assert adapter.get_health()["stop_pending"] is False
+
+    def test_an_answer_whose_callback_has_not_run_yet_counts(self, caplog):
+        adapter, _ = self._nav2_adapter()
+        future = adapter._cancel_client.call_async.return_value
+        future.add_done_callback.side_effect = None
+        with caplog.at_level("ERROR"):
+            adapter.stop()
+        assert "did not confirm" not in caplog.text
+        assert adapter.get_health()["stop_pending"] is False
+
+    def test_cancel_ends_only_our_own_goal(self):
+        adapter, _ = self._nav2_adapter()
+        adapter._nav_state = NavState.NAVIGATING
+        adapter._goal_handle = MagicMock()
+        adapter.cancel()
+        adapter._goal_handle.cancel_goal_async.assert_called_once()
+        adapter._cancel_client.call_async.assert_not_called()
+        assert adapter._nav_state == NavState.CANCELLED
+
+    def test_cancel_sends_nothing_when_we_are_not_driving(self):
+        adapter, _ = self._nav2_adapter()
+        adapter._goal_handle = MagicMock()
+        adapter._cmd_vel_pub = MagicMock()
+        adapter.cancel()
+        adapter._goal_handle.cancel_goal_async.assert_not_called()
+        adapter._cancel_client.call_async.assert_not_called()
+        adapter._cmd_vel_pub.publish.assert_not_called()
 
     def test_emergency_stop_sets_state(self):
         adapter, _ = _build_adapter()

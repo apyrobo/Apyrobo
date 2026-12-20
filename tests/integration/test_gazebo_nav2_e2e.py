@@ -609,6 +609,58 @@ def test_mcp_cancel_and_stop_end_a_running_nav2_goal(robot):
     )
 
 
+@pytest.mark.integration
+def test_mcp_stop_ends_a_goal_another_client_sent(robot):
+    """The stop tool halts a drive that this server never started.
+
+    The goal comes from the test's own adapter, as it could from RViz or from a
+    server that has since died. The server under test is sent only a stop.
+    """
+    adapter = robot._adapter
+    cmd = [sys.executable, "-m", "apyrobo", "--verbose", "mcp", "--robot", "ros2://burger"]
+    robot.move(*START, speed=STOP_MAX_SPEED)  # earlier tests leave it partway
+    _wait_until_nav2_ready(adapter, timeout_s=60.0)
+    ended: list[Exception | None] = []
+
+    def drive() -> None:
+        try:
+            robot.move(*GOAL, speed=STOP_MAX_SPEED)
+            ended.append(None)
+        except Exception as exc:
+            ended.append(exc)
+
+    with tempfile.TemporaryFile(mode="w+") as log:
+        client = _StdioMCPClient(cmd, stderr=log)
+        watchdog = threading.Timer(120.0, client.proc.kill)
+        watchdog.start()
+        driver = threading.Thread(target=drive, daemon=True)
+        try:
+            client.request("initialize", {
+                "protocolVersion": "2025-06-18",
+                "capabilities": {},
+                "clientInfo": {"name": "apyrobo-nav2-e2e", "version": "1.0"},
+            })
+            # The server is up and idle before the other client's goal starts.
+            is_error, report = client.call_tool("robot_status", {})
+            assert not is_error, report
+            start = adapter.position
+            driver.start()
+            _wait_until_driving(adapter, start)
+            is_error, stopped = client.call_tool("stop", {})
+            assert not is_error, stopped
+            _assert_stopped_short(adapter, "a stop from another client")
+        finally:
+            watchdog.cancel()
+            client.close()
+        driver.join(timeout=30.0)
+        log.seek(0)
+        server_log = log.read()
+    assert "Nav2: cancelling every goal" in server_log, server_log[-2000:]
+    assert "Nav2 did not confirm the stop" not in server_log, server_log[-2000:]
+    assert "Nav2: sending goal" not in server_log, server_log[-2000:]
+    assert ended and "cancelled" in str(ended[0]), f"the drive ended with {ended}"
+
+
 # After the stop the robot must be still on /odom: noise on a parked
 # TurtleBot3 burger stays well under this.
 STILL_ODOM_M_S = 0.02
