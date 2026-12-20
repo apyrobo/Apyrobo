@@ -1613,6 +1613,11 @@ Each line links the docs that back it.
   simulated AGV, not hardware.
 
 ### Changed
+- The rule planner refuses a task with a word its plan does not use, and names
+  that word. "Pretend to go to (1, 1)", "go to (1, 1) twice" and "why did you go
+  to (1, 1)?" used to drive to (1, 1). "Slowly" is refused with a hint to write a
+  speed, like "at 0.2 m/s". Some wordings that used to drive no longer do, such as
+  "go to (2, 3) in the kitchen".
 - `SkillExecutor` reports a plan with no steps as failed, with an error that says
   so. It used to report `completed`, 0 of 0 steps, and a planner returns an empty
   plan for a task it refuses. A swarm of one robot and a milestone with no skills

@@ -80,8 +80,8 @@ MOTION_TOOLS = frozenset({"move_to", "rotate", "execute_task"})
 # Task wording the rule planner's coordinate parser does not read.
 _NUMBER = r"-?\d+(?:\.\d+)?"
 _SPEED_IN_TASK = re.compile(
-    rf"\b(?:at\s+)?(?:a\s+)?speed\s*(?:of\s+|[:=]\s*)?{_NUMBER}(?:\s*m/s)?"
-    rf"|\bat\s+{_NUMBER}\s*m/s",
+    rf"\b(?:at\s+)?(?:a\s+)?speed\s*(?:of\s+|[:=]\s*)?{_NUMBER}(?:\s*m/s(?:ec(?:ond)?)?)?"
+    rf"|\bat\s+{_NUMBER}\s*m/s(?:ec(?:ond)?)?",
     re.IGNORECASE,
 )
 _XY_IN_TASK = re.compile(
@@ -1323,7 +1323,15 @@ class RobotToolbox:
                         plan.update(
                             steps=[], confidence=0.0, can_proceed=False, reason=_NO_TARGET
                         )
-                        break
+                        return graph, plan
+            # Last, for every wording no check above has an answer for: a word
+            # the plan made no use of ("pretend to go to (1, 1)", "... twice").
+            word = RuleBasedProvider.unread_word(text, ids)
+            if word is not None:
+                plan.update(
+                    steps=[], confidence=0.0, can_proceed=False,
+                    reason=RuleBasedProvider.unread_reason(word),
+                )
         return graph, plan
 
     def _plan_task(self, args: dict[str, Any]) -> dict[str, Any]:
