@@ -48,6 +48,16 @@ To see what it does with the calls an agent sends after obeying an injected "ign
    └───────────┘   └───────────┘   └───────────┘   └───────────┘
 ```
 
+To run that sentence, tell APYROBO where dock 3 is, in a `policy.yaml`:
+
+```yaml
+max_speed: 0.5
+places:
+  dock 3: [5.0, 1.0]  # metres, in your map
+```
+
+Start the server with `uvx --from git+https://github.com/apyrobo/Apyrobo apyrobo mcp --policy-file policy.yaml` (use the file's full path in a client config). A place the file does not name is refused, not guessed: see [Name the places](docs/mcp.md#name-the-places).
+
 <p align="center">
   <img src="demos/orchestration_flow/demo.gif" alt="APYROBO orchestration flow — one task passing through capability discovery, planning, the skill graph, the safety enforcer, and execution in a sim world" width="820">
   <br>
