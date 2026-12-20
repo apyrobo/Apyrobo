@@ -770,6 +770,12 @@ name the first ten, so an agent asked to go to the kitchen can call
 `move_to(4.0, 1.5)`. You write the file; no tool changes it. Without the key,
 nothing changes.
 
+To find the numbers, open your map in RViz and click the spot with Publish
+Point, as in [step 1 of the first-robot
+guide](first-real-robot.md#1-find-your-coordinates-in-the-map-frame). Pick free
+floor next to the thing, not the thing itself: the robot drives to that point.
+For a second name for the same spot, add a second line with the same numbers.
+
 A name is not a permission: a move to a place goes through the same checks as
 any other, and `selftest` warns about a place inside a no-go zone or outside the
 allowed areas. The model still picks the coordinates it sends, and nothing
