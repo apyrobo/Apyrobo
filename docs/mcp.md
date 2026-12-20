@@ -1294,6 +1294,11 @@ when the move started does not count until it has left it once, so a robot can
 drive out of a zone. If a position read fails, the check is skipped for that
 tick and the move goes on.
 
+The check ends when the call has returned and the robot is within 0.5 m of the
+target, so it does not stop the robot when a person or another program drives
+it next. After a move that failed, or that returned before the robot arrived,
+it goes on.
+
 On `ros2://` the server also knows how old that position is. If no odometry
 message has arrived for more than 1 s or two watchdog intervals, whichever is
 longer (4 s by default), the next check stops the robot with
