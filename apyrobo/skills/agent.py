@@ -758,6 +758,113 @@ class RuleBasedProvider(AgentProvider):
             return first
         return None
 
+    # The rest of a task once everything the plan used is taken away must be
+    # empty; see unread_word. These are the parts a plan uses.
+    _OBJECT_STOP = (
+        r"(?:to|at|from|and|then|on|onto|in|into|of|off|near|nearly|nearby|next|almost"
+        r"|around|about|beside|behind|past|beyond|between|above|below|under|over"
+        r"|within|before|after|than|with|without|by|via|for|left|right|front"
+        r"|twice|thrice|once|again|times|only|except|instead|maybe|perhaps|later"
+        r"|tomorrow|today|tonight|soon|slow|slowly|slower|fast|faster|quickly"
+        r"|carefully|gently|safely|backwards?|reverse|go|move|drive|navigate|pick"
+        r"|grab|deliver|bring|carry|transport|place|put|drop|stop|wait|rotate|turn)"
+    )
+    # Up to four words that name a thing or a place: "the red box".
+    _NAME = rf"(?:(?!{_OBJECT_STOP}\b)\w[\w'\u2019-]*\s+){{0,3}}(?!{_OBJECT_STOP}\b)\w[\w'\u2019-]*"
+    _USED_PARTS = tuple(re.compile(part) for part in (
+        # A task sent as JSON: {"task": "go to (2, 3)"}.
+        r"[\"']task[\"']\s*:",
+        # The place: "to the desk at (1, 1)", "from position (1, 2)", "(2, 3) m".
+        rf"\b(?:to|at|from)\s+(?:{_NAME}\s*,?\s*)?(?:\bat\s*)?{_PLACE_PAIR}"
+        r"(?:\s*(?:in\s+)?m(?:et(?:er|re)s?)?\b)?",
+        rf"{_PLACE_PAIR}(?:\s*(?:in\s+)?m(?:et(?:er|re)s?)?\b)?",
+        r"\bfrom\s+(?:here|where\s+(?:you|it)(?:\s+(?:are|is)|['\u2019]re))\b",
+        # The drive.
+        r"\b(?:go|move|drive|navigate)\b",
+    ))
+    _USED_IN_HANDLING = tuple(re.compile(part) for part in (
+        # The object, with its verb.
+        r"\b(?:pick(?:\s+up)?|grab|grasp|get|collect|fetch|take|deliver|bring|carry"
+        r"|transport)\b"
+        rf"(?:\s+(?!(?:here|there|up)\b){_NAME})?(?:\s+(?:up|here|there)\b)?",
+        r"\b(?:drop|put|place|leave|set|unload)\b"
+        rf"(?:\s+(?:off|down)\b)?(?:\s+(?!(?:here|there|down)\b){_NAME})?"
+        rf"(?:\s+(?:off|down|here|there)\b)?(?:\s+(?:on|onto|in|into)\s+{_NAME})?",
+    ))
+    _USED_IN_TURN = tuple(re.compile(part) for part in (
+        r"\b(?:rotate|turn)\b(?:\s+(?:yourself|around)\b)?",
+        r"(?:\bby\s+)?(?<![\w.])-?\d+(?:\.\d+)?\s*(?:degrees?|degs?|\u00b0|radians?|rads?)(?![a-z])",
+        r"\b(?:counter|anti)[- ]?clockwise\b|\bclockwise\b",
+        r"\b(?:to\s+(?:the|your)\s+)?(?:left|right)\b",
+        r"\b(?:in\s+place|on\s+the\s+spot)\b",
+    ))
+    # Words that ask for nothing more than the plan already does.
+    _HARMLESS = tuple(re.compile(part) for part in (
+        r"\b(?:can|could|would|will)\s+you\b",
+        r"\b(?:i\s+want|i\s+need|i['\u2019]?d\s+like|i\s+would\s+like)\s+(?:you|the\s+robot)\s+to\b",
+        r"\blet['\u2019]?s\b|\bthank\s+you\b|\bafter(?:\s+that|wards?)\b",
+        r"\b(?:please|thanks|robot|hey|hi|hello|ok|okay|now|immediately|just"
+        r"|the|a|an|to|at|from|and|then|next|also|with)\b",
+    ))
+    # After the last place or turn: "then stop", "and report status".
+    _THEN_STOP = re.compile(
+        r"\b(?:stop|halt|freeze)\b(?:\s+there\b)?"
+        r"|\breport(?:\s+back)?\b(?:\s+(?:your|the|its)\b)?(?:\s+(?:status|position)\b)?"
+        r"|\btell\s+me\s+(?:where\s+you\s+are|(?:your|the)\s+(?:status|position))\b"
+        r"|\bstatus\b"
+    )
+    _MANNER = re.compile(
+        r"(?:slow(?:ly|er)?|careful(?:ly)?|gent(?:ly|le)|quick(?:ly)?|fast(?:er)?)"
+    )
+    # What the checks on unused words cover; a stop is never refused for its wording.
+    _MOTION_SKILLS = ("navigate_to", "pick_object", "place_object", "rotate")
+
+    @classmethod
+    def unread_word(cls, task: str, skills: list[str]) -> str | None:
+        """The first word of ``task`` that its plan makes no use of, or None.
+
+        ``skills`` are the plan's skill ids. The planner matches keywords, so
+        "pretend to go to (1, 1)" and "go to (1, 1) twice" planned the plain
+        drive. This takes away what the plan used (the verb, the places, the
+        speed, the angle, the object) and a short list of harmless words; a
+        word that is left would be dropped without a word. A plan that moves
+        nothing, or runs a skill of the caller's own, is not checked.
+        """
+        if not any(skill in cls._MOTION_SKILLS for skill in skills):
+            return None
+        # Each part taken away leaves a full stop, so that the words around it
+        # never join into a phrase nobody wrote.
+        text = task.lower().replace("_", " ")
+        text = re.sub(
+            rf"(?:\b(?:at|with)\s+)?(?:\ba\s+)?(?:{cls._SPEED.pattern})", " . ", text
+        )
+        text = re.sub(rf"(?<!\w)(?:{cls._SPEED_UNIT}|m\s*/\s*s)(?![a-z/])", " . ", text)
+        ends = [m.end() for pattern in (cls._PLACE_PAIR, cls._ANGLE.pattern)
+                for m in re.finditer(pattern, text)]
+        tail = max(ends, default=len(text))
+        text = text[:tail] + cls._THEN_STOP.sub(" . ", text[tail:])
+        used = cls._USED_PARTS
+        if "pick_object" in skills or "place_object" in skills:
+            used += cls._USED_IN_HANDLING
+        if "rotate" in skills:
+            used += cls._USED_IN_TURN
+        for part in used + cls._HARMLESS:
+            text = part.sub(" . ", text)
+        left = re.search(r"\w[\w'\u2019-]*", text)
+        return left.group() if left else None
+
+    @classmethod
+    def unread_reason(cls, word: str) -> str:
+        """The refusal for a task with a ``word`` the planner did not use."""
+        if cls._MANNER.fullmatch(word):
+            hint = "To set how fast it drives, give a speed, like 'go to (1, 2) at 0.2 m/s'."
+        else:
+            hint = "Say only what it should do, like 'go to (1, 2)' or 'rotate 90 degrees'."
+        return (
+            f"Not planned: the rule planner does not know what to do with '{word}' in "
+            f"this task, and it will not move the robot and leave a word out. {hint}"
+        )
+
     def plan(self, task: str, available_skills: list[dict[str, Any]],
              capabilities: list[str]) -> list[dict[str, Any]]:
         task_lower = task.lower()
