@@ -12,7 +12,7 @@ no hardware; `nav2_gazebo` needs Linux + Docker (it drives a real physics sim).
 | [fleet_view/](fleet_view/) | **Live browser render** — a fleet moving in real time, tasks planned and dispatched over the wire protocol | `python fleet_view/server.py` → see its README |
 | [drone_survey/](drone_survey/) | 10 drones survey 10 km² in parallel | `python drone_survey/demo.py` |
 | [warehouse_robots/](warehouse_robots/) | 3 robots fill orders via `TaskBus` | `python warehouse_robots/demo.py` |
-| [humanoid_nlp/](humanoid_nlp/) | NL safety policies enforced at runtime | `python humanoid_nlp/demo.py` |
+| [humanoid_nlp/](humanoid_nlp/) | NL safety policies checked before each task | `python humanoid_nlp/demo.py` |
 
 Each directory ships a recorded run (`demo.gif` / `demo.mp4`) plus the tape or
 renderer and the `record.sh` that made it — change a demo, run `./record.sh`,
