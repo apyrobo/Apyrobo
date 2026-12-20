@@ -54,6 +54,21 @@ set up on GitHub and pypi.org, see the comment at the top of that file) and
 creates the GitHub Release. Without the Trusted Publisher, upload by hand
 with `python -m twine upload dist/*`.
 
+The GitHub Release starts with generated notes, which list merged pull requests
+only, so a change pushed without one is missing. Edit the release and paste the
+`### Highlights` block above them, not the whole version section, which is too
+long to read there. This prints the block with links that work on the release
+page (put the version in `TAG`):
+
+```bash
+TAG=vX.Y.Z
+awk '/^### /{if (f) exit; f = /Highlights/; next} f' CHANGELOG.md |
+  sed "s#](#](https://github.com/apyrobo/Apyrobo/blob/$TAG/#g"
+```
+
+Below it, link the full list:
+`https://github.com/apyrobo/Apyrobo/blob/vX.Y.Z/CHANGELOG.md`.
+
 ## 4. Check the published package
 
 Once the upload is on PyPI, from any machine with Python 3.10+:
