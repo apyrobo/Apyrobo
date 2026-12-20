@@ -132,6 +132,7 @@ try:
     from sensor_msgs.msg import LaserScan, Image, Imu
     from nav2_msgs.action import ComputePathToPose, NavigateToPose
     from action_msgs.msg import GoalStatus
+    from action_msgs.srv import CancelGoal
     import tf_transformations  # euler/quaternion conversion
 
     _HAS_ROS2 = True
@@ -441,6 +442,8 @@ if _HAS_ROS2:
         # response (timeout)" when it has not yet discovered our response
         # reader, and the client never hears back.
         GOAL_RESEND_SEC = 2.0
+        # How long stop() waits for Nav2 to confirm that its goals are cancelled.
+        CANCEL_WAIT_SEC = 5.0
         PLAN_TIMEOUT_SEC = 10.0
         GOAL_TOLERANCE_M = 0.25
         CMD_VEL_HZ = 10.0
@@ -510,6 +513,7 @@ if _HAS_ROS2:
             self._nav_state = NavState.IDLE
             self._state_machine = RobotState.IDLE
             self._goal_handle: Any = None
+            self._stop_pending = False  # a stop Nav2 has not confirmed
             self._has_odom = False
             self._last_odom_time: float | None = None  # time.monotonic()
             self._has_nav2 = False
@@ -553,6 +557,15 @@ if _HAS_ROS2:
                 logger.warning("Could not create Nav2 action client: %s", e)
                 self._nav2_client = None
                 self._has_nav2 = False
+
+            # --- Nav2 cancel service: an ActionClient can only cancel its own goals ---
+            self._cancel_client: Any = None
+            if self._has_nav2:
+                self._cancel_client = self._node.create_client(
+                    CancelGoal,
+                    f"{self._config['nav2_action']}/_action/cancel_goal",
+                    callback_group=self._cb_group,
+                )
 
             # --- Nav2 speed limit, published before each goal ---
             # Reliable + transient local: matches Nav2's subscriber whether it
@@ -952,6 +965,9 @@ if _HAS_ROS2:
             # until the next one, so a move without a speed clears it.
             self._publish_nav2_speed_limit(speed)
 
+            # Nav2 drives one goal at a time: this one replaces whatever an
+            # unconfirmed stop may have left running.
+            self._stop_pending = False
             self._nav_state = NavState.NAVIGATING
             logger.info(
                 "Nav2: sending goal (%.2f, %.2f) yaw=%.1f°",
@@ -1206,11 +1222,51 @@ if _HAS_ROS2:
             """Cancel the current Nav2 goal."""
             if self._goal_handle is not None:
                 logger.info("Nav2: cancelling current goal")
-                cancel_future = self._goal_handle.cancel_goal_async()
-                # Wait briefly for cancel confirmation
-                t0 = time.time()
-                while not cancel_future.done() and time.time() - t0 < 5.0:
-                    time.sleep(0.05)
+                self._wait_for_cancel([self._goal_handle.cancel_goal_async()])
+
+        def _wait_for_cancel(self, futures: list[Any]) -> None:
+            """Wait briefly for Nav2 to answer every cancel request in *futures*."""
+            t0 = time.time()
+            while (
+                not all(f.done() for f in futures)
+                and time.time() - t0 < self.CANCEL_WAIT_SEC
+            ):
+                time.sleep(0.05)
+
+        def _cancel_every_nav2_goal(self) -> None:
+            """Cancel every goal on the NavigateToPose action, whoever sent it.
+
+            _stop_pending stays True until Nav2 confirms, also if its answer
+            comes after the wait.
+            """
+            self._stop_pending = True
+            futures = []
+            every: Any = None
+            if self._goal_handle is not None:
+                logger.info("Nav2: cancelling current goal")
+                futures.append(self._goal_handle.cancel_goal_async())
+            if self._cancel_client is not None and self._cancel_client.service_is_ready():
+                logger.info("Nav2: cancelling every goal on %s", self._config["nav2_action"])
+                # An empty goal id and a zero stamp mean "all goals"
+                # (action_msgs/srv/CancelGoal).
+                every = self._cancel_client.call_async(CancelGoal.Request())
+                every.add_done_callback(self._every_goal_cancelled)
+                futures.append(every)
+            self._wait_for_cancel(futures)
+            if every is not None and every.done():
+                # rclpy may run the callback a moment after done() turns True.
+                self._every_goal_cancelled(every)
+            if self._stop_pending:
+                logger.error(
+                    "Nav2 did not confirm the stop: the robot may still be moving. "
+                    "Use its own e-stop"
+                )
+
+        def _every_goal_cancelled(self, future: Any) -> None:
+            """Callback when Nav2 answers the request to cancel every goal."""
+            response = future.result()
+            if response is not None and response.return_code == CancelGoal.Response.ERROR_NONE:
+                self._stop_pending = False
 
         # ==================================================================
         # Navigation — cmd_vel fallback (proportional controller)
@@ -1275,18 +1331,39 @@ if _HAS_ROS2:
         # ==================================================================
 
         def stop(self) -> None:
-            """Immediately halt all motion — cancels Nav2 goal if active."""
-            if self._nav_state == NavState.NAVIGATING:
-                if self._has_nav2 and self._goal_handle is not None:
-                    # Zero first: the cancel below can wait seconds on a slow Nav2.
-                    self._publish_stop()
-                    self._cancel_nav2()
-                self._nav_state = NavState.CANCELLED
+            """Halt all motion, also a Nav2 goal that another program sent.
 
+            Cancels every goal on the NavigateToPose action. If Nav2 does not
+            confirm within CANCEL_WAIT_SEC, an error is logged and
+            get_health()["stop_pending"] is True.
+            """
+            navigating = self._nav_state == NavState.NAVIGATING
+            if self._has_nav2:
+                # Zero first: the cancel below can wait seconds on a slow Nav2.
+                self._publish_stop()
+                self._cancel_every_nav2_goal()
+            self._end_motion(navigating)
+            logger.info("ROS2Adapter: STOPPED")
+
+        def cancel(self) -> None:
+            """Cancel the goal this adapter is driving to, and no other.
+
+            Unlike stop(), it leaves a goal that another program sent running,
+            and does nothing when this adapter is not driving.
+            """
+            if self._nav_state != NavState.NAVIGATING:
+                return
+            if self._has_nav2:
+                self._publish_stop()
+                self._cancel_nav2()
+            self._end_motion(True)
+
+        def _end_motion(self, navigating: bool) -> None:
+            if navigating:
+                self._nav_state = NavState.CANCELLED
             self._publish_stop()
             if self._state_machine != RobotState.E_STOPPED:
                 self._state_machine = RobotState.IDLE
-            logger.info("ROS2Adapter: STOPPED")
 
         def _publish_stop(self) -> None:
             """Publish zero velocity on cmd_vel."""
@@ -1296,8 +1373,12 @@ if _HAS_ROS2:
             """RT-06: enter E_STOPPED state and publish zero velocity."""
             self._state_machine = RobotState.E_STOPPED
             self._publish_stop()
-            if self._has_nav2 and self._goal_handle is not None:
-                self._cancel_nav2()
+            if self._has_nav2:
+                self._cancel_every_nav2_goal()
+
+        def get_health(self) -> dict[str, Any]:
+            """Adapter health; stop_pending is True after a stop Nav2 has not confirmed."""
+            return {**super().get_health(), "stop_pending": self._stop_pending}
 
         def reset_estop(self) -> None:
             """Leave E_STOPPED and return to IDLE."""

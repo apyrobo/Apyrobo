@@ -391,9 +391,12 @@ frozen with `SIGSTOP` while the robot was driving. The robot kept its speed unti
 it arrived, so a longer move means a longer drive.
 `--max-move-seconds` and `--check-zones-during-move` end with the server too.
 
-Do not count on a second `apyrobo mcp` to stop that move. On `ros2://` its
-`stop` cancels only a goal it sent itself, so it answered `stopped` and the robot
-drove on, 3 times out of 3. What is left is what runs outside the server: the
+A second `apyrobo mcp` can end that move: on `ros2://` its `stop` asks Nav2 to
+cancel every goal on the NavigateToPose action, whoever sent it. A test in CI
+does this in Gazebo, with the goal sent by another program. Starting the second
+server does not stop the robot; calling `stop` does. Do not make it your only
+way out: it takes time to start, it needs Nav2 to answer, and the tool says
+`stopped` even when Nav2 did not confirm. What does not depend on a server is the
 robot's own e-stop, and in Nav2 a
 [keepout filter](first-real-robot.md#6-add-a-keepout-filter-for-anywhere-the-robot-must-never-enter)
 and [collision_monitor](first-real-robot.md#7-put-collision_monitor-between-nav2-and-the-base).
