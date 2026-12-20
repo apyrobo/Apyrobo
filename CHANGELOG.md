@@ -544,6 +544,10 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- Planning with an LLM works with current Claude and GPT models again. The
+  planners sent a temperature that litellm refuses for them, so each plan fell
+  back to the rule planner with one warning. They now send none, leave the model
+  4096 tokens instead of 1000, and say so when the model answers without any text.
 - A skill with retries no longer sends a move again after the safety enforcer
   stopped it, and `RollbackExecutor` leaves a stopped robot where it is and lists
   the steps it did not undo.
