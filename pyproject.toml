@@ -64,7 +64,7 @@ slack = [
     "slack-bolt>=1.18",
 ]
 llm = [
-    "litellm>=1.0",        # Model-agnostic LLM/VLM interface
+    "litellm>=1.104.6",    # first release that knows our default models
 ]
 conformance = [
     "jsonschema>=4.21",    # schema-validation checks in `apyrobo conformance`

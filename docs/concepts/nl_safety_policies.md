@@ -79,7 +79,7 @@ import litellm
 from apyrobo.safety.nl_policy import NLPolicyParser
 
 class LiteLLM:
-    def __init__(self, model: str = "gpt-4o-mini") -> None:
+    def __init__(self, model: str = "gpt-6-luna") -> None:
         self.model = model
 
     def complete(self, prompt: str) -> str:

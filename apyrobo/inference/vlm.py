@@ -6,7 +6,7 @@ enabling robots to reason about their environment from camera feeds.
 
 Classes:
     VLMAdapter       — abstract base
-    LiteLLMVLMAdapter — real adapter via litellm (gpt-4o, claude-3, etc.)
+    LiteLLMVLMAdapter — real adapter via litellm (any model that reads images)
     MockVLMAdapter   — deterministic responses for testing
 """
 
@@ -16,6 +16,8 @@ import base64
 import logging
 from abc import ABC, abstractmethod
 from typing import Any
+
+from apyrobo.llm_models import DEFAULT_MAX_TOKENS, DEFAULT_OPENAI_MODEL
 
 logger = logging.getLogger(__name__)
 
@@ -36,11 +38,13 @@ class LiteLLMVLMAdapter(VLMAdapter):
     """
     VLM adapter that routes requests through litellm.
 
-    Supports any model with vision capability: gpt-4o, claude-3-opus,
-    gemini-pro-vision, etc.
+    Supports any model with vision capability: gpt-6-luna,
+    claude-sonnet-5-5, etc.
     """
 
-    def __init__(self, model: str = "gpt-4o", max_tokens: int = 512) -> None:
+    def __init__(
+        self, model: str = DEFAULT_OPENAI_MODEL, max_tokens: int = DEFAULT_MAX_TOKENS
+    ) -> None:
         self.model = model
         self.max_tokens = max_tokens
 

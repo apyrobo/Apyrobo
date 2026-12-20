@@ -190,6 +190,7 @@ def check_llm_if_configured() -> bool:
     """If an LLM model is configured, verify we can reach it."""
     try:
         from apyrobo.config import ApyroboConfig
+        from apyrobo.llm_models import DEFAULT_MAX_TOKENS, DEFAULT_OPENAI_MODEL
         cfg = ApyroboConfig.from_env()
 
         # Only test if user explicitly configured a model
@@ -202,9 +203,9 @@ def check_llm_if_configured() -> bool:
         # Try a minimal litellm completion to verify connectivity
         import litellm
         resp = litellm.completion(
-            model=model or "gpt-3.5-turbo",
+            model=model or DEFAULT_OPENAI_MODEL,
             messages=[{"role": "user", "content": "ping"}],
-            max_tokens=1,
+            max_tokens=DEFAULT_MAX_TOKENS,
             timeout=10,
         )
         assert resp.choices

@@ -45,7 +45,7 @@ Features:
 
 Usage:
     router = InferenceRouter(config={
-        "cloud": {"model": "claude-sonnet-4-20250514", "max_latency_ms": 5000},
+        "cloud": {"model": "claude-sonnet-5-5", "max_latency_ms": 5000},
         "edge":  {"model": "ollama/llama3", "max_latency_ms": 1000},
     })
     agent = Agent(provider="routed", router=router)
@@ -68,6 +68,7 @@ from collections import deque
 from enum import Enum
 from typing import Any, Generator
 
+from apyrobo.llm_models import DEFAULT_OPENAI_MODEL
 from apyrobo.skills.agent import AgentProvider, RuleBasedProvider, LLMProvider
 from apyrobo.observability import emit_event
 
@@ -584,9 +585,9 @@ class InferenceRouter(AgentProvider):
 
         Config format:
             {
-                "cloud": {"model": "claude-sonnet-4-20250514", "max_latency_ms": 5000, "priority": 0},
+                "cloud": {"model": "claude-sonnet-5-5", "max_latency_ms": 5000, "priority": 0},
                 "edge": {"model": "ollama/llama3:8b", "max_latency_ms": 1000, "priority": 1, "is_edge": true},
-                "vlm": {"model": "gpt-4o", "is_vlm": true, "max_latency_ms": 8000},
+                "vlm": {"model": "gpt-6-luna", "is_vlm": true, "max_latency_ms": 8000},
             }
         """
         budget_config = config.pop("_budget", None)
@@ -981,7 +982,7 @@ class InferenceRouter(AgentProvider):
         vlm_tiers = [t for t in self._tiers if t.is_vlm and t.health.is_healthy]
         if vlm_tiers:
             tier = min(vlm_tiers, key=lambda t: t.health.avg_latency_ms)
-            adapter = LiteLLMVLMAdapter(model=tier.provider.model if hasattr(tier.provider, "model") else "gpt-4o")
+            adapter = LiteLLMVLMAdapter(model=tier.provider.model if hasattr(tier.provider, "model") else DEFAULT_OPENAI_MODEL)
             router = VLMRouter(adapter=adapter)
         else:
             logger.debug("route_vision: no healthy VLM tier — using mock adapter")
