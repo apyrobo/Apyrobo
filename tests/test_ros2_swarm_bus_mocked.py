@@ -69,6 +69,7 @@ extra_mocks = {
     "nav2_msgs.action": _nav2_msgs_action_mock,
     "action_msgs": _action_msgs_mock,
     "action_msgs.msg": _action_msgs_msg_mock,
+    "action_msgs.srv": MagicMock(),
     "builtin_interfaces": _builtin_interfaces_mock,
     "builtin_interfaces.msg": _builtin_interfaces_msg_mock,
     "tf_transformations": _tf_transformations_mock,

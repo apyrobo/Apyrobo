@@ -2631,7 +2631,13 @@ class MCPServer:
         while True:
             detail = reason
             try:
-                self.toolbox.enforcer.stop()
+                # With no motion call of ours running, cancel(): on ros2://
+                # stop() also ends a goal that someone else sent, and closing
+                # an idle client must not end an operator's drive.
+                if self._motion_running:
+                    self.toolbox.enforcer.stop()
+                else:
+                    self.toolbox.enforcer.cancel()
             except Exception as exc:
                 logger.error("MCP: stop after client loss failed: %s", exc)
                 detail = f"{reason}; stop failed: {exc}"

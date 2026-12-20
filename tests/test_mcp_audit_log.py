@@ -292,7 +292,7 @@ def test_a_stop_that_failed_after_a_client_loss_says_so(log):
     def no_link():
         raise RuntimeError("no link")
 
-    server.toolbox.enforcer.stop = no_link
+    server.toolbox.enforcer.cancel = no_link
     server.client_lost("stdin closed")
     wait_for_halt(server)
     assert lines(log)[0]["detail"] == "stdin closed; stop failed: no link"

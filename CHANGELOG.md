@@ -544,6 +544,11 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `stop()` on `ros2://` ends every goal on Nav2's NavigateToPose action, also one
+  sent from RViz or by a server that has since died; it used to answer "stopped"
+  while the robot drove on. `get_health()["stop_pending"]` is true while Nav2 has
+  not confirmed it. `cancel()` on `ros2://` ends only this adapter's own goal, so
+  an idle `apyrobo mcp` client that leaves does not end someone else's drive.
 - The natural-language safety demo drives each task to its own place at the
   speed it checked. It used to drive every task at 0.5 m/s, above its own
   0.3 m/s rule, and it now counts the accuracy it prints.
