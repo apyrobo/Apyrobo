@@ -44,6 +44,7 @@ from apyrobo.skills.registry import SkillRegistry, PackageConflict
 from apyrobo.safety.enforcer import SafetyEnforcer, SafetyPolicy
 from apyrobo.safety.confidence import ConfidenceEstimator
 from apyrobo.config import ApyroboConfig
+from apyrobo.llm_models import DEFAULT_ANTHROPIC_MODEL, DEFAULT_OPENAI_MODEL
 
 
 # ---------------------------------------------------------------------------
@@ -52,26 +53,26 @@ from apyrobo.config import ApyroboConfig
 
 # Friendly short-names and their (provider, model) translations.
 _PROVIDER_ALIASES: dict[str, tuple[str, str]] = {
-    "anthropic": ("llm", "claude-sonnet-4-20250514"),
-    "claude": ("llm", "claude-sonnet-4-20250514"),
-    "openai": ("llm", "gpt-4o"),
-    "gpt": ("llm", "gpt-4o"),
-    "gpt4": ("llm", "gpt-4o"),
-    "gpt-4": ("llm", "gpt-4o"),
+    "anthropic": ("llm", DEFAULT_ANTHROPIC_MODEL),
+    "claude": ("llm", DEFAULT_ANTHROPIC_MODEL),
+    "openai": ("llm", DEFAULT_OPENAI_MODEL),
+    "gpt": ("llm", DEFAULT_OPENAI_MODEL),
+    "gpt4": ("llm", DEFAULT_OPENAI_MODEL),
+    "gpt-4": ("llm", DEFAULT_OPENAI_MODEL),
     "ollama": ("llm", "ollama/llama3"),
 }
 
-_PROVIDER_TABLE = """\
+_PROVIDER_TABLE = f"""\
   Provider name       Equivalent to
   ─────────────────────────────────────────────────────────────
   rule                Built-in rule-based planner (no API key)
   llm                 LiteLLM provider — set --model explicitly
   tool_calling        LLM with structured tool-calling
   multi_turn          LLM with clarifying question support
-  anthropic           llm --model claude-sonnet-4-20250514
-  claude              llm --model claude-sonnet-4-20250514
-  openai              llm --model gpt-4o
-  gpt                 llm --model gpt-4o
+  anthropic           llm --model {DEFAULT_ANTHROPIC_MODEL}
+  claude              llm --model {DEFAULT_ANTHROPIC_MODEL}
+  openai              llm --model {DEFAULT_OPENAI_MODEL}
+  gpt                 llm --model {DEFAULT_OPENAI_MODEL}
   ollama              llm --model ollama/llama3
 
   For LLM providers, set the matching env var:

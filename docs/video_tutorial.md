@@ -129,7 +129,7 @@ print(result.status.value)  # "completed"
 print(f"{result.steps_completed}/{result.steps_total} steps")  # "4/4 steps"
 
 # LLM-powered agent (any provider via LiteLLM)
-agent = Agent(provider="llm", model="gpt-4o")
+agent = Agent(provider="llm", model="gpt-6-luna")
 result = agent.execute("scan the warehouse perimeter", robot)
 ```
 

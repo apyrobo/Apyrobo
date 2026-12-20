@@ -82,7 +82,7 @@ def test_doc_example_runs_with_litellm_stubbed(monkeypatch: pytest.MonkeyPatch) 
     policy = ns["policy"]
     assert policy.constraint_type == "time_window"
     assert policy.source == "llm"
-    assert calls and calls[0]["model"] == "gpt-4o-mini"
+    assert calls and calls[0]["model"] == "gpt-6-luna"
 
 
 def test_doc_no_longer_passes_an_agent_instance() -> None:

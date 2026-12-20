@@ -161,7 +161,9 @@ def model_server(monkeypatch):
 
 
 @pytest.mark.parametrize("provider", ["llm", "tool_calling"])
-@pytest.mark.parametrize("model", ["claude-sonnet-5-5", "claude-opus-4-7", "gpt-5", "gpt-4o"])
+@pytest.mark.parametrize(
+    "model", ["claude-sonnet-5-5", "claude-opus-4-7", "gpt-5", "gpt-6-luna", "gpt-4o"]
+)
 def test_the_request_leaves_litellm_and_the_llm_makes_the_plan(model_server, provider, model):
     pytest.importorskip("litellm")
     agent = Agent(provider=provider, model=model)
