@@ -38,6 +38,9 @@ logger = logging.getLogger(__name__)
 # seconds, however short the watchdog interval is.
 POSITION_STALE_MIN_S = 1.0
 
+# A robot this close to its target, in metres, counts as arrived.
+ARRIVED_M = 0.5
+
 
 class SafetyViolation(Exception):
     """Raised when a command violates a safety constraint."""
@@ -706,8 +709,17 @@ def route_leaves_areas(
 def _watchdog_tick(ref: weakref.ref[SafetyEnforcer]) -> None:
     """Run one watchdog check, unless the enforcer has been freed."""
     enforcer = ref()
-    if enforcer is not None:
+    if enforcer is None:
+        return
+    try:
         enforcer._watchdog_check()
+    except SafetyViolation:
+        pass  # logged where the robot was stopped, and nobody catches it here
+    except Exception as exc:
+        logger.error(
+            "SAFETY WATCHDOG: the check failed, so this move is no longer watched: %s: %s",
+            type(exc).__name__, exc,
+        )
 
 
 class SafetyEnforcer:
@@ -759,6 +771,11 @@ class SafetyEnforcer:
         # SF-01: Move timeout tracking
         self._move_timer: threading.Timer | None = None
         self._move_start_time: float | None = None
+        # The latest move sent, and whether the robot's move() has returned
+        # for it without an error. Some adapters return at once, so a return
+        # alone does not mean that the robot has arrived.
+        self._current_move = object()
+        self._move_returned = False
         self._lock = threading.Lock()
         # Replaced by every stop() and cancel(), and when the enforcer stops
         # the robot by itself, see _refuse_if_stopped(). Not
@@ -1028,6 +1045,8 @@ class SafetyEnforcer:
 
         # --- SF-01: Start move timeout timer ---
         self._cancel_move_timer()
+        this_move = self._current_move = object()
+        self._move_returned = False
         self._move_timer = threading.Timer(
             self._policy.move_timeout, self._on_move_timeout
         )
@@ -1048,6 +1067,8 @@ class SafetyEnforcer:
         # A move that blocks until arrival leaves the robot at the target:
         # from here on, drifting away by more than the tolerance trips.
         self._observe_progress()
+        if self._current_move is this_move:
+            self._move_returned = True
 
     def _refuse_if_stopped(self, last_stop: object, command: str) -> None:
         """Refuse *command* if a stop or cancel came in since *last_stop* was read.
@@ -1081,7 +1102,17 @@ class SafetyEnforcer:
     # ------------------------------------------------------------------
 
     def _on_move_timeout(self) -> None:
-        """Called by Timer when a move exceeds the configured timeout."""
+        """Called by Timer when a move exceeds the configured timeout.
+
+        A move that has arrived is over: the robot may be turning, picking or
+        driving for somebody else by now, so it is left alone.
+        """
+        if self._move_returned:
+            self._observe_progress()
+            closest = self._closest_to_target
+            if closest is not None and closest <= ARRIVED_M:
+                logger.debug("Move timeout ignored: the robot had reached its target")
+                return
         logger.error(
             "SAFETY: Move timeout (%.0fs) — auto-stopping robot %s",
             self._policy.move_timeout, self._robot.robot_id,
@@ -1400,6 +1431,31 @@ class SafetyEnforcer:
         )
         self._watchdog_timer.daemon = True
         self._watchdog_timer.start()
+
+    def end_watch_if_arrived(self) -> bool:
+        """End the watch on the last move if the robot is at its target.
+
+        Ends the move timeout, the watchdog and the drive-time zone check
+        without stopping the robot. For a caller that is done with a move
+        and must not stop what somebody else does with the robot next. While
+        move() is still running, after it failed, or when the robot is more
+        than 0.5 m from the target or cannot say where it is, nothing changes
+        and the result is False.
+        """
+        if not self._move_returned or self._last_commanded_position is None:
+            return False
+        target = self._last_commanded_position
+        try:
+            here = self._robot.get_position()
+            distance = math.hypot(here[0] - target[0], here[1] - target[1])
+        except Exception as e:
+            logger.debug("Could not read whether the robot has arrived: %s", e)
+            return False
+        if not distance <= ARRIVED_M:
+            return False
+        self._cancel_move_timer()
+        self._cancel_watchdog_timer()
+        return True
 
     def _observe_progress(self) -> None:
         """Note how close the robot is to its target now, if it can say."""

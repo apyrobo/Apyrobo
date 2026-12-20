@@ -750,7 +750,12 @@ class RobotToolbox:
         _, handler = self._tools[name]
         self.check_arguments(name, arguments)
         self.claim_robot(name)
-        return handler(arguments)
+        result = handler(arguments)
+        if name in MOTION_TOOLS:
+            # The agent's move is over: whoever drives the robot next must not
+            # be stopped for leaving its target.
+            self.enforcer.end_watch_if_arrived()
+        return result
 
     def confirmation_prompt(self, name: str, arguments: dict[str, Any]) -> str | None:
         """What the user is asked to confirm under --confirm-moves.

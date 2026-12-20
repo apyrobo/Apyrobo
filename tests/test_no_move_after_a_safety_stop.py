@@ -149,8 +149,9 @@ def _run_with_rollback(
     return runner, result
 
 
-@pytest.mark.parametrize("how", ["stop", "_on_move_timeout"])
+@pytest.mark.parametrize("how", ["stop", "_stop_robot"])
 def test_a_rollback_leaves_a_stopped_robot_where_it_is(add_handler: Any, how: str) -> None:
+    # _stop_robot: how the enforcer stops the robot by itself.
     robot = _Robot()
     enforcer = SafetyEnforcer(robot)
 
