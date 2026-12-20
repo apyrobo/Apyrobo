@@ -760,7 +760,8 @@ class SafetyEnforcer:
         self._move_timer: threading.Timer | None = None
         self._move_start_time: float | None = None
         self._lock = threading.Lock()
-        # Replaced by every stop() and cancel(), see _refuse_if_stopped(). Not
+        # Replaced by every stop() and cancel(), and when the enforcer stops
+        # the robot by itself, see _refuse_if_stopped(). Not
         # a counter behind a lock: a signal handler may call stop() on a
         # thread that holds that lock, and a stop must never wait.
         self._last_stop = object()
@@ -1093,7 +1094,7 @@ class SafetyEnforcer:
         self._interventions.append(intervention)
         self._record_audit("intervention", intervention)
         try:
-            self._robot.stop()
+            self._stop_robot()
         except Exception as e:
             logger.error("SAFETY: Failed to stop robot on timeout: %s", e)
 
@@ -1147,6 +1148,14 @@ class SafetyEnforcer:
         self._last_stop = object()
         self._cancel_move_timer()
         self._cancel_watchdog_timer()
+        self._robot.stop()
+
+    def _stop_robot(self) -> None:
+        """Stop the robot on the enforcer's own decision, mid-move.
+
+        Counts as a stop, so a skill with retries does not send the move again.
+        """
+        self._last_stop = object()
         self._robot.stop()
 
     def cancel(self) -> None:
@@ -1462,7 +1471,7 @@ class SafetyEnforcer:
                 "%.2fm — E-STOP triggered",
                 dist, self._policy.watchdog_tolerance,
             )
-            self._robot.stop()
+            self._stop_robot()
             self._cancel_move_timer()
             intervention = {
                 "type": "watchdog_triggered",
@@ -1603,7 +1612,7 @@ class SafetyEnforcer:
         self.drive_time_trips += 1
         logger.error("SAFETY: %s — stopping robot (policy: %s)", message, self._policy.name)
         try:
-            self._robot.stop()
+            self._stop_robot()
         finally:
             self._cancel_move_timer()
             self._watchdog_active = False
@@ -1652,7 +1661,7 @@ class SafetyEnforcer:
             }
             self._interventions.append(intervention)
             self._record_audit("watchdog_triggered", intervention)
-            self._robot.stop()
+            self._stop_robot()
             self._cancel_move_timer()
             self._cancel_watchdog_timer()
 

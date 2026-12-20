@@ -259,9 +259,11 @@ class SkillExecutor:
     confidence gating (SF-08), and event streaming.
 
     A skill is not tried again once ``stop()`` or ``cancel()`` was called on
-    the robot while it ran, by the skill itself or by anyone else. This needs a
-    robot wrapped in a :class:`~apyrobo.safety.enforcer.SafetyEnforcer`; a bare
-    robot does not record its stops.
+    the robot while it ran, by the skill itself or by anyone else, or the
+    enforcer stopped a move (timeout, zone entered, position too old, watchdog).
+    This needs a robot wrapped in a
+    :class:`~apyrobo.safety.enforcer.SafetyEnforcer`; a bare robot does not
+    record its stops.
     """
 
     def __init__(
@@ -306,7 +308,7 @@ class SkillExecutor:
         self._listeners.append(listener)
 
     def _stop_mark(self) -> Any:
-        """Changes with every stop or cancel sent through the SafetyEnforcer."""
+        """Changes with every stop or cancel by, or sent through, the SafetyEnforcer."""
         return getattr(self._robot, "_last_stop", None)
 
     def _emit(self, skill_id: str, status: SkillStatus, message: str = "") -> None:
