@@ -16,6 +16,21 @@ robot, plan tasks and move it. Every motion command goes through APYROBO's
 It needs no extra dependencies and defaults to `mock://turtlebot4`, so you can
 try it on a laptop without ROS.
 
+## Find what you need
+
+| I want to… | Read |
+| --- | --- |
+| Try it on a laptop, without ROS | [Try it in a minute](#try-it-in-a-minute) |
+| Connect my client (Claude Code, Claude Desktop, Cursor, VS Code and more) | [Let apyrobo print the snippet](#let-apyrobo-print-the-snippet), or the section for your client, starting at [Claude Code](#claude-code) |
+| Choose the limits | [Options](#options), then [Check your limits first](#check-your-limits-first) |
+| Name places, such as "dock 3" | [Name the places](#name-the-places) |
+| Use a real ROS 2 robot or a Gazebo sim | [On a ROS 2 robot or a Gazebo sim](#on-a-ros-2-robot-or-a-gazebo-sim) |
+| Stop a robot | [Stopping a move](#stopping-a-move) |
+| Read a refusal code | [Refusal codes](#refusal-codes) |
+| Read the audit log | [Keep an audit log](#keep-an-audit-log) |
+| Fix a problem | [Troubleshooting](#troubleshooting) |
+| Know what it does not guarantee | [What this does and doesn't guarantee](#what-this-does-and-doesnt-guarantee) |
+
 ## Why the limits live outside the model
 
 A model asked to respect a speed cap does not always do it. In
@@ -28,12 +43,12 @@ constraints should be enforced deterministically. That is what `apyrobo mcp`
 does: the limits are checked in code on every motion call, whatever the model
 asked for. (That study did not test APYROBO.)
 
+## Try it in a minute
+
 > **Availability:** `apyrobo mcp` is newer than the latest PyPI release
 > (4.0.0), so `pip install apyrobo` does not include it yet. Until the next
 > release, run it from GitHub as shown below. After that release the shorter
 > form `uvx apyrobo mcp` will work too.
-
-## Try it in a minute
 
 With [uv](https://docs.astral.sh/uv/) installed (and `git`), one command
 fetches APYROBO from GitHub into a throwaway environment and starts the
