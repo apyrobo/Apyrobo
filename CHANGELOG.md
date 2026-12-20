@@ -1610,6 +1610,10 @@ Each line links the docs that back it.
   simulated AGV, not hardware.
 
 ### Changed
+- `SkillExecutor` reports a plan with no steps as failed, with an error that says
+  so. It used to report `completed`, 0 of 0 steps, and a planner returns an empty
+  plan for a task it refuses. A swarm of one robot and a milestone with no skills
+  fail the same way.
 - `docs/first-real-robot.md` turns the drive-time zone check on in its sample
   policy, every 0.5 s, and says what it cannot do: it reads the position the
   robot reports, not sensors, and acts only once the robot is in the zone.
