@@ -1249,10 +1249,23 @@ class SafetyEnforcer:
         A move or rotate still being checked on another thread is refused, as
         with stop(). The position is None when it cannot be read: a person is
         asked all the same.
+
+        When the stop itself fails, the webhook still goes out, with
+        ``stop_error`` and ``may_still_be_moving: True``, and the stop error is
+        raised without waiting for a person, so the caller can try something
+        else, such as the robot's emergency stop.
         """
-        self.stop()
-        self._escalation_pending = True
-        self._escalation_event.clear()
+        stop_error: Exception | None = None
+        try:
+            self.stop()
+        except Exception as e:
+            stop_error = e
+            logger.critical(
+                "SAFETY: Stop failed during an escalation, the robot may still be moving: %s", e,
+            )
+        else:
+            self._escalation_pending = True
+            self._escalation_event.clear()
 
         position: tuple[float, float] | None = None
         try:
@@ -1267,8 +1280,19 @@ class SafetyEnforcer:
             "position": position,
             "context": context or {},
         }
+        if stop_error is not None:
+            escalation_data["stop_error"] = str(stop_error) or type(stop_error).__name__
+            escalation_data["may_still_be_moving"] = True
 
         self._record_audit("escalation", escalation_data)
+
+        if stop_error is not None:
+            if self._webhook_emitter is not None:
+                try:
+                    self._webhook_emitter.emit("safety_escalation", **escalation_data)
+                except Exception as e:
+                    logger.error("SAFETY: Escalation webhook failed: %s", e)
+            raise stop_error
 
         seconds = self._policy.escalation_timeout
         wait = "no timeout" if seconds is None else f"timeout: {seconds:.0f}s"
