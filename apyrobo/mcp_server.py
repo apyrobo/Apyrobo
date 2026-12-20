@@ -177,6 +177,10 @@ _SPEED_NO_DRIVE = (
 )
 # How often the stop is repeated while a motion call is still unwinding.
 HALT_REPEAT_S = 0.2
+# How long a reply waits for a pending stop to be confirmed. The stop itself has
+# already been sent.
+STOP_CONFIRM_S = 0.5
+STOP_CONFIRM_POLL_S = 0.05
 # --audit-log: longest "detail" kept on a line.
 AUDIT_DETAIL_CHARS = 500
 # How long a motion call may wait for the stdin thread to reach pending input.
@@ -475,6 +479,13 @@ SPEED_NOT_APPLIED = (
     "The speed limit was not applied to this drive: on ros2:// a Nav2 goal carries "
     "no speed, so the robot drove at whatever speed Nav2's controller is configured "
     "for. Set the limit in Nav2's controller parameters."
+)
+
+#: Said after a stop when the adapter reports that the stop is still pending.
+#: The audit log recognises the reply by this text.
+STOP_NOT_CONFIRMED = (
+    "The stop was requested, but the robot has not confirmed it: it may still be "
+    "moving. Use its own e-stop."
 )
 
 #: Said in a reply when a Nav2 drive got the limit but the controller's own
@@ -1100,7 +1111,31 @@ class RobotToolbox:
 
     def _stop(self, args: dict[str, Any]) -> dict[str, Any]:
         self.enforcer.stop()
+        if self.stop_pending():
+            return {
+                "status": "stop_not_confirmed",
+                "stop_note": STOP_NOT_CONFIRMED,
+                **self._position_fields(),
+            }
         return {"status": "stopped", **self._position_fields()}
+
+    def stop_pending(self) -> bool:
+        """True when the adapter reports a stop the robot has not confirmed.
+
+        An adapter that does not report ``stop_pending``, or whose health cannot
+        be read, counts as stopped: a failed read must not turn a stop into an
+        error.
+        """
+        deadline = time.monotonic() + STOP_CONFIRM_S
+        while True:
+            try:
+                pending = self.enforcer.get_health().get("stop_pending") is True
+            except Exception as exc:
+                logger.warning("MCP: could not read the robot's health after a stop: %s", exc)
+                return False
+            if not pending or time.monotonic() >= deadline:
+                return pending
+            time.sleep(STOP_CONFIRM_POLL_S)
 
     def _rule_planner_text(self, task: str) -> str:
         """Rewrite a task so the rule planner reads the coordinates it holds."""
@@ -1843,6 +1878,8 @@ class MCPServer:
             self._audit_after(name, arguments, "refused", detail=text)
         elif is_error:
             self._audit_after(name, arguments, "failed", detail=text)
+        elif name == "stop" and STOP_NOT_CONFIRMED in text:
+            self._audit_after(name, arguments, "not_confirmed", detail=STOP_NOT_CONFIRMED)
         elif self.toolbox._drove_unlimited(before[2]):
             # Through Nav2 no speed reaches the robot, so nothing was clamped.
             self._audit_after(name, arguments, "not_limited", detail=SPEED_NOT_APPLIED)
@@ -2351,6 +2388,8 @@ class MCPServer:
             f"STOPPED: {name} was stopped by the drive-time zone check: {message}. "
             "This checks the position the robot reports, not sensors."
         )
+        if self.toolbox.stop_pending():
+            text += f" {STOP_NOT_CONFIRMED}"
         try:
             here = self.toolbox._position()
             text += f" Last known position: ({here['x']:.3f}, {here['y']:.3f})."
@@ -2374,6 +2413,8 @@ class MCPServer:
         else:
             what = "a stop request" if interrupted == "stopped" else "the client's cancel"
             text = f"STOPPED: {what} arrived during {name}, so it did not finish."
+        if self.toolbox.stop_pending():
+            text += f" {STOP_NOT_CONFIRMED}"
         try:
             here = self.toolbox._position()
             text += f" Last known position: ({here['x']:.3f}, {here['y']:.3f})."
