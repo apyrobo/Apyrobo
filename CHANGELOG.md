@@ -20,6 +20,8 @@ Each line links the docs that back it.
   [Try it in a minute](docs/mcp.md#try-it-in-a-minute).
   In a policy file, zones and allowed areas can be polygons as well as
   rectangles. [Options](docs/mcp.md#options).
+  It can also name places, so that "go to the kitchen" has coordinates; an
+  unknown name is refused. [Name the places](docs/mcp.md#name-the-places).
 - `apyrobo mcp config <client>` prints the setup for ten clients: Claude
   Desktop, Claude Code, Cursor, VS Code, Codex CLI, Gemini CLI, Antigravity
   CLI, Cline, Windsurf (Cascade) and Zed. [Let apyrobo print the snippet](docs/mcp.md#let-apyrobo-print-the-snippet).
@@ -46,7 +48,8 @@ Each line links the docs that back it.
   off by default.
   [Check the drive, not only the plan](docs/mcp.md#check-the-drive-not-only-the-plan).
 - `--audit-log PATH` writes one JSON line per motion decision, synced to disk
-  before the server goes on. [Keep an audit log](docs/mcp.md#keep-an-audit-log).
+  before the server goes on, and `apyrobo dashboard --audit-log PATH` shows the
+  newest ones in a browser. [Keep an audit log](docs/mcp.md#keep-an-audit-log).
   Each line carries the hash of the line before it, and `apyrobo mcp audit
   verify` finds where the chain breaks. It has no key, so whoever can write the
   file can rewrite it whole. [Check the log](docs/mcp.md#check-the-log).
