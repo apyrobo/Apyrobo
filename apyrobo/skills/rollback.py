@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 import math
+import re
 from dataclasses import dataclass, field
 from typing import Callable, Any
 
@@ -158,6 +159,13 @@ class RollbackExecutor:
     but do not stop remaining undos. An undo that raised is not reported as
     rolled back.
 
+    Once the robot was stopped, nothing more is undone: the robot stays where it
+    is, and the remaining steps are reported as not rolled back. That holds for
+    ``stop()`` and ``cancel()``, also when a skill's own code calls them (a
+    learned policy stops the robot when it ends), and for the enforcer's own
+    stops. A completed ``stop`` step of the plan does not count. This needs an
+    executor whose robot is wrapped in a SafetyEnforcer.
+
     Usage:
         registry = RollbackRegistry(robot)
         rollback_exec = RollbackExecutor(executor, registry)
@@ -174,6 +182,7 @@ class RollbackExecutor:
         self._rollback_stack: list[RollbackAction] = []
         self._last_rollback: list[str] = []
         self._last_not_rolled_back: list[str] = []
+        self._stop_mark: Any = None
 
     def execute_graph(self, graph: SkillGraph) -> TaskResult:
         """
@@ -183,8 +192,10 @@ class RollbackExecutor:
         1. Call undo functions in reverse order
         2. Emit "plan.rolled_back" event with list of rolled-back skill IDs
         3. Return TaskResult with status=FAILED. In its metadata, rolled_back is
-           True only if no undo raised; not_rolled_back_skills lists those that did
+           True only if every undo ran without an error; not_rolled_back_skills
+           lists the others: they raised, or the robot was stopped before them
         """
+        self._stop_mark = self._executor._stop_mark()
         self._rollback_stack = []
         self._last_rollback = []
         self._last_not_rolled_back = []
@@ -214,6 +225,9 @@ class RollbackExecutor:
                 )
                 self._rollback_stack.append(action)
                 completed += 1
+                if re.fullmatch(r"stop(_\d+)?", skill.skill_id):
+                    # The plan's own stop step is no reason to skip a rollback.
+                    self._stop_mark = self._executor._stop_mark()
             elif status == SkillStatus.FAILED:
                 if skill.retry_count > 0:
                     recovery_actions.append(RecoveryAction.RETRY)
@@ -223,13 +237,20 @@ class RollbackExecutor:
                 rolled_back_ids = self._do_rollback(
                     reason=f"Skill {skill.skill_id!r} failed"
                 )
+                error = f"Skill {skill.skill_id!r} failed"
+                if self._last_not_rolled_back and self._was_stopped():
+                    error += (
+                        "; the robot was stopped, so it stays where it is and "
+                        "these steps were not rolled back: "
+                        + ", ".join(self._last_not_rolled_back)
+                    )
 
                 return TaskResult(
                     task_name=f"graph_{len(order)}_skills",
                     status=TaskStatus.FAILED,
                     steps_completed=completed,
                     steps_total=len(order),
-                    error=f"Skill {skill.skill_id!r} failed",
+                    error=error,
                     recovery_actions_taken=recovery_actions,
                     metadata={
                         "rolled_back": not self._last_not_rolled_back,
@@ -248,12 +269,24 @@ class RollbackExecutor:
             metadata={"rolled_back": False},
         )
 
+    def _was_stopped(self) -> bool:
+        return self._executor._stop_mark() is not self._stop_mark
+
     def _do_rollback(self, reason: str) -> list[str]:
-        """Call undo functions in LIFO order; log errors without stopping."""
+        """Call undo functions in LIFO order; log errors without stopping.
+
+        Once the robot was stopped, the remaining ones are not called.
+        """
         rolled_back_ids: list[str] = []
         not_rolled_back_ids: list[str] = []
 
         for action in reversed(self._rollback_stack):
+            if self._was_stopped():
+                not_rolled_back_ids.append(action.skill_id)
+                logger.warning(
+                    "Rollback: %r not undone, the robot was stopped", action.skill_id
+                )
+                continue
             try:
                 action.undo()
                 rolled_back_ids.append(action.skill_id)
