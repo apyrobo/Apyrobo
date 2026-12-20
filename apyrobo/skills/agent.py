@@ -1026,6 +1026,23 @@ class RuleBasedProvider(AgentProvider):
 # LLM-based provider (requires litellm or API key)
 # ---------------------------------------------------------------------------
 
+# The litellm calls below send no temperature: newer Claude and GPT models take
+# only their default, and litellm refuses any other value before it sends the call.
+
+# A reasoning model spends part of this before it writes the plan.
+_PLAN_MAX_TOKENS = 4096
+
+
+def _empty_answer_error(model: str, finish_reason: str | None) -> RuntimeError:
+    """The error for a model that answered without any text."""
+    detail = ""
+    if finish_reason == "length":
+        detail = f": it used all {_PLAN_MAX_TOKENS} tokens before it wrote a plan"
+    elif finish_reason:
+        detail = f" (finish_reason: {finish_reason})"
+    return RuntimeError(f"model {model} returned an empty answer{detail}")
+
+
 class LLMProvider(AgentProvider):
     """
     LLM-backed planner using litellm for model-agnostic access.
@@ -1083,11 +1100,13 @@ Respond ONLY with a JSON array. No explanation, no markdown."""
                 {"role": "system", "content": system},
                 {"role": "user", "content": task},
             ],
-            temperature=0.1,
-            max_tokens=1000,
+            max_tokens=_PLAN_MAX_TOKENS,
         )
 
-        raw = response.choices[0].message.content.strip()
+        choice = response.choices[0]
+        raw = (choice.message.content or "").strip()
+        if not raw:
+            raise _empty_answer_error(self._model, getattr(choice, "finish_reason", None))
         # Strip markdown fences if present
         raw = re.sub(r'^```json\s*', '', raw)
         raw = re.sub(r'\s*```$', '', raw)
@@ -1127,17 +1146,20 @@ Respond ONLY with a JSON array. No explanation, no markdown."""
                 {"role": "system", "content": system},
                 {"role": "user", "content": task},
             ],
-            temperature=0.1,
-            max_tokens=1000,
+            max_tokens=_PLAN_MAX_TOKENS,
             stream=True,
         )
 
         # Accumulate chunks and parse complete JSON objects
         buffer = ""
+        answered = False
+        finish_reason: str | None = None
         for chunk in response:
             delta = chunk.choices[0].delta
+            finish_reason = getattr(chunk.choices[0], "finish_reason", None) or finish_reason
             if hasattr(delta, "content") and delta.content:
                 buffer += delta.content
+                answered = answered or bool(delta.content.strip())
 
             # Try to extract complete skill step objects from buffer
             while True:
@@ -1153,6 +1175,9 @@ Respond ONLY with a JSON array. No explanation, no markdown."""
                     buffer = buffer[match.end():]
                 except json.JSONDecodeError:
                     break
+
+        if not answered:
+            raise _empty_answer_error(self._model, finish_reason)
 
 
 # ---------------------------------------------------------------------------
@@ -1251,7 +1276,6 @@ class ToolCallingProvider(AgentProvider):
                 messages=messages,
                 tools=tools,
                 tool_choice="auto",
-                temperature=0.1,
             )
         except litellm.exceptions.BadRequestError:
             logger.warning(
@@ -1312,7 +1336,6 @@ class ToolCallingProvider(AgentProvider):
         response = litellm.completion(
             model=self._model,
             messages=text_messages,
-            temperature=0.1,
         )
         content = getattr(response.choices[0].message, "content", "") or ""
         return self._parse_text_plan(content)
