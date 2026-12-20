@@ -40,7 +40,6 @@ STILL_PLANNED = [
     "go to (2, 3) at 30 cm/s",
     "go to (2, 3) at 1 ft/s",
     "go to (2, 3) at 1 km/h",
-    "go to (2, 3) in the kitchen",
 ]
 
 
