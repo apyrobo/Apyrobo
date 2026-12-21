@@ -91,6 +91,42 @@ def _resolve_provider(provider: str, model: str | None = None) -> tuple[str, str
     return provider, model
 
 
+_MODEL_HELP = (
+    "LiteLLM model for --provider llm or tool_calling, e.g. "
+    f"{DEFAULT_ANTHROPIC_MODEL} (reads ANTHROPIC_API_KEY) or {DEFAULT_OPENAI_MODEL} "
+    "(reads OPENAI_API_KEY); overrides --profile"
+)
+
+# Providers that plan without a model: --model means nothing to them.
+_MODELLESS_PROVIDERS = frozenset({"rule", "multi_turn"})
+
+
+def _plan_agent_or_exit(args: argparse.Namespace) -> Agent:
+    """The Agent for plan and execute: --provider, --model, then --profile.
+
+    --model with a provider that takes no model (rule, multi_turn) is an
+    error (exit 2) rather than silently ignored, so nobody believes a model
+    planned when the rule planner did. A --profile model is only passed to a
+    provider that takes one.
+    """
+    explicit = getattr(args, "model", None)
+    if explicit and args.provider.lower() in _MODELLESS_PROVIDERS:
+        print(
+            f"Error: --model needs an LLM provider; --provider {args.provider} plans "
+            f"without a model. Use --provider llm --model {explicit}.",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+    provider, model = _resolve_provider(args.provider, explicit or _profile_model_or_exit(args))
+    if provider.lower() in _MODELLESS_PROVIDERS:
+        model = None
+    try:
+        return Agent(provider=provider, **({"model": model} if model else {}))
+    except ValueError as exc:
+        print(f"Error: {exc}\n\nAvailable providers:\n{_PROVIDER_TABLE}", file=sys.stderr)
+        sys.exit(1)
+
+
 def _profile_model_or_exit(args: argparse.Namespace) -> str | None:
     """The LiteLLM model string of --profile, or None when no profile is given.
 
@@ -232,14 +268,7 @@ def _refusal_said_once(args: argparse.Namespace) -> Iterator[None]:
 def cmd_plan(args: argparse.Namespace) -> None:
     """Plan a task and show the skill graph (without executing)."""
     robot = _discover_or_exit(args.robot)
-    provider, model = _resolve_provider(
-        args.provider, getattr(args, "model", None) or _profile_model_or_exit(args)
-    )
-    try:
-        agent = Agent(provider=provider, **({"model": model} if model else {}))
-    except ValueError as exc:
-        print(f"Error: {exc}\n\nAvailable providers:\n{_PROVIDER_TABLE}", file=sys.stderr)
-        sys.exit(1)
+    agent = _plan_agent_or_exit(args)
     with _refusal_said_once(args):
         graph = agent.plan(args.task, robot)
         graph, _, reason = _rule_plan_check(
@@ -309,14 +338,7 @@ def cmd_execute(args: argparse.Namespace) -> None:
     enforcer = SafetyEnforcer(robot, policy=policy)
 
     # Agent
-    provider, model = _resolve_provider(
-        args.provider, getattr(args, "model", None) or _profile_model_or_exit(args)
-    )
-    try:
-        agent = Agent(provider=provider, **({"model": model} if model else {}))
-    except ValueError as exc:
-        print(f"Error: {exc}\n\nAvailable providers:\n{_PROVIDER_TABLE}", file=sys.stderr)
-        sys.exit(1)
+    agent = _plan_agent_or_exit(args)
 
     # Confidence check
     with _refusal_said_once(args):
@@ -3385,6 +3407,8 @@ def main() -> None:
     p_plan.add_argument("task", help="Task description in natural language")
     p_plan.add_argument("--robot", default="mock://turtlebot4")
     p_plan.add_argument("--provider", default="rule")
+    p_plan.add_argument("--model", default=None, metavar="MODEL",
+                        help=_MODEL_HELP)
     p_plan.add_argument("--simulate", action="store_true",
                         help="Validate plan in simulation before reporting")
     p_plan.add_argument("--sim-robot", default=None,
@@ -3403,6 +3427,8 @@ def main() -> None:
     p_exec.add_argument("task", help="Task description")
     p_exec.add_argument("--robot", default="mock://turtlebot4")
     p_exec.add_argument("--provider", default="rule")
+    p_exec.add_argument("--model", default=None, metavar="MODEL",
+                        help=_MODEL_HELP)
     p_exec.add_argument("--max-speed", type=float, default=1.5)
     p_exec.add_argument("--force", action="store_true", help="Execute even if low confidence")
     p_exec.add_argument("--profile", default=None, metavar="PROFILE",
