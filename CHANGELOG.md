@@ -561,6 +561,10 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo plan` and `apyrobo execute` say a refused task once. They printed
+  the planner's own warnings, one of them twice, before the same message; those
+  lines now show only with `-v`. The exit code stays 1, and Python callers of
+  `Agent` still get the warning.
 - Planning with an LLM works with current Claude and GPT models again. The
   planners sent a temperature that litellm refuses for them, so each plan fell
   back to the rule planner with one warning. They now send none, leave the model

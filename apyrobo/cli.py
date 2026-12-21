@@ -27,6 +27,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
@@ -166,6 +167,41 @@ def _rule_plan_check(
     return graph, text, reason
 
 
+# The planner's own warnings when it refuses a task. plan and execute print the
+# refusal themselves, so without -v these lines only repeat it.
+_PLANNER_REFUSAL_LOGS = (
+    "RuleBasedProvider: not planning %r: %s",
+    "RuleBasedProvider: no matching pattern for %r, returning status",
+    "Agent: task not planned: %s",
+)
+
+
+class _DropPlannerRefusalLogs(logging.Filter):
+    """Drop the planner's refusal warnings; every other record passes."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return record.msg not in _PLANNER_REFUSAL_LOGS
+
+
+@contextlib.contextmanager
+def _refusal_said_once(args: argparse.Namespace) -> Iterator[None]:
+    """While planning, leave the refusal to the command's own message.
+
+    With -v/--verbose the warnings are logged as before. Python callers of
+    Agent never pass through here, so they keep the warning.
+    """
+    if getattr(args, "verbose", False):
+        yield
+        return
+    agent_logger = logging.getLogger("apyrobo.skills.agent")
+    drop = _DropPlannerRefusalLogs()
+    agent_logger.addFilter(drop)
+    try:
+        yield
+    finally:
+        agent_logger.removeFilter(drop)
+
+
 def cmd_plan(args: argparse.Namespace) -> None:
     """Plan a task and show the skill graph (without executing)."""
     robot = _discover_or_exit(args.robot)
@@ -182,10 +218,11 @@ def cmd_plan(args: argparse.Namespace) -> None:
     except ValueError as exc:
         print(f"Error: {exc}\n\nAvailable providers:\n{_PROVIDER_TABLE}", file=sys.stderr)
         sys.exit(1)
-    graph = agent.plan(args.task, robot)
-    graph, _, reason = _rule_plan_check(
-        agent, robot, SafetyEnforcer(robot), args.robot, args.task, graph
-    )
+    with _refusal_said_once(args):
+        graph = agent.plan(args.task, robot)
+        graph, _, reason = _rule_plan_check(
+            agent, robot, SafetyEnforcer(robot), args.robot, args.task, graph
+        )
 
     print(f"Task: {args.task!r}")
     if reason is not None:
@@ -258,10 +295,11 @@ def cmd_execute(args: argparse.Namespace) -> None:
         sys.exit(1)
 
     # Confidence check
-    graph = agent.plan(args.task, robot)
-    graph, task, reason = _rule_plan_check(
-        agent, robot, enforcer, args.robot, args.task, graph
-    )
+    with _refusal_said_once(args):
+        graph = agent.plan(args.task, robot)
+        graph, task, reason = _rule_plan_check(
+            agent, robot, enforcer, args.robot, args.task, graph
+        )
     if reason is not None:
         # Not a confidence call, so --force does not override it.
         print(f"Task:       {args.task!r}")
@@ -3328,6 +3366,8 @@ def main() -> None:
                         help="Automatically deploy to real robot if sim succeeds")
     p_plan.add_argument("--profile", default=None, metavar="PROFILE",
                         help="Compute profile (jetson-orin, raspberry-pi, workstation-gpu, cloud, cpu-only)")
+    p_plan.add_argument("-v", "--verbose", action="store_true", default=argparse.SUPPRESS,
+                        help="Verbose logging, including the planner's own warnings")
 
     # execute
     p_exec = sub.add_parser("execute", help="Plan and execute a task")
@@ -3338,6 +3378,8 @@ def main() -> None:
     p_exec.add_argument("--force", action="store_true", help="Execute even if low confidence")
     p_exec.add_argument("--profile", default=None, metavar="PROFILE",
                         help="Compute profile (jetson-orin, raspberry-pi, workstation-gpu, cloud, cpu-only)")
+    p_exec.add_argument("-v", "--verbose", action="store_true", default=argparse.SUPPRESS,
+                        help="Verbose logging, including the planner's own warnings")
 
     # skills
     p_skills = sub.add_parser("skills", help="List built-in skills (or export one)")
