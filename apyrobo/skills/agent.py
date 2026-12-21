@@ -45,6 +45,13 @@ def fallback_hint(agent: Any) -> str | None:
     (or "use --provider llm" in the CLI), though the caller had done just
     that, and the LLM's error was only in a log line.
     """
+    question = getattr(agent, "unanswered_question", None)
+    if isinstance(question, str) and question:
+        return (
+            f"The planner asked a question ({question}) and nothing here can "
+            "answer it, so the rule planner answered instead; put the answer "
+            "in the task"
+        )
     reason = getattr(agent, "fallback_reason", None)
     if not isinstance(reason, str) or not reason:
         return None
@@ -1454,10 +1461,11 @@ class ClarificationNeeded(Exception):
 
 class MultiTurnProvider(AgentProvider):
     """
-    IN-06: LLM provider that can ask clarifying questions before committing.
+    IN-06: Provider that asks a clarifying question before planning a vague task.
 
     When the task is ambiguous, raises ClarificationNeeded with a question.
-    The caller should answer and retry with the clarified task.
+    The caller should answer and retry with the clarified task. A clear task
+    goes to the inner provider, the rule planner unless one is given.
     """
 
     # Keywords that suggest ambiguity
@@ -1746,6 +1754,9 @@ class Agent:
         # Why the LLM failed when the latest plan fell back to the rule planner,
         # or None when it did not fall back.
         self.fallback_reason: str | None = None
+        # The question a multi_turn provider asked when the latest plan fell
+        # back to the rule planner because nobody could answer it, or None.
+        self.unanswered_question: str | None = None
         # Why the latest rule-planner plan was refused, or None (see plan()).
         self.last_refusal: str | None = None
         # Set by plan_interactive() so the provider's question reaches its callback.
@@ -1914,6 +1925,7 @@ class Agent:
 
         self.planned_by = self._provider
         self.fallback_reason = None
+        self.unanswered_question = None
         if isinstance(self._provider, MultiTurnProvider) and isinstance(
             self._provider._inner, RuleBasedProvider
         ):
@@ -1940,10 +1952,22 @@ class Agent:
                     warned = self._degraded_warned = set()
                 log = logger.debug if reason in warned else logger.warning
                 warned.add(reason)
-                log(
-                    "Agent: LLM provider failed (%s), falling back to rule-based (degraded mode)",
-                    exc,
-                )
+                question = None
+                if isinstance(exc, ClarificationNeeded):
+                    # A question with nobody to ask (plan(), the CLI, the MCP
+                    # server): no LLM failed, so do not say one did.
+                    question = exc.question
+                    log(
+                        "Agent: the planner asked a question (%s) and nothing "
+                        "here can answer it, so the rule planner plans instead",
+                        question,
+                    )
+                else:
+                    log(
+                        "Agent: LLM provider failed (%s), "
+                        "falling back to rule-based (degraded mode)",
+                        exc,
+                    )
                 emit_event(
                     "agent.degraded",
                     reason=str(exc),
@@ -1952,7 +1976,10 @@ class Agent:
                 )
                 fallback = RuleBasedProvider(patterns=self._rule_patterns)
                 self.planned_by = fallback
-                self.fallback_reason = reason
+                if question is None:
+                    self.fallback_reason = reason
+                else:
+                    self.unanswered_question = question
                 try:
                     steps = fallback.plan(task, available_skills, capability_names)
                 except Exception:

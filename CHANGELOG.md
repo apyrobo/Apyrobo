@@ -561,6 +561,13 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `Agent(provider="multi_turn")` no longer reports its own question as an LLM
+  failure. With nobody to answer it (`plan()`, `apyrobo plan` and `execute`,
+  the MCP server), a vague task was logged as "LLM provider failed (Where
+  should I go?)" and the refusal said to fix that error, though multi_turn
+  plans with the rule planner and no LLM ran. The warning and the refusal now
+  name the question and say to put the answer in the task, and the CLI's
+  provider table no longer calls multi_turn an LLM.
 - docs/quickstart_5min.md, the README and the video script name the API key
   their LLM examples read (`ANTHROPIC_API_KEY` for the Claude model,
   `OPENAI_API_KEY` for the GPT one). Without the key the agent warns and plans
