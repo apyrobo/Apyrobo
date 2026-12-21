@@ -70,6 +70,12 @@ Each line links the docs that back it.
   planner read an exact name too ("go to the kitchen") and refuse an unknown
   one, listing the names they know.
   [Name the places](docs/mcp.md#name-the-places).
+- The rule planner reads the other ordinary ways to ask for one drive: "head
+  to", "return to", "go back to", "go over to", "come to", "travel to",
+  "proceed to", "send the robot to" and "take me to", with coordinates or a
+  named place, so "return to the dock" drives to a place called dock instead of
+  being refused as not understood. "I want you to go to the kitchen" works too.
+  A task it does not recognise lists the named places in its reply.
 - `apyrobo dashboard --audit-log PATH` shows the newest motion decisions a
   running `apyrobo mcp` wrote to its audit log.
   [Keep an audit log](docs/mcp.md#keep-an-audit-log).

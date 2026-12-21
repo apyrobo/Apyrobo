@@ -623,6 +623,12 @@ such as "dock", "go forward 1 metre" or "turn left" with no angle, used to plan
 a status report and end `completed` with the robot where it was; it now moves
 nothing and gets a "Not planned:" reason that lists what it understands. A turn
 on a robot that cannot turn in place, such as `ros2://`, is refused the same way.
+A drive may be asked for the other ordinary ways too: "head to", "return to",
+"go back to", "go over to", "come to", "travel to", "proceed to", "send the
+robot to" and "take me to", each with coordinates or a named place, at the start
+of the task ("I want you to" or "please" before it is fine). Each goes through
+the same checks as "go to". When the policy file names places, a task it does
+not recognise is answered with the list of those names.
 
 It plans one place per drive, so a task that names more than one place to
 drive, such as "go to (3, 3) then come back to (0, 0)", is refused with a
