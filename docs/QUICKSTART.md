@@ -58,15 +58,23 @@ python3 -c "import rclpy, nav2_msgs, tf_transformations; print('ROS 2 OK')"
 ### Connect from Python
 
 ```python
-from apyrobo import Robot, Agent
+from apyrobo import Robot, Agent, SafetyEnforcer, SafetyPolicy
 
 robot = Robot.discover("ros2://turtlebot4")
 print(robot.capabilities())
 
+# Every move goes through the enforcer: speeds above 0.3 m/s are clamped.
+safe = SafetyEnforcer(robot, policy=SafetyPolicy(name="first-run", max_speed=0.3))
+
 agent = Agent(provider="llm", model="claude-sonnet-5-5")
-result = agent.execute("navigate to the charging dock", robot)
+result = agent.execute("go to (1.0, 0.5)", safe)
 print(result.status)
 ```
+
+Pass `safe`, not `robot`, to `agent.execute()`. Given the bare robot, nothing
+is limited: a task that asks for 9 m/s sends 9 m/s. Add collision zones with
+`safe.add_collision_zone(...)`; see
+[Add Safety Enforcement](quickstart_5min.md#step-4-add-safety-enforcement).
 
 For `apyrobo mcp` on a real robot (policy file, `--confirm-moves`, running over
 `--ssh` from your laptop), follow [docs/first-real-robot.md](first-real-robot.md).
