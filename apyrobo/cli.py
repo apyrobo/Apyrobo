@@ -1841,7 +1841,10 @@ def cmd_listen(args: argparse.Namespace) -> None:
     )
 
     robot = _discover_or_exit(args.robot)
-    provider, model_name = _resolve_provider(args.provider, getattr(args, "model", None))
+    # listen's --model is the speech model (Whisper size or Piper path), not
+    # the LLM: passing it on made --provider claude --model small plan with
+    # an LLM called "small". The LLM gets the provider alias's default model.
+    provider, model_name = _resolve_provider(args.provider)
     try:
         agent = Agent(provider=provider, **({"model": model_name} if model_name else {}))
     except ValueError as exc:
@@ -3693,7 +3696,10 @@ def main() -> None:
                                    "26 February 2027; set APYROBO_OPENAI_STT_MODEL to "
                                    "change it")
     p_listen.add_argument("--model", default=None,
-                              help="Whisper model size (base/small/medium/large) or model path")
+                              help="Speech model: Whisper size (base/small/medium/large) "
+                                   "or a Piper model path. Not the LLM: with an alias "
+                                   "such as --provider claude, planning uses that "
+                                   "alias's default model")
 
     # serve — orchestration server
     p_serve = sub.add_parser("serve", help="Start an orchestration server (stdio or websocket)")
