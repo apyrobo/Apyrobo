@@ -471,13 +471,14 @@ class TestRollbackExecutor:
         assert len(rollback_events) == 1
         assert rollback_events[0].data["rolled_back_skills"] == rb.last_rollback
 
-    # 27. empty graph succeeds with no rollback
-    def test_empty_graph_succeeds(
+    # 27. empty graph fails, with nothing to roll back
+    def test_empty_graph_fails(
         self, executor: SkillExecutor, registry: RollbackRegistry
     ) -> None:
         graph = SkillGraph()
         rb = RollbackExecutor(executor, registry)
         result = rb.execute_graph(graph)
-        assert result.status == TaskStatus.COMPLETED
+        assert result.status == TaskStatus.FAILED
+        assert result.metadata["rolled_back"] is False
         assert rb.rollback_stack == []
         assert rb.last_rollback == []
