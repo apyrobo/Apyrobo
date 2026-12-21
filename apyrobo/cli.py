@@ -181,6 +181,11 @@ def _rule_plan_check(
         text = toolbox._rule_planner_text(task)
     reason = plan.get("reason")
     if reason is not None:
+        from apyrobo.skills.agent import MCP_OTHER_TASKS_HINT, fallback_hint
+
+        hint = fallback_hint(agent)
+        if hint:
+            reason = reason.replace(MCP_OTHER_TASKS_HINT, hint)
         # The MCP wording names MCP tools and the server; say it for the CLI.
         reason = reason.replace(
             "use move_to and rotate directly, or start the server with --provider llm",

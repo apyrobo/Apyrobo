@@ -561,6 +561,12 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- A task refused after the LLM planner failed now says why. When the LLM
+  failed (a wrong API key, `litellm` missing) and the rule planner did not
+  recognise the task, the refusal ended with "use `--provider llm`" (or
+  `Agent(provider="llm")`), which the caller had already done, and the LLM's
+  error was only in a warning. It now names that error. `Agent.fallback_reason`
+  holds it after such a plan.
 - `apyrobo execute --profile NAME` plans with that profile's model, as the
   README shows. It ignored the flag and always planned with the default
   model. An unknown profile name in `apyrobo plan` and `apyrobo execute` is now
