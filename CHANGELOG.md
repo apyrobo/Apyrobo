@@ -561,6 +561,10 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- docs/QUICKSTART.md installs `apyrobo[llm]` next to ROS 2, since its Python
+  example plans with a Claude model. Without the extra there was no litellm,
+  so that example quietly planned with the rule planner. It also names the
+  `ANTHROPIC_API_KEY` the example needs.
 - `apyrobo execute --profile NAME` plans with that profile's model, as the
   README shows. It ignored the flag and always planned with the default
   model. An unknown profile name in `apyrobo plan` and `apyrobo execute` is now

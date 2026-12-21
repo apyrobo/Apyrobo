@@ -51,9 +51,14 @@ away from the system Python:
 source /opt/ros/jazzy/setup.bash     # or humble
 python3 -m venv --system-site-packages ~/apyrobo-venv
 . ~/apyrobo-venv/bin/activate
-pip install "git+https://github.com/apyrobo/Apyrobo"
+pip install "apyrobo[llm] @ git+https://github.com/apyrobo/Apyrobo"
 python3 -c "import rclpy, nav2_msgs, tf_transformations; print('ROS 2 OK')"
 ```
+
+The `[llm]` extra installs litellm, which the example below needs to plan with
+a model; it also needs `ANTHROPIC_API_KEY` set for the Claude model it names.
+Without either, the agent warns that the LLM provider failed and plans with the
+rule planner instead.
 
 ### Connect from Python
 
