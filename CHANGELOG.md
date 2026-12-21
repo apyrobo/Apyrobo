@@ -561,6 +561,12 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- docs/api_reference.md gives `Agent`'s real default, `provider="auto"`,
+  which plans with an LLM whenever `apyrobo[llm]` is installed. It said
+  `"rule"`, so `Agent()` with the extra and no API key failed on the key and
+  fell back instead of using the rule planner the page promised. The page
+  now lists the `"auto"` and `"routed"` providers and the full `plan()`
+  signature, and no longer calls itself auto-generated.
 - `NLPolicyParser` warns when its LLM fallback fails or replies without
   JSON. With a wrong API key the error was logged only at debug level, and
   the rule came back as an unchecked `custom` policy with no sign why. The
