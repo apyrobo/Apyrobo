@@ -561,6 +561,14 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `Agent(provider="routed")` refuses a task the rule planner did not
+  recognise when every router tier fails, instead of reporting it completed.
+  The router's own rule-based fallback skipped the checks `Agent.plan` makes,
+  so "patrol the warehouse" ran a status report and came back `completed`
+  with the robot never moving. The refusal names each tier's error. The
+  README's provider table and the router's usage example now build the
+  router with `InferenceRouter.from_config(...)`; the example's
+  `InferenceRouter(config=...)` raised `TypeError`.
 - `NLPolicyParser` warns when its LLM fallback fails or replies without
   JSON. With a wrong API key the error was logged only at debug level, and
   the rule came back as an unchecked `custom` policy with no sign why. The
