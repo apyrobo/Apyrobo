@@ -19,7 +19,7 @@ from apyrobo.skills.agent import Agent, AgentProvider
 
 ROOT = Path(__file__).resolve().parent.parent
 
-_LLM_MODEL = re.compile(r'Agent\(provider="llm",\s*model="([^"]+)"')
+_LLM_MODEL = re.compile(r'provider="llm",\s*model="([^"]+)"')
 _KEY_FOR_PREFIX = {
     "claude-": "ANTHROPIC_API_KEY",
     "anthropic/": "ANTHROPIC_API_KEY",
@@ -29,7 +29,11 @@ _KEY_FOR_PREFIX = {
 
 
 def _pages() -> list[Path]:
-    pages = [ROOT / "README.md", *sorted((ROOT / "docs").rglob("*.md"))]
+    pages = [
+        ROOT / "README.md",
+        *sorted((ROOT / "docs").rglob("*.md")),
+        *sorted((ROOT / "examples").glob("*.py")),
+    ]
     return [p for p in pages if _LLM_MODEL.search(p.read_text(encoding="utf-8"))]
 
 
@@ -45,6 +49,7 @@ def _keys_needed(text: str) -> set[str]:
 def test_the_pages_this_was_found_on_are_checked():
     names = {p.relative_to(ROOT).as_posix() for p in _pages()}
     assert {"README.md", "docs/quickstart_5min.md", "docs/video_tutorial.md"} <= names
+    assert "examples/01_hello_robot.py" in names
 
 
 @pytest.mark.parametrize("path", _pages(), ids=lambda p: p.relative_to(ROOT).as_posix())
