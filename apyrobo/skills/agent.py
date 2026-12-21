@@ -35,6 +35,34 @@ logger = logging.getLogger(__name__)
 # Provider interface
 # ---------------------------------------------------------------------------
 
+
+def fallback_hint(agent: Any) -> str | None:
+    """
+    The sentence to end a refusal with when an LLM was used and failed.
+
+    When the LLM fails, :meth:`Agent.plan` falls back to the rule planner. A
+    task that planner refuses used to end with "use Agent(provider='llm')"
+    (or "use --provider llm" in the CLI), though the caller had done just
+    that, and the LLM's error was only in a log line.
+    """
+    reason = getattr(agent, "fallback_reason", None)
+    if not isinstance(reason, str) or not reason:
+        return None
+    first = reason.strip().splitlines()[0] if reason.strip() else type(reason).__name__
+    if len(first) > 200:
+        first = first[:197] + "..."
+    return (
+        f"The LLM planner failed ({first}), so the rule planner answered "
+        "instead; fix that error to plan other tasks"
+    )
+
+
+# The end of the MCP server's "not understood" refusal, which fallback_hint()
+# replaces whole.
+MCP_OTHER_TASKS_HINT = (
+    "For other tasks, use move_to and rotate directly, or start the server with --provider llm"
+)
+
 class AgentProvider(abc.ABC):
     """
     Abstract interface for LLM providers.
@@ -1715,6 +1743,9 @@ class Agent:
         # The provider that made the latest plan: self._provider, or the rule
         # planner when an LLM failed and plan() fell back to it.
         self.planned_by: AgentProvider = self._provider
+        # Why the LLM failed when the latest plan fell back to the rule planner,
+        # or None when it did not fall back.
+        self.fallback_reason: str | None = None
         # Why the latest rule-planner plan was refused, or None (see plan()).
         self.last_refusal: str | None = None
         # Set by plan_interactive() so the provider's question reaches its callback.
@@ -1789,6 +1820,9 @@ class Agent:
         if reason is None:
             return graph
         # The MCP wording names MCP tools; say it for the Python API.
+        hint = fallback_hint(self)
+        if hint:
+            reason = reason.replace(MCP_OTHER_TASKS_HINT, hint)
         self.last_refusal = reason.replace(
             "use move_to and rotate directly, or start the server with --provider llm",
             'use Agent(provider="llm")',
@@ -1860,6 +1894,7 @@ class Agent:
             plan_kwargs["urgency"] = urgency
 
         self.planned_by = self._provider
+        self.fallback_reason = None
         if isinstance(self._provider, MultiTurnProvider) and isinstance(
             self._provider._inner, RuleBasedProvider
         ):
@@ -1896,6 +1931,7 @@ class Agent:
                 )
                 fallback = RuleBasedProvider(patterns=self._rule_patterns)
                 self.planned_by = fallback
+                self.fallback_reason = reason
                 try:
                     steps = fallback.plan(task, available_skills, capability_names)
                 except Exception:
