@@ -21,7 +21,9 @@ Each line links the docs that back it.
   In a policy file, zones and allowed areas can be polygons as well as
   rectangles. [Options](docs/mcp.md#options).
   It can also name places, so that "go to the kitchen" has coordinates; an
-  unknown name is refused. [Name the places](docs/mcp.md#name-the-places).
+  unknown name is refused. `move_to(place="kitchen")` drives to a named
+  place, so the model no longer copies the numbers.
+  [Name the places](docs/mcp.md#name-the-places).
 - `apyrobo mcp config <client>` prints the setup for ten clients: Claude
   Desktop, Claude Code, Cursor, VS Code, Codex CLI, Gemini CLI, Antigravity
   CLI, Cline, Windsurf (Cascade) and Zed. [Let apyrobo print the snippet](docs/mcp.md#let-apyrobo-print-the-snippet).
@@ -60,7 +62,12 @@ Each line links the docs that back it.
   longer runs a tool the model did not ask for; `unitree://` `move`
   and `rotate` raise `NotImplementedError`; `apyrobo dashboard`,
   `apyrobo registry start` and `apyrobo serve --transport websocket` listen
-  on 127.0.0.1 by default. Details under Fixed and Changed below.
+  on 127.0.0.1 by default. Planning with an LLM works with current Claude
+  and GPT models: the planners no longer send a temperature those models
+  refuse, the default models are `claude-sonnet-5-5` and `gpt-6-luna`, and a
+  task refused after the LLM failed names the LLM's error.
+  [Use an AI agent](docs/quickstart_5min.md#step-3-use-an-ai-agent-2-minutes).
+  Details under Fixed and Changed below.
 
 ### Added
 - A policy file can name places (`places: {kitchen: [4.0, 1.5]}`).
@@ -561,6 +568,10 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- The Claude Desktop bundle's `packaging/mcpb/manifest.json` now describes
+  the server's eight tools as `apyrobo mcp` does, including that `move_to`
+  takes a place the policy file names; a test keeps the manifest's tool list
+  and order in step with the server.
 - `llms.txt` and the orchestration demo no longer suggest
   `Agent(provider="openai")` or `provider="anthropic"`, which raise
   `Unknown provider`. They now show `Agent(provider="llm",
