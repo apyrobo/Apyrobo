@@ -58,20 +58,26 @@ source /opt/ros/humble/setup.bash
 #!/usr/bin/env python3
 """Navigate to a waypoint on a real TurtleBot4."""
 
-from apyrobo import Robot, Agent
+from apyrobo import Robot, Agent, SafetyEnforcer, SafetyPolicy
 
 # Discovers the robot via ros2:// — requires rclpy + Nav2 running
 robot = Robot.discover("ros2://turtlebot4")
 
+# Every move goes through the enforcer: speeds above 0.3 m/s are clamped.
+safe = SafetyEnforcer(robot, policy=SafetyPolicy(name="first-run", max_speed=0.3))
+
 agent = Agent(provider="rule")
 result = agent.execute(
     task="navigate to position (2.5, 3.0)",
-    robot=robot,
+    robot=safe,
     on_event=lambda e: print(f"  [{e.status.value}] {e.skill_id}: {e.message}"),
 )
 
 print(f"Status: {result.status.value}  ({result.steps_completed}/{result.steps_total} steps)")
 ```
+
+Pass `safe`, not `robot`, to `agent.execute()`. Given the bare robot, nothing
+is limited: a task that asks for 9 m/s sends 9 m/s.
 
 Save as `navigate_waypoint.py` and run it in that shell:
 

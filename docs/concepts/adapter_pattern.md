@@ -42,6 +42,15 @@ from apyrobo.core.isaac_adapter import IsaacSimAdapter
 robot = Robot("isaac_sim://sim_robot_0", IsaacSimAdapter("sim_robot_0", host="localhost", port=8211))
 ```
 
+On a robot that can hurt something, wrap it before the agent or executor gets
+it; given the bare robot, nothing limits speed or position:
+
+```python
+from apyrobo import SafetyEnforcer, SafetyPolicy
+
+robot = SafetyEnforcer(robot, policy=SafetyPolicy(name="first-run", max_speed=0.3))
+```
+
 ---
 
 ## Available adapters
