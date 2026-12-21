@@ -94,6 +94,7 @@ def test_client_count_matches_mcp_config():
         ("name places", "an unknown name is refused", "docs/mcp.md#name-the-places"),
         ("apyrobo dashboard --audit-log PATH", "newest", "docs/mcp.md#keep-an-audit-log"),
         ("one-click bundle", "build from the repo", "packaging/mcpb/README.md#build-and-check"),
+        ('move_to(place="kitchen")', "drives to a named place", "docs/mcp.md#name-the-places"),
     ],
 )
 def test_newest_safety_features_are_listed_with_their_limits(feature, caveat, link):
@@ -101,6 +102,20 @@ def test_newest_safety_features_are_listed_with_their_limits(feature, caveat, li
     text = " ".join(bullet.split())
     assert caveat in text
     assert f"]({link})" in text
+
+
+def test_llm_planning_highlight_names_the_current_defaults_and_links_its_docs():
+    from apyrobo.llm_models import DEFAULT_ANTHROPIC_MODEL, DEFAULT_OPENAI_MODEL
+
+    [bullet] = [b for b in _bullets(_highlights()) if "Planning with an LLM" in b]
+    text = " ".join(bullet.split())
+    assert "works with current Claude and GPT models" in text
+    assert f"`{DEFAULT_ANTHROPIC_MODEL}`" in text
+    assert f"`{DEFAULT_OPENAI_MODEL}`" in text
+    [(target, anchor)] = [
+        (t, a) for t, a in LINK.findall(bullet) if t == "docs/quickstart_5min.md"
+    ]
+    assert anchor in _anchors(ROOT / target), f"{target}#{anchor} has no heading"
 
 
 def test_drive_time_highlight_matches_the_default_interval():
