@@ -15,11 +15,64 @@ from __future__ import annotations
 import abc
 import io
 import logging
+import os
 import tempfile
 import wave
 from typing import Any
 
 logger = logging.getLogger(__name__)
+
+
+# ---------------------------------------------------------------------------
+# OpenAI speech models and their announced shutdown dates
+# ---------------------------------------------------------------------------
+
+# OpenAI shuts down every model its speech endpoint (/v1/audio/speech) takes,
+# tts-1 included, on 6 January 2027, and whisper-1 on its transcriptions
+# endpoint on 26 February 2027. Both defaults can be changed without code:
+# set these environment variables, or pass tts_model / model to
+# OpenAIVoiceAdapter, or openai_tts_model / openai_stt_model to VoiceConfig.
+OPENAI_TTS_MODEL_ENV = "APYROBO_OPENAI_TTS_MODEL"
+OPENAI_STT_MODEL_ENV = "APYROBO_OPENAI_STT_MODEL"
+OPENAI_TTS_SHUTDOWN = "6 January 2027"
+OPENAI_STT_SHUTDOWN = "26 February 2027"
+
+
+def _default_openai_tts_model() -> str:
+    return os.environ.get(OPENAI_TTS_MODEL_ENV) or "tts-1"
+
+
+def _default_openai_stt_model() -> str:
+    return os.environ.get(OPENAI_STT_MODEL_ENV) or "whisper-1"
+
+
+class OpenAIVoiceError(RuntimeError):
+    """An OpenAI speech or transcription call failed.
+
+    The message names the error, the model, OpenAI's shutdown date for that
+    endpoint and the offline adapters that keep working.
+    """
+
+
+def _openai_speech_failed(exc: Exception, model: str) -> str:
+    return (
+        f"OpenAI text-to-speech failed with model {model!r} ({exc}). "
+        f"OpenAI shuts down every model its speech endpoint takes, tts-1 "
+        f"included, on {OPENAI_TTS_SHUTDOWN}; after that this adapter cannot "
+        f"speak. Use the offline piper adapter instead (or mock to try without "
+        f"audio), or set {OPENAI_TTS_MODEL_ENV} to a model the endpoint still "
+        f"accepts."
+    )
+
+
+def _openai_transcription_failed(exc: Exception, model: str) -> str:
+    return (
+        f"OpenAI transcription failed with model {model!r} ({exc}). "
+        f"OpenAI shuts down whisper-1 on {OPENAI_STT_SHUTDOWN}. Use the offline "
+        f"whisper adapter instead (or mock to try without a microphone), or set "
+        f"{OPENAI_STT_MODEL_ENV} to a model OpenAI's transcriptions endpoint "
+        f"accepts."
+    )
 
 
 def _through_enforcer(robot: Any, safety_policy: Any = None) -> Any:
@@ -260,12 +313,18 @@ class OpenAIVoiceAdapter(VoiceAdapter):
 
     Requires: pip install openai sounddevice numpy
     Set OPENAI_API_KEY environment variable.
+
+    OpenAI shuts down tts-1 (and every other speech-endpoint model) on
+    6 January 2027 and whisper-1 on 26 February 2027. ``model`` and
+    ``tts_model`` default to the APYROBO_OPENAI_STT_MODEL and
+    APYROBO_OPENAI_TTS_MODEL environment variables, else whisper-1 and tts-1.
+    A failed API call raises OpenAIVoiceError with that context.
     """
 
-    def __init__(self, model: str = "whisper-1", tts_model: str = "tts-1",
+    def __init__(self, model: str | None = None, tts_model: str | None = None,
                  tts_voice: str = "alloy", api_key: str | None = None) -> None:
-        self._model = model
-        self._tts_model = tts_model
+        self._model = model or _default_openai_stt_model()
+        self._tts_model = tts_model or _default_openai_tts_model()
         self._tts_voice = tts_voice
         self._api_key = api_key
         self._client: Any = None
@@ -304,10 +363,15 @@ class OpenAIVoiceAdapter(VoiceAdapter):
         buf.name = "audio.wav"
 
         client = self._get_client()
-        transcript = client.audio.transcriptions.create(
-            model=self._model,
-            file=buf,
-        )
+        try:
+            transcript = client.audio.transcriptions.create(
+                model=self._model,
+                file=buf,
+            )
+        except Exception as exc:
+            raise OpenAIVoiceError(
+                _openai_transcription_failed(exc, self._model)
+            ) from exc
         text = transcript.text.strip()
         logger.info("OpenAIVoiceAdapter.listen: %r", text)
         return text
@@ -316,20 +380,30 @@ class OpenAIVoiceAdapter(VoiceAdapter):
         """Transcribe from an audio file via OpenAI API."""
         client = self._get_client()
         with open(audio_path, "rb") as f:
-            transcript = client.audio.transcriptions.create(
-                model=self._model,
-                file=f,
-            )
+            try:
+                transcript = client.audio.transcriptions.create(
+                    model=self._model,
+                    file=f,
+                )
+            except Exception as exc:
+                raise OpenAIVoiceError(
+                    _openai_transcription_failed(exc, self._model)
+                ) from exc
         return transcript.text.strip()
 
     def speak(self, text: str) -> None:
         """Synthesize speech via OpenAI TTS API and play it."""
         client = self._get_client()
-        response = client.audio.speech.create(
-            model=self._tts_model,
-            voice=self._tts_voice,
-            input=text,
-        )
+        try:
+            response = client.audio.speech.create(
+                model=self._tts_model,
+                voice=self._tts_voice,
+                input=text,
+            )
+        except Exception as exc:
+            raise OpenAIVoiceError(
+                _openai_speech_failed(exc, self._tts_model)
+            ) from exc
 
         # Write to temp file and play
         with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as f:
@@ -533,6 +607,10 @@ class VoiceConfig:
     language: str = "en"
     whisper_model: str = "base"
     openai_api_key: str = ""
+    # Default to APYROBO_OPENAI_STT_MODEL / APYROBO_OPENAI_TTS_MODEL, else
+    # whisper-1 (shut down 26 February 2027) and tts-1 (6 January 2027).
+    openai_stt_model: str = ""
+    openai_tts_model: str = ""
 
 
 @dataclass
@@ -541,6 +619,8 @@ class TranscriptionResult:
     confidence: float
     language: str
     duration_ms: float
+    # Why the backend returned nothing, when it failed; empty otherwise.
+    error: str = ""
 
 
 @dataclass
@@ -548,6 +628,8 @@ class SynthesisResult:
     audio_bytes: bytes
     duration_ms: float
     text: str
+    # Why the backend returned no audio, when it failed; empty otherwise.
+    error: str = ""
 
 
 class SpeechAdapter:
@@ -568,13 +650,14 @@ class SpeechAdapter:
 
     def _transcribe_openai(self, audio_bytes: bytes) -> TranscriptionResult:
         import io
+        stt_model = self.config.openai_stt_model or _default_openai_stt_model()
         try:
             import openai as _openai
             client = _openai.OpenAI(api_key=self.config.openai_api_key)
             buf = io.BytesIO(audio_bytes)
             buf.name = "audio.wav"
             result = client.audio.transcriptions.create(
-                model="whisper-1", file=buf, language=self.config.language
+                model=stt_model, file=buf, language=self.config.language
             )
             return TranscriptionResult(
                 text=result.text.strip(),
@@ -583,10 +666,16 @@ class SpeechAdapter:
                 duration_ms=0.0,
             )
         except Exception as exc:
-            logger.warning("OpenAI transcription failed: %s", exc)
+            if isinstance(exc, ImportError):
+                message = (f"OpenAI transcription needs the openai package ({exc}); "
+                           "install it with: pip install openai")
+            else:
+                message = _openai_transcription_failed(exc, stt_model)
+            logger.warning("%s", message)
             return TranscriptionResult(
                 text="", confidence=0.0,
                 language=self.config.language, duration_ms=0.0,
+                error=message,
             )
 
     def synthesize(self, text: str) -> SynthesisResult:
@@ -595,18 +684,26 @@ class SpeechAdapter:
         return SynthesisResult(audio_bytes=b"", duration_ms=0.0, text=text)
 
     def _synthesize_openai(self, text: str) -> SynthesisResult:
+        tts_model = self.config.openai_tts_model or _default_openai_tts_model()
         try:
             import openai as _openai
             client = _openai.OpenAI(api_key=self.config.openai_api_key)
             response = client.audio.speech.create(
-                model="tts-1", voice="alloy", input=text
+                model=tts_model, voice="alloy", input=text
             )
             return SynthesisResult(
                 audio_bytes=response.content, duration_ms=0.0, text=text
             )
         except Exception as exc:
-            logger.warning("OpenAI synthesis failed: %s", exc)
-            return SynthesisResult(audio_bytes=b"", duration_ms=0.0, text=text)
+            if isinstance(exc, ImportError):
+                message = (f"OpenAI synthesis needs the openai package ({exc}); "
+                           "install it with: pip install openai")
+            else:
+                message = _openai_speech_failed(exc, tts_model)
+            logger.warning("%s", message)
+            return SynthesisResult(
+                audio_bytes=b"", duration_ms=0.0, text=text, error=message,
+            )
 
     def transcribe_file(self, path: str) -> TranscriptionResult:
         with open(path, "rb") as fh:

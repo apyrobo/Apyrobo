@@ -561,6 +561,15 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- OpenAI voice (`--adapter openai`, `OpenAIVoiceAdapter`, `SpeechAdapter`)
+  says why it fails. OpenAI shuts down every model its speech endpoint takes,
+  `tts-1` included, on 6 January 2027, and `whisper-1` on 26 February 2027.
+  A failed call used to end in a traceback or in empty audio with a bare
+  warning; it now names the error, the model, the shutdown date and the
+  offline adapters (piper, whisper), and `apyrobo voice` and `apyrobo listen`
+  print it as one error line and exit 1. Both model names can be set with
+  `APYROBO_OPENAI_TTS_MODEL` and `APYROBO_OPENAI_STT_MODEL`; the defaults are
+  unchanged.
 - `Agent(provider="multi_turn")` no longer reports its own question as an LLM
   failure. With nobody to answer it (`plan()`, `apyrobo plan` and `execute`,
   the MCP server), a vague task was logged as "LLM provider failed (Where
