@@ -35,13 +35,13 @@
     }
   },
   "tools": [
-    {"name": "robot_status", "description": "Position, battery and the active safety limits"},
-    {"name": "list_capabilities", "description": "What the robot can do"},
-    {"name": "move_to", "description": "Drive to x, y through the safety policy"},
-    {"name": "rotate", "description": "Turn in place through the safety policy"},
+    {"name": "robot_status", "description": "Position, heading, health and the active safety limits"},
+    {"name": "list_capabilities", "description": "What the robot can do and its sensors"},
+    {"name": "move_to", "description": "Drive to x, y in metres, or to a place the policy file names, through the safety policy"},
+    {"name": "rotate", "description": "Turn in place by an angle in radians, through the safety policy"},
     {"name": "stop", "description": "Stop the robot; always allowed"},
-    {"name": "plan_task", "description": "Plan a task in words without moving"},
-    {"name": "execute_task", "description": "Plan and run a task in words, every step through the policy"},
+    {"name": "plan_task", "description": "Plan a task in words without moving, with an estimated duration where the robot drives straight"},
+    {"name": "execute_task", "description": "Plan and run a task in words, every step through the policy; stops at the first refused step"},
     {"name": "safety_report", "description": "Every clamped speed and refused move since the server started"}
   ],
   "user_config": {
