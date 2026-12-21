@@ -568,6 +568,10 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- The Claude Desktop bundle's `packaging/mcpb/manifest.json` now describes
+  the server's eight tools as `apyrobo mcp` does, including that `move_to`
+  takes a place the policy file names; a test keeps the manifest's tool list
+  and order in step with the server.
 - `llms.txt` and the orchestration demo no longer suggest
   `Agent(provider="openai")` or `provider="anthropic"`, which raise
   `Unknown provider`. They now show `Agent(provider="llm",
