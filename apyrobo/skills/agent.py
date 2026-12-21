@@ -1830,6 +1830,25 @@ class Agent:
         logger.warning("Agent: task not planned: %s", self.last_refusal)
         return SkillGraph()
 
+    def _note_router_fallback(self) -> None:
+        """
+        Record a plan the inference router made with its rule-based fallback.
+
+        When every tier fails, :class:`InferenceRouter` plans with the rule
+        planner itself. That plan used to skip the checks :meth:`plan` runs on
+        a rule-planner plan, so a task the rule planner did not recognise
+        ran its last-resort ``report_status`` step and came back completed.
+        """
+        from apyrobo.inference.router import InferenceRouter
+
+        router = self._provider
+        if not isinstance(router, InferenceRouter):
+            return
+        reason = router.fallback_reason
+        if reason:
+            self.planned_by = router._fallback
+            self.fallback_reason = reason
+
     def _toolbox(self, robot: Robot) -> Any:
         """The MCP server's planning checks for *robot*, with no policy."""
         from apyrobo.mcp_server import RobotToolbox
@@ -1902,9 +1921,11 @@ class Agent:
             self.planned_by = self._provider._inner
         try:
             steps = self._provider.plan(task, available_skills, capability_names, **plan_kwargs)
+            self._note_router_fallback()
         except TypeError:
             # Provider doesn't accept urgency kwarg
             steps = self._provider.plan(task, available_skills, capability_names)
+            self._note_router_fallback()
         except Exception as exc:
             if isinstance(exc, ClarificationNeeded) and getattr(self, "_pass_clarification", False):
                 # plan_interactive() asks its answer_callback; not a provider failure.
