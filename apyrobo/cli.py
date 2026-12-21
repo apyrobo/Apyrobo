@@ -91,6 +91,28 @@ def _resolve_provider(provider: str, model: str | None = None) -> tuple[str, str
     return provider, model
 
 
+def _profile_model_or_exit(args: argparse.Namespace) -> str | None:
+    """The LiteLLM model string of --profile, or None when no profile is given.
+
+    An unknown profile name is an error (exit 2) rather than a silent fall
+    back to cpu-only, so a typo cannot pick a different model.
+    """
+    name = getattr(args, "profile", None)
+    if not name:
+        return None
+    from apyrobo.profiles import ProfileRegistry
+
+    registry = ProfileRegistry()
+    profile = registry.get(name)
+    if profile is None:
+        print(
+            f"Error: unknown profile {name!r}. Available: {', '.join(registry.names())}",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+    return profile.litellm_model
+
+
 def _discover_or_exit(uri: str) -> Robot:
     """Robot.discover(uri), or a one-line error and exit 1 instead of a traceback.
 
@@ -205,14 +227,9 @@ def _refusal_said_once(args: argparse.Namespace) -> Iterator[None]:
 def cmd_plan(args: argparse.Namespace) -> None:
     """Plan a task and show the skill graph (without executing)."""
     robot = _discover_or_exit(args.robot)
-    _profile_name = getattr(args, "profile", None)
-    if _profile_name:
-        from apyrobo.profiles import get_profile as _gp
-        _profile = _gp(_profile_name)
-        _default_model = _profile.litellm_model
-    else:
-        _default_model = None
-    provider, model = _resolve_provider(args.provider, getattr(args, "model", _default_model))
+    provider, model = _resolve_provider(
+        args.provider, getattr(args, "model", None) or _profile_model_or_exit(args)
+    )
     try:
         agent = Agent(provider=provider, **({"model": model} if model else {}))
     except ValueError as exc:
@@ -287,7 +304,9 @@ def cmd_execute(args: argparse.Namespace) -> None:
     enforcer = SafetyEnforcer(robot, policy=policy)
 
     # Agent
-    provider, model = _resolve_provider(args.provider, getattr(args, "model", None))
+    provider, model = _resolve_provider(
+        args.provider, getattr(args, "model", None) or _profile_model_or_exit(args)
+    )
     try:
         agent = Agent(provider=provider, **({"model": model} if model else {}))
     except ValueError as exc:
