@@ -69,7 +69,7 @@ _PROVIDER_TABLE = f"""\
   rule                Built-in rule-based planner (no API key)
   llm                 LiteLLM provider — set --model explicitly
   tool_calling        LLM with structured tool-calling
-  multi_turn          LLM with clarifying question support
+  multi_turn          Rule planner that asks about a vague task (no API key)
   anthropic           llm --model {DEFAULT_ANTHROPIC_MODEL}
   claude              llm --model {DEFAULT_ANTHROPIC_MODEL}
   openai              llm --model {DEFAULT_OPENAI_MODEL}
