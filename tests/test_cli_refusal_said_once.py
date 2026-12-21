@@ -32,7 +32,7 @@ def _agent_warnings(caplog) -> list[str]:
 
 
 @pytest.mark.parametrize("command", ["plan", "execute"])
-@pytest.mark.parametrize("task", ["head to the kitchen", "pretend to go to (1, 1)"])
+@pytest.mark.parametrize("task", ["make me a sandwich", "pretend to go to (1, 1)"])
 def test_refusal_is_printed_once(monkeypatch, capsys, caplog, command, task):
     caplog.set_level(logging.WARNING)
     code = _run(monkeypatch, command, task, "--robot", "mock://x")
@@ -45,7 +45,7 @@ def test_refusal_is_printed_once(monkeypatch, capsys, caplog, command, task):
 @pytest.mark.parametrize("command", ["plan", "execute"])
 def test_verbose_after_the_command_shows_the_warnings(monkeypatch, capsys, caplog, command):
     caplog.set_level(logging.WARNING)
-    code = _run(monkeypatch, command, "head to the kitchen", "--robot", "mock://x", "--verbose")
+    code = _run(monkeypatch, command, "make me a sandwich", "--robot", "mock://x", "--verbose")
     assert code == 1
     warnings = _agent_warnings(caplog)
     assert any("no matching pattern" in w for w in warnings), warnings
@@ -54,7 +54,7 @@ def test_verbose_after_the_command_shows_the_warnings(monkeypatch, capsys, caplo
 
 def test_verbose_before_the_command_still_works(monkeypatch, capsys, caplog):
     caplog.set_level(logging.WARNING)
-    code = _run(monkeypatch, "-v", "execute", "head to the kitchen", "--robot", "mock://x")
+    code = _run(monkeypatch, "-v", "execute", "make me a sandwich", "--robot", "mock://x")
     assert code == 1
     assert any("task not planned" in w for w in _agent_warnings(caplog))
 
@@ -73,7 +73,7 @@ def test_python_callers_keep_the_warning(caplog):
     from apyrobo.skills.agent import Agent
 
     caplog.set_level(logging.WARNING)
-    Agent(provider="rule").plan("head to the kitchen", Robot.discover("mock://x"))
+    Agent(provider="rule").plan("make me a sandwich", Robot.discover("mock://x"))
     assert any("task not planned" in w for w in _agent_warnings(caplog))
 
 
