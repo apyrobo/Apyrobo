@@ -119,6 +119,8 @@ _NOT_UNDERSTOOD = (
     "'rotate 90 degrees', 'stop' and 'report status'. For other tasks, use "
     "move_to and rotate directly, or start the server with --provider llm."
 )
+# How the refusals above end; _llm_failed_hint() replaces it when the LLM failed.
+_START_WITH_LLM = ", or start the server with --provider llm."
 _MANY_TARGETS = (
     "Not planned: this task names more than one place to drive, and the rule "
     "planner would drive to only some of them and drop the rest, so the robot will "
@@ -1446,8 +1448,25 @@ class RobotToolbox:
                 )
         return graph, plan
 
+    def _llm_failed_hint(self, plan: dict[str, Any]) -> None:
+        """Say the LLM failed in a refusal that would tell a model to start it.
+
+        With --provider llm and a failing LLM (a wrong API key, no network), the
+        rule planner answers instead, and its refusal ended "or start the server
+        with --provider llm", though the server was started that way; the LLM's
+        error was only in a warning on stderr, which the model never sees.
+        """
+        from apyrobo.skills.agent import fallback_hint
+
+        reason = plan.get("reason")
+        hint = fallback_hint(self.agent)
+        if not reason or not hint or _START_WITH_LLM not in reason:
+            return
+        plan["reason"] = reason.replace(_START_WITH_LLM, f". {hint}.")
+
     def _plan_task(self, args: dict[str, Any]) -> dict[str, Any]:
         _, plan = self._plan(_str(args, "task"))
+        self._llm_failed_hint(plan)
         if plan.get("can_proceed") and not plan.get("reason"):
             refused = self._plan_refusal_detail(plan["steps"])
             if refused is not None:
@@ -1616,6 +1635,7 @@ class RobotToolbox:
             graph, plan = approved[1], approved[2]
         else:
             graph, plan = self._plan(task)
+            self._llm_failed_hint(plan)
         if plan.get("reason"):
             raise ToolError(plan["reason"])
         if not plan["steps"]:
