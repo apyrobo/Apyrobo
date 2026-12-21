@@ -201,7 +201,7 @@ the reason, and the robot does not move. Name the place in the task, as above.
 |----------|-------------|---------|
 | `rule` | Built-in rule-based planner | Nothing |
 | `llm` | LiteLLM-backed (any model) | `pip install 'apyrobo[llm]'` + API key |
-| `routed` | Edge/cloud routing via InferenceRouter | `pip install 'apyrobo[llm]'` |
+| `routed` | Edge/cloud routing via InferenceRouter | `pip install 'apyrobo[llm]'` + `router=InferenceRouter.from_config({...})` (from `apyrobo.inference.router`) |
 | `auto` | Picks `llm` if litellm is available, else `rule` | — |
 
 ### Compute Profiles

@@ -44,7 +44,7 @@ Features:
     IN-10: Fine-tuned edge model tier support
 
 Usage:
-    router = InferenceRouter(config={
+    router = InferenceRouter.from_config({
         "cloud": {"model": "claude-sonnet-5-5", "max_latency_ms": 5000},
         "edge":  {"model": "ollama/llama3", "max_latency_ms": 1000},
     })
@@ -536,6 +536,11 @@ class InferenceRouter(AgentProvider):
         self._fallback_health = ProviderHealth("rule_fallback")
         self._lock = threading.Lock()
         self._route_log: list[dict[str, Any]] = []
+        # Why the latest plan() came from the rule-based fallback instead of
+        # a tier, or None when a tier (or the cache) answered. Agent reads it
+        # to hold that plan to the rule planner's checks.
+        self.fallback_reason: str | None = None
+        self._tier_errors: list[str] = []
 
         # IN-04: Token budget
         self._token_budget = token_budget or TokenBudget()
@@ -654,6 +659,8 @@ class InferenceRouter(AgentProvider):
         """
         if isinstance(urgency, str):
             urgency = Urgency(urgency)
+        self.fallback_reason = None
+        self._tier_errors = []
 
         # IN-07: Check cache first (skip for HIGH urgency — freshness matters)
         if self._plan_cache and not skip_cache and urgency != Urgency.HIGH:
@@ -665,6 +672,7 @@ class InferenceRouter(AgentProvider):
         # IN-04: Check token budget
         if self._token_budget and self._token_budget.is_over_budget:
             logger.warning("Router: token budget exceeded, using rule-based fallback")
+            self.fallback_reason = "the router's token budget is used up"
             return self._fallback_plan(task, available_skills, capabilities, urgency)
 
         # Find eligible tiers
@@ -692,6 +700,12 @@ class InferenceRouter(AgentProvider):
                 return result
 
         # All tiers failed — use rule-based fallback
+        if self._tier_errors:
+            self.fallback_reason = "; ".join(self._tier_errors)
+        else:
+            self.fallback_reason = (
+                "no tier was available (circuit breaker open, or none takes this urgency)"
+            )
         return self._fallback_plan(task, available_skills, capabilities, urgency)
 
     def _select_tiers(self, urgency: Urgency, use_vlm: bool = False) -> list[InferenceTier]:
@@ -824,6 +838,10 @@ class InferenceRouter(AgentProvider):
             latency_ms = (time.time() - t0) * 1000
             tier.health.record_failure(str(e))
             self._log_route(tier.name, latency_ms, False, error=str(e))
+            first = str(e).strip().splitlines()[0] if str(e).strip() else type(e).__name__
+            if len(first) > 80:
+                first = first[:77] + "..."
+            self._tier_errors.append(f"{tier.name}: {first}")
             logger.warning("Router: tier %s failed in %.0fms: %s",
                            tier.name, latency_ms, e)
             return None
