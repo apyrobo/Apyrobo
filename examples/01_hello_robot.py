@@ -12,7 +12,7 @@ Run from the repo root:
     python examples/01_hello_robot.py
 """
 
-from apyrobo import Robot, Agent
+from apyrobo import Agent, Robot
 
 # The task the rule-based agent runs. It names its places as (x, y) so the
 # rule planner reads them exactly: drive to (1, 2), pick up, drive to (3, 5),
@@ -32,7 +32,10 @@ def main() -> None:
 
     # ── 2. Execute a task ────────────────────────────────────
     # "rule" provider needs no API key — great for testing.
-    # Swap to provider="llm", model="claude-sonnet-5-5" for a real LLM.
+    # Swap to provider="llm", model="claude-sonnet-5-5" for a real LLM: that
+    # needs pip install "apyrobo[llm]" and ANTHROPIC_API_KEY set. Without the
+    # key the agent warns "LLM provider failed (...)" and plans with the rule
+    # planner, so this task still completes, but no model was used.
     agent = Agent(provider="rule")
 
     print(f"Task: {TASK!r}")

@@ -573,6 +573,9 @@ Each line links the docs that back it.
   `OPENAI_API_KEY` for the GPT one). Without the key the agent warns and plans
   with the rule planner, so a newcomer saw the rule planner's result and no
   model. The quickstart now also says what that fallback looks like.
+- examples/01_hello_robot.py's "swap to a real LLM" comment names what that
+  needs (`apyrobo[llm]` and `ANTHROPIC_API_KEY`) and what happens without the
+  key: a warning, then the rule planner, so the task completes with no model.
 - docs/api_reference.md gives `Agent`'s real default, `provider="auto"`,
   which plans with an LLM whenever `apyrobo[llm]` is installed. It said
   `"rule"`, so `Agent()` with the extra and no API key failed on the key and
