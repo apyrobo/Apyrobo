@@ -458,8 +458,13 @@ class NLPolicyParser:
             # Use the agent's LLM to parse
             result_text = self._agent.complete(prompt)
             # Extract JSON from the response
-            json_match = re.search(r"\{.*\}", result_text, re.DOTALL)
+            json_match = re.search(r"\{.*\}", result_text or "", re.DOTALL)
             if not json_match:
+                logger.warning(
+                    "NLPolicyParser: the LLM reply held no JSON object, so %r is "
+                    "stored as a custom rule, which is not checked",
+                    description,
+                )
                 return None
             data = json.loads(json_match.group())
             return NLSafetyPolicy(
@@ -470,7 +475,13 @@ class NLPolicyParser:
                 source="llm",
             )
         except Exception as exc:
-            logger.debug("NLPolicyParser LLM parse failed: %s", exc)
+            reason = str(exc).strip().splitlines()[0] if str(exc).strip() else type(exc).__name__
+            logger.warning(
+                "NLPolicyParser: the LLM fallback failed (%s), so %r is stored as "
+                "a custom rule, which is not checked",
+                reason,
+                description,
+            )
             return None
 
     def check_compliance(

@@ -70,7 +70,7 @@ APYROBO uses a two-stage pipeline:
 
 **Stage 2 — LLM fallback** (optional, for complex rules)
 
-If the regex doesn't match and you gave the parser an `agent`, APYROBO calls `agent.complete(prompt)` and parses the JSON it returns. The LLM is only invoked when needed — not for every parse call. If the call fails or the reply is not JSON, the rule is stored as `custom`.
+If the regex doesn't match and you gave the parser an `agent`, APYROBO calls `agent.complete(prompt)` and parses the JSON it returns. The LLM is only invoked when needed — not for every parse call. If the call fails or the reply is not JSON, the rule is stored as `custom`, which is not checked, and a warning names why (for example the provider's authentication error with a wrong API key).
 
 `agent` is any object with a `complete(prompt) -> str` method. `apyrobo.Agent` has no such method, so passing one raises `TypeError`. A few lines around [litellm](https://docs.litellm.ai/) (`pip install apyrobo[llm]`) are enough:
 

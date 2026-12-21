@@ -561,6 +561,10 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `NLPolicyParser` warns when its LLM fallback fails or replies without
+  JSON. With a wrong API key the error was logged only at debug level, and
+  the rule came back as an unchecked `custom` policy with no sign why. The
+  warning names the error and says the rule is not checked.
 - docs/QUICKSTART.md installs `apyrobo[llm]` next to ROS 2, since its Python
   example plans with a Claude model. Without the extra there was no litellm,
   so that example quietly planned with the rule planner. It also names the
