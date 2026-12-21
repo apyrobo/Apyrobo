@@ -572,6 +572,14 @@ Each line links the docs that back it.
   with any LLM, for example `--provider llm --model claude-sonnet-5-5` with
   only an Anthropic key; before, it always planned with OpenAI's default model
   unless a `--profile` chose another. `--model` wins over `--profile`.
+- A failed LLM call no longer prints litellm's own "Give Feedback / Get Help"
+  and "LiteLLM.Info" banner (three times for one `apyrobo execute` with a
+  wrong key), so APYROBO's one-line warning is what you read. The banner
+  still shows with `apyrobo -v` or when `LITELLM_LOG` is set.
+- `apyrobo listen --model` sets only the speech model (the Whisper size or a
+  Piper model path), as its help says. Before, it was also passed to the
+  planner, so `apyrobo listen --provider claude --model small` planned with an
+  LLM called "small", failed and fell back to the rule planner.
 - The Claude Desktop bundle's `packaging/mcpb/manifest.json` now describes
   the server's eight tools as `apyrobo mcp` does, including that `move_to`
   takes a place the policy file names; a test keeps the manifest's tool list
