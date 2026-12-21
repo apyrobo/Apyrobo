@@ -561,6 +561,10 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- docs/QUICKSTART.md installs `apyrobo[llm]` next to ROS 2, since its Python
+  example plans with a Claude model. Without the extra there was no litellm,
+  so that example quietly planned with the rule planner. It also names the
+  `ANTHROPIC_API_KEY` the example needs.
 - A task refused after the LLM planner failed now says why. When the LLM
   failed (a wrong API key, `litellm` missing) and the rule planner did not
   recognise the task, the refusal ended with "use `--provider llm`" (or
