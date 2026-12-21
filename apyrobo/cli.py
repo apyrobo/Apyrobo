@@ -1766,10 +1766,15 @@ def _voice_listen_failed(exc: Exception, adapter: str, command: str) -> None:
     """One error line and exit 1 when a voice adapter cannot listen here.
 
     Re-raises anything that is not a missing voice package, a missing PortAudio
-    library, a microphone that cannot be opened or piper's speech-output-only
-    refusal, so real bugs still show their traceback.
+    library, a microphone that cannot be opened, a failed OpenAI speech call
+    or piper's speech-output-only refusal, so real bugs still show their
+    traceback.
     """
     mock_hint = f"Or try it without a microphone: apyrobo {command} --adapter mock"
+    from apyrobo.voice import OpenAIVoiceError
+    if isinstance(exc, OpenAIVoiceError):
+        print(f"Error: {exc}\n{mock_hint}", file=sys.stderr)
+        sys.exit(1)
     if isinstance(exc, ImportError) and (exc.name or "").split(".")[0] in _VOICE_MODULES:
         install = _VOICE_INSTALL.get(adapter, f"pip install {exc.name}")
         print(
@@ -3657,7 +3662,10 @@ def main() -> None:
     p_listen.add_argument("--provider", default="rule")
     p_listen.add_argument("--adapter", default="whisper",
                           choices=["whisper", "piper", "openai", "mock"],
-                              help="Voice STT adapter backend (default: whisper)")
+                              help="Voice STT adapter backend (default: whisper). "
+                                   "openai uses whisper-1, which OpenAI shuts down on "
+                                   "26 February 2027; set APYROBO_OPENAI_STT_MODEL to "
+                                   "change it")
     p_listen.add_argument("--model", default=None,
                               help="Whisper model size (base/small/medium/large) or model path")
 
@@ -3964,7 +3972,11 @@ def main() -> None:
     p_voice.add_argument("--provider", default="rule")
     p_voice.add_argument("--adapter", default="mock",
                          choices=["whisper", "openai", "mock"],
-                         help="Voice adapter backend")
+                         help="Voice adapter backend. openai speaks with tts-1 and "
+                              "listens with whisper-1, which OpenAI shuts down on "
+                              "6 January 2027 and 26 February 2027; set "
+                              "APYROBO_OPENAI_TTS_MODEL / APYROBO_OPENAI_STT_MODEL "
+                              "to change them")
     p_voice.add_argument("--listen", action="store_true",
                          help="Start interactive voice demo")
     p_voice.add_argument("--max-turns", type=int, default=None,
