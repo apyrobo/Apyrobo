@@ -121,6 +121,38 @@ class RuleBasedProvider(AgentProvider):
     ) -> None:
         self._extra_patterns: list[tuple[str, str]] = patterns or []
 
+    # Courtesy before a request: "please", "hey robot,", "can you", "I want you to".
+    _REQUEST_LEAD = (
+        r"(?:(?:please|hey|hi|hello|ok|okay|now|just|robot|the\s+robot"
+        r"|(?:can|could|would|will)\s+you"
+        r"|i\s+(?:want|need)\s+(?:you|the\s+robot|it)\s+to"
+        r"|i(?:['\u2019]?d|\s+would)\s+like\s+(?:you|the\s+robot|it)\s+to)\b[\s,:]*)*"
+    )
+    # Other ordinary ways to ask for one drive, at the start of a task: "head to
+    # the kitchen", "return to (0, 0)", "take me to the dock". "come to a stop"
+    # is a stop, not a drive.
+    _DRIVE_REQUEST = re.compile(
+        rf"^\s*{_REQUEST_LEAD}"
+        r"(?:head|return|go\s+back|go\s+over|come|travel|proceed|send\s+the\s+robot"
+        r"|take\s+me|go)\s+to\b"
+        r"(?!\s+(?:a\s+)?(?:full\s+|complete\s+|dead\s+)?(?:stop|halt|rest|standstill)\b)",
+        re.IGNORECASE,
+    )
+
+    @classmethod
+    def drive_request(cls, task: str) -> str:
+        """Write another ordinary request for one drive as 'go to ...'.
+
+        The planner reads "go to"; "head to the kitchen", "return to (0, 0)",
+        "travel to", "proceed to", "go back to", "go over to", "come to",
+        "send the robot to" and "take me to" asked for the same drive and were
+        refused as not understood. Only the start of a task is rewritten, so
+        "go to (1, 1) and come back" keeps its own refusal for the way back,
+        and the courtesy before it ("I want you to") is dropped. Every check a
+        task with "go to" goes through still runs on the result.
+        """
+        return cls._DRIVE_REQUEST.sub("go to", task, count=1)
+
     # "don't", "do not", "never", "not": this planner has no way to honour a
     # negation, so it must not plan the motion that follows one.
     _NEGATION = re.compile(r"\b(?:do\s+not|don['\u2019]?t|dont|never|not)\b")
@@ -884,6 +916,10 @@ class RuleBasedProvider(AgentProvider):
                     pattern, task, skill_id,
                 )
                 return [{"skill_id": skill_id, "parameters": {}}]
+
+        # "head to ...", "return to ..." and the like are a drive, as "go to ...".
+        task = self.drive_request(task)
+        task_lower = task.lower()
 
         # Try to extract coordinates from the task; a speed is not one.
         coords = self._extract_coordinates(self._SPEED.sub(" ", task_lower))

@@ -1172,8 +1172,12 @@ class RobotToolbox:
         text = task
         named: NamedTask | None = None
         if self._rule_planner():
+            from apyrobo.skills.agent import RuleBasedProvider
+
+            # "head to the kitchen", "return to (0, 0)": the same drive as "go to".
+            text = RuleBasedProvider.drive_request(task)
             if self.places:
-                named = resolve_places(task, self.places)
+                named = resolve_places(text, self.places)
                 if not named.unclear:
                     text = named.text
             text = self._rule_planner_text(text)
@@ -1200,8 +1204,8 @@ class RobotToolbox:
                     steps=[], confidence=0.0, can_proceed=False,
                     reason=f"{_PLACE_UNCLEAR} {known_places_text(self.places)}",
                 )
-        elif plan.get("reason") == _NO_TARGET:
-            plan["reason"] = f"{_NO_TARGET} {known_places_text(self.places)}"
+        elif plan.get("reason") in (_NO_TARGET, _NOT_UNDERSTOOD):
+            plan["reason"] = f"{plan['reason']} {known_places_text(self.places)}"
         elif named.used and not plan.get("reason"):
             plan["places"] = {name: {"x": x, "y": y} for name, (x, y) in named.used.items()}
 
