@@ -128,7 +128,7 @@ result = agent.execute("deliver from (1, 1) to (5, 1)", robot)
 print(result.status.value)  # "completed"
 print(f"{result.steps_completed}/{result.steps_total} steps")  # "4/4 steps"
 
-# LLM-powered agent (any provider via LiteLLM)
+# LLM-powered agent (any provider via LiteLLM; this one needs OPENAI_API_KEY)
 agent = Agent(provider="llm", model="gpt-6-luna")
 result = agent.execute("scan the warehouse perimeter", robot)
 ```

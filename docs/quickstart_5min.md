@@ -94,12 +94,17 @@ from apyrobo import Agent
 # With OpenAI (requires OPENAI_API_KEY env var)
 agent = Agent(provider="llm", model="gpt-6-luna")
 
-# With Anthropic
+# With Anthropic (requires ANTHROPIC_API_KEY env var)
 agent = Agent(provider="llm", model="claude-sonnet-5-5")
 
-# With any LiteLLM-supported model
+# With any LiteLLM-supported model (Ollama needs a running Ollama server)
 agent = Agent(provider="llm", model="ollama/llama3")
 ```
+
+If the model call fails (no key, a wrong key, no Ollama running), the agent
+prints `LLM provider failed (...)` with the error and plans with the rule
+planner instead. A task the rule planner reads, like the one above, still
+runs; any other task is refused with a reason that names the LLM's error.
 
 ---
 
