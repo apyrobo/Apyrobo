@@ -7,7 +7,7 @@ from typing import Any
 
 from apyrobo.core.schemas import CapabilityType, RecoveryAction, RobotCapability, TaskResult, TaskStatus
 from apyrobo.skills.agent import Agent
-from apyrobo.skills.executor import ExecutionEvent, SkillExecutor, SkillGraph
+from apyrobo.skills.executor import ExecutionEvent, SkillExecutor, SkillGraph, empty_plan_result
 from apyrobo.skills.skill import Skill
 from apyrobo.swarm.bus import SwarmBus
 
@@ -181,8 +181,20 @@ class SwarmCoordinator:
         return result
 
     def execute_task(self, task: str, agent: Agent, on_event: Any = None) -> TaskResult:
+        """Plan the task, split it over the robots and run the parts in parallel.
+
+        A task that gives no steps is FAILED, with the planner's reason if it
+        gave one, and no robot is asked to do anything.
+        """
         self._assignments = self.split_task(task, agent)
         self._events = []
+
+        if not any(len(a.graph) for a in self._assignments):
+            result = empty_plan_result(task, agent.last_refusal)
+            for assignment in self._assignments:
+                assignment.status = TaskStatus.FAILED
+                assignment.result = result
+            return result
 
         total_steps = 0
         completed_steps = 0
