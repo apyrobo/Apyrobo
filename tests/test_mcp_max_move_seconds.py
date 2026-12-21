@@ -82,8 +82,11 @@ def test_without_the_flag_there_is_no_limit(make_client):
 
 
 def test_execute_task_drops_its_remaining_steps(make_client):
-    server, robot, client = make_client(max_move_seconds=0.3)
+    # The limit covers planning too, so it must outlast planning on a loaded
+    # CI runner: at 0.3 s it sometimes ran out before the first move began.
+    server, robot, client = make_client(max_move_seconds=2)
     client.send(task())
+    assert robot.moving.wait(10), "the first step never started"
     reply = client.reply(3)
     assert reply["result"]["isError"] is True
     assert text_of(reply).startswith("STOPPED: execute_task was still running")
