@@ -31,7 +31,9 @@ _KEY_FOR_PREFIX = {
 def _pages() -> list[Path]:
     pages = [
         ROOT / "README.md",
+        ROOT / "llms.txt",
         *sorted((ROOT / "docs").rglob("*.md")),
+        *sorted((ROOT / "demos").rglob("*.md")),
         *sorted((ROOT / "examples").glob("*.py")),
     ]
     return [p for p in pages if _LLM_MODEL.search(p.read_text(encoding="utf-8"))]
@@ -50,6 +52,7 @@ def test_the_pages_this_was_found_on_are_checked():
     names = {p.relative_to(ROOT).as_posix() for p in _pages()}
     assert {"README.md", "docs/quickstart_5min.md", "docs/video_tutorial.md"} <= names
     assert "examples/01_hello_robot.py" in names
+    assert {"llms.txt", "demos/orchestration_flow/README.md"} <= names
 
 
 @pytest.mark.parametrize("path", _pages(), ids=lambda p: p.relative_to(ROOT).as_posix())
