@@ -561,6 +561,10 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `NLPolicyParser` warns when its LLM fallback fails or replies without
+  JSON. With a wrong API key the error was logged only at debug level, and
+  the rule came back as an unchecked `custom` policy with no sign why. The
+  warning names the error and says the rule is not checked.
 - A task refused after the LLM planner failed now says why. When the LLM
   failed (a wrong API key, `litellm` missing) and the rule planner did not
   recognise the task, the refusal ended with "use `--provider llm`" (or
