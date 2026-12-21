@@ -561,6 +561,12 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `llms.txt` and the orchestration demo no longer suggest
+  `Agent(provider="openai")` or `provider="anthropic"`, which raise
+  `Unknown provider`. They now show `Agent(provider="llm",
+  model="claude-sonnet-5-5")` with the `apyrobo[llm]` extra and
+  `ANTHROPIC_API_KEY`, and `llms.txt` says `move_to` takes a place name when
+  the policy file names places.
 - An LLM agent asked with `urgency` (`agent.execute(task, robot,
   urgency="high")`) now falls back to the rule planner when the LLM fails, as
   it does without `urgency`; it used to end in the LLM's error.

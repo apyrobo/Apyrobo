@@ -41,6 +41,8 @@ policy, or the world and re-run it.
   empty, `agent.last_refusal` says why, and nothing moves.
 - **The policy** (`SafetyPolicy(...)`): lower `max_speed` and the clamp figure
   moves with it; move the `collision_zones` rectangle and the robot re-routes.
-- **The provider**: swap `Agent(provider="rule")` for `Agent(provider="anthropic")`
-  (with an API key) and the PLAN stage is produced by an LLM instead — every
+- **The provider**: swap `Agent(provider="rule")` for
+  `Agent(provider="llm", model="claude-sonnet-5-5")` (needs `pip install
+  "apyrobo[llm]"` and `ANTHROPIC_API_KEY`) and the PLAN stage is produced by an
+  LLM instead (without a key it warns and falls back to the rule planner) — every
   downstream stage is identical, which is the point.
