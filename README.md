@@ -217,6 +217,13 @@ apyrobo profiles                                         # lists the profiles be
 
 A profile only picks the model for `--provider llm`; the default rule planner uses no model.
 
+To name the model yourself, `apyrobo plan` and `apyrobo execute` take `--model`
+(it wins over `--profile`), for example with only an Anthropic key:
+
+```bash
+ANTHROPIC_API_KEY=... apyrobo execute "go to (1, 2)" --robot mock://turtlebot4 --provider llm --model claude-sonnet-5-5
+```
+
 ```python
 from apyrobo import Robot, Agent
 from apyrobo.profiles import get_profile
