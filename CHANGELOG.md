@@ -568,6 +568,11 @@ Each line links the docs that back it.
   plans with the rule planner and no LLM ran. The warning and the refusal now
   name the question and say to put the answer in the task, and the CLI's
   provider table no longer calls multi_turn an LLM.
+- docs/quickstart_5min.md, the README and the video script name the API key
+  their LLM examples read (`ANTHROPIC_API_KEY` for the Claude model,
+  `OPENAI_API_KEY` for the GPT one). Without the key the agent warns and plans
+  with the rule planner, so a newcomer saw the rule planner's result and no
+  model. The quickstart now also says what that fallback looks like.
 - docs/api_reference.md gives `Agent`'s real default, `provider="auto"`,
   which plans with an LLM whenever `apyrobo[llm]` is installed. It said
   `"rule"`, so `Agent()` with the extra and no API key failed on the key and
