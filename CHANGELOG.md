@@ -569,6 +569,11 @@ Each line links the docs that back it.
   example plans with a Claude model. Without the extra there was no litellm,
   so that example quietly planned with the rule planner. It also names the
   `ANTHROPIC_API_KEY` the example needs.
+- `apyrobo mcp --provider llm` says the LLM failed when the rule planner
+  refuses a task in its place. With a wrong API key, `plan_task` and
+  `execute_task` refused 'scan the warehouse perimeter' with "or start the
+  server with --provider llm", which it already was, and the LLM's error was
+  only on stderr, where the model never sees it. The refusal now names it.
 - A task refused after the LLM planner failed now says why. When the LLM
   failed (a wrong API key, `litellm` missing) and the rule planner did not
   recognise the task, the refusal ended with "use `--provider llm`" (or
