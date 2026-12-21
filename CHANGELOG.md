@@ -568,6 +568,10 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo plan` and `apyrobo execute` take `--model`, so the CLI can plan
+  with any LLM, for example `--provider llm --model claude-sonnet-5-5` with
+  only an Anthropic key; before, it always planned with OpenAI's default model
+  unless a `--profile` chose another. `--model` wins over `--profile`.
 - The Claude Desktop bundle's `packaging/mcpb/manifest.json` now describes
   the server's eight tools as `apyrobo mcp` does, including that `move_to`
   takes a place the policy file names; a test keeps the manifest's tool list
