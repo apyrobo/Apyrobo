@@ -22,7 +22,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable, Any
 
-from apyrobo.skills.executor import SkillExecutor, SkillGraph, SkillStatus
+from apyrobo.skills.executor import SkillExecutor, SkillGraph, SkillStatus, empty_plan_result
 from apyrobo.core.schemas import TaskResult, TaskStatus, RecoveryAction
 from apyrobo.observability import emit_event
 
@@ -194,6 +194,8 @@ class RollbackExecutor:
         3. Return TaskResult with status=FAILED. In its metadata, rolled_back is
            True only if every undo ran without an error; not_rolled_back_skills
            lists the others: they raised, or the robot was stopped before them
+
+        A graph with no skills is FAILED too, with nothing to roll back.
         """
         self._stop_mark = self._executor._stop_mark()
         self._rollback_stack = []
@@ -201,6 +203,10 @@ class RollbackExecutor:
         self._last_not_rolled_back = []
 
         order = graph.get_execution_order()
+        if not order:
+            result = empty_plan_result()
+            result.metadata = {"rolled_back": False}
+            return result
         completed = 0
         recovery_actions: list[RecoveryAction] = []
 

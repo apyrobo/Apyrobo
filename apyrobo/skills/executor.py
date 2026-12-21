@@ -250,6 +250,22 @@ def _run_with_timeout(fn: Callable[[], Any], timeout_seconds: float) -> Any:
 # Skill Executor
 # ---------------------------------------------------------------------------
 
+def empty_plan_result(
+    task_name: str = "graph_0_skills", reason: str | None = None
+) -> TaskResult:
+    """The result of running a plan with no steps: FAILED, because nothing ran."""
+    return TaskResult(
+        task_name=task_name,
+        status=TaskStatus.FAILED,
+        error=reason
+        or (
+            "The plan has no steps, so nothing ran. A planner returns "
+            "an empty plan for a task it refuses."
+        ),
+        recovery_actions_taken=[RecoveryAction.ABORT],
+    )
+
+
 class SkillExecutor:
     """
     Executes a SkillGraph against a robot.
@@ -654,15 +670,7 @@ class SkillExecutor:
                     )
 
             if len(graph) == 0:
-                result = TaskResult(
-                    task_name="graph_0_skills",
-                    status=TaskStatus.FAILED,
-                    error=(
-                        "The plan has no steps, so nothing ran. A planner returns "
-                        "an empty plan for a task it refuses."
-                    ),
-                    recovery_actions_taken=[RecoveryAction.ABORT],
-                )
+                result = empty_plan_result()
             elif parallel:
                 result = self._execute_graph_parallel(graph)
             else:
