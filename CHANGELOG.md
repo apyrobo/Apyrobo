@@ -566,6 +566,12 @@ Each line links the docs that back it.
   `OPENAI_API_KEY` for the GPT one). Without the key the agent warns and plans
   with the rule planner, so a newcomer saw the rule planner's result and no
   model. The quickstart now also says what that fallback looks like.
+- docs/api_reference.md gives `Agent`'s real default, `provider="auto"`,
+  which plans with an LLM whenever `apyrobo[llm]` is installed. It said
+  `"rule"`, so `Agent()` with the extra and no API key failed on the key and
+  fell back instead of using the rule planner the page promised. The page
+  now lists the `"auto"` and `"routed"` providers and the full `plan()`
+  signature, and no longer calls itself auto-generated.
 - `Agent(provider="routed")` refuses a task the rule planner did not
   recognise when every router tier fails, instead of reporting it completed.
   The router's own rule-based fallback skipped the checks `Agent.plan` makes,

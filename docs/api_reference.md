@@ -1,6 +1,6 @@
 # API Reference
 
-Auto-generated reference for the APYROBO public API. For guides and tutorials, see the [docs index](../README.md#documentation).
+Reference for the main parts of the APYROBO public API, written by hand. For every class and function, build the docs from the docstrings (see [Generating Full API Docs](#generating-full-api-docs)). For guides and tutorials, see the [docs index](../README.md#documentation).
 
 ---
 
@@ -117,11 +117,13 @@ from apyrobo import Agent
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
-| `__init__()` | `(provider="rule", **kwargs)` | Create agent with LLM provider |
-| `plan()` | `(task: str, robot: Robot) -> SkillGraph` | Plan a task |
-| `execute()` | `(task, robot, on_event=None, parallel=False, urgency=None) -> TaskResult` | Plan + execute |
+| `__init__()` | `(provider="auto", **kwargs)` | Create an agent; `kwargs` go to the provider (for example `model=`) |
+| `plan()` | `(task: str, robot: Robot, urgency=None, *, check=True) -> SkillGraph` | Plan a task |
+| `execute()` | `(task, robot, on_event=None, parallel=False, urgency=None, ...) -> TaskResult` | Plan + execute |
 
-**Providers:** `"rule"` (no API key), `"llm"` (any LiteLLM model), `"tool_calling"` (function calling), `"multi_turn"` (clarification)
+**Providers:** `"auto"` (the default: `"llm"` when litellm is installed, else `"rule"`), `"rule"` (no API key), `"llm"` (any LiteLLM model; `model=` picks it, default `gpt-6-luna`), `"tool_calling"` (function calling), `"multi_turn"` (clarification; `inner_provider=` picks the planner it wraps, default `"rule"`), `"routed"` (edge/cloud routing; needs `router=`)
+
+With `apyrobo[llm]` installed, `Agent()` plans with an LLM and needs an API key; when the call fails it falls back to the rule planner and logs a warning. Pass `provider="rule"` to plan without a key.
 
 ---
 
