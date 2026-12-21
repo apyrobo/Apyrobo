@@ -70,6 +70,14 @@ Each line links the docs that back it.
   planner read an exact name too ("go to the kitchen") and refuse an unknown
   one, listing the names they know.
   [Name the places](docs/mcp.md#name-the-places).
+- `apyrobo mcp` `move_to` takes a place name when the policy file names
+  places: `move_to(place="kitchen")` drives to the kitchen's coordinates, so
+  the model no longer copies two numbers out of the instructions. Send either
+  `place` or `x` and `y`; an unknown name is refused with the known ones, and
+  the robot does not move. The reply, the `--confirm-moves` question and the
+  `--audit-log` line show the name and its coordinates. Without `places` in
+  the policy file, `move_to` takes only `x` and `y` as before.
+  [Name the places](docs/mcp.md#name-the-places).
 - The rule planner reads the other ordinary ways to ask for one drive: "head
   to", "return to", "go back to", "go over to", "come to", "travel to",
   "proceed to", "send the robot to" and "take me to", with coordinates or a

@@ -508,6 +508,20 @@ SPEED_SHARED = (
 )
 
 
+def _move_to_description(places: bool) -> str:
+    """move_to's description; with named places it says a name may be sent."""
+    where = (
+        "Drive to (x, y) in metres, or to a place the policy file names (send "
+        "place instead of x and y)."
+        if places
+        else "Drive to (x, y) in metres."
+    )
+    return (
+        f"{where} Checked by the safety policy first: speed may be clamped, and "
+        "targets inside a no-go zone or outside the allowed areas are refused."
+    )
+
+
 class RobotToolbox:
     """The tools the MCP server exposes, bound to one robot and one policy."""
 
@@ -523,7 +537,7 @@ class RobotToolbox:
         self.agent = agent
         self.robot_uri = robot_uri
         # Named places from the policy file, name -> (x, y), set by build_server.
-        self.places: dict[str, tuple[float, float]] = {}
+        self._places: dict[str, tuple[float, float]] = {}
         # --max-move-seconds, set by MCPServer: plan_task says when a plan's
         # estimated time is over it.
         self.max_move_seconds: float | None = None
@@ -543,6 +557,59 @@ class RobotToolbox:
         self.robot_lock: RobotLock | None = RobotLock(robot_uri) if needs_lock(robot_uri) else None
         self._tools: dict[str, tuple[dict[str, Any], Callable[[dict[str, Any]], Any]]] = {}
         self._register()
+
+    @property
+    def places(self) -> dict[str, tuple[float, float]]:
+        """Named places from the policy file, name -> (x, y) in metres."""
+        return self._places
+
+    @places.setter
+    def places(self, places: dict[str, tuple[float, float]]) -> None:
+        # move_to offers a ``place`` argument only when there are names to send.
+        self._places = dict(places)
+        spec, _ = self._tools["move_to"]
+        spec["description"] = _move_to_description(bool(self._places))
+        schema = spec["inputSchema"]
+        if self._places:
+            schema["properties"]["place"] = {
+                "type": "string",
+                "enum": list(self._places),
+                "description": (
+                    "A place the policy file names, sent instead of x and y; "
+                    "the robot drives to its coordinates."
+                ),
+            }
+            schema["required"] = []
+        else:
+            schema["properties"].pop("place", None)
+            schema["required"] = ["x", "y"]
+
+    def move_target(self, args: dict[str, Any]) -> tuple[float, float, str | None]:
+        """Where a move_to call drives: (x, y, place name or None).
+
+        Either ``place`` or ``x`` and ``y``, never both. A place name compares
+        like in tasks (case, extra spaces and a leading "the" do not count);
+        an unknown one is refused with the names the server knows.
+        """
+        place = args.get("place")
+        if place is None or not self._places:
+            x, y = _num(args, "x"), _num(args, "y")
+            assert x is not None and y is not None  # required: _num raised otherwise
+            return x, y, None
+        if "x" in args or "y" in args:
+            raise ToolError(
+                "Send either place or x and y to move_to, not both. The robot did not move."
+            )
+        if not isinstance(place, str) or not place.strip():
+            raise ToolError(f"Argument 'place' must be a place name, got {place!r}.")
+        key = place_key(place)
+        for name, (x, y) in self._places.items():
+            if place_key(name) == key:
+                return x, y, name
+        raise ToolError(
+            f"Unknown place {place!r}; the robot did not move. "
+            f"{known_places_text(self._places)}"
+        )
 
     # -- registry ------------------------------------------------------
 
@@ -613,9 +680,7 @@ class RobotToolbox:
         )
         self._add(
             "move_to",
-            "Drive to (x, y) in metres. Checked by the safety policy first: speed "
-            "may be clamped, and targets inside a no-go zone or outside the "
-            "allowed areas are refused.",
+            _move_to_description(False),
             {
                 "x": {"type": "number", "description": "Target x in metres."},
                 "y": {"type": "number", "description": "Target y in metres."},
@@ -779,7 +844,7 @@ class RobotToolbox:
             return None
         p = self.enforcer.policy
         if name == "move_to":
-            x, y = _num(arguments, "x"), _num(arguments, "y")
+            x, y, place = self.move_target(arguments)
             speed = _move_speed(arguments)
             from apyrobo.safety.enforcer import SafetyEnforcer, SafetyViolation
 
@@ -792,7 +857,8 @@ class RobotToolbox:
                     return None
             except SafetyViolation:
                 return None
-            return f"Allow the robot to move to x={x}, y={y} at {self._drive_speed_text(speed)}?"
+            where = f"{place} (x={x}, y={y})" if place else f"x={x}, y={y}"
+            return f"Allow the robot to move to {where} at {self._drive_speed_text(speed)}?"
         if name == "rotate":
             angle = _num(arguments, "angle_rad")
             speed = _turn_speed(arguments)
@@ -898,7 +964,7 @@ class RobotToolbox:
             shown.append(f"and {more} more in robot_status")
         text = (
             "Places the user named, (x, y) in metres: " + ", ".join(shown) + ". To go to "
-            "one, call move_to with its coordinates"
+            "one, call move_to with place set to its name"
         )
         if self._rule_planner():
             return text + (
@@ -1074,14 +1140,16 @@ class RobotToolbox:
         }
 
     def _move_to(self, args: dict[str, Any]) -> dict[str, Any]:
-        x = _num(args, "x")
-        y = _num(args, "y")
+        x, y, place = self.move_target(args)
         speed = _move_speed(args)
         moves_before = getattr(self.enforcer, "moves_sent", 0)
         interventions = self._guarded(lambda: self.enforcer.move(x=x, y=y, speed=speed))
+        requested: dict[str, Any] = {"x": x, "y": y, "speed": speed}
+        if place is not None:
+            requested = {"place": place, **requested}
         result: dict[str, Any] = {
             "status": "moved",
-            "requested": {"x": x, "y": y, "speed": speed},
+            "requested": requested,
             **self._position_fields(),
             "safety_interventions": interventions,
         }
@@ -1842,9 +1910,24 @@ class MCPServer:
             entry["stop_received"] = self._move_stop_received
         elif name == "stop" and decision != "client_lost":  # nobody sent that one
             entry["stop_received"] = self._stop_received
+        target = self._place_target(name, arguments)
+        if target is not None:
+            entry["place"] = target
         if detail:
             entry["detail"] = detail[:AUDIT_DETAIL_CHARS]
         self.audit_log.record(entry)
+
+    def _place_target(self, name: Any, arguments: dict[str, Any]) -> dict[str, Any] | None:
+        """The named place a move_to call drives to, with its coordinates, or None."""
+        if name != "move_to" or not isinstance(arguments, dict) or "place" not in arguments:
+            return None
+        try:
+            x, y, place = self.toolbox.move_target(arguments)
+        except ToolError:
+            return None
+        if place is None:
+            return None
+        return {"name": place, "x": x, "y": y}
 
     def _audit_after(self, *args: Any, **kwargs: Any) -> None:
         """Write an audit line when nothing is left to refuse.
@@ -2373,6 +2456,9 @@ class MCPServer:
         text += f", at ({here['x']:.2f}, {here['y']:.2f})"
         if name == "move_to":
             x, y = _finite(arguments.get("x")), _finite(arguments.get("y"))
+            target = self._place_target(name, arguments)
+            if target is not None:
+                x, y = target["x"], target["y"]
             if isinstance(x, (int, float)) and isinstance(y, (int, float)):
                 left = math.hypot(float(x) - here["x"], float(y) - here["y"])
                 text += f", {left:.2f} m from the target"
