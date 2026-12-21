@@ -188,7 +188,7 @@ result = agent.execute("pick up the object at (5, 3)", robot)
 print(f"{result.status.value}: {result.steps_completed}/{result.steps_total} steps")
 # → completed: 2/2 steps
 
-# LLM-backed — any LiteLLM model string
+# LLM-backed — any LiteLLM model string (this one needs ANTHROPIC_API_KEY)
 agent = Agent(provider="llm", model="claude-sonnet-5-5")
 result = agent.execute("pick up the object at (5, 3)", robot)
 ```

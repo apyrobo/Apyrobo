@@ -561,6 +561,11 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- docs/quickstart_5min.md, the README and the video script name the API key
+  their LLM examples read (`ANTHROPIC_API_KEY` for the Claude model,
+  `OPENAI_API_KEY` for the GPT one). Without the key the agent warns and plans
+  with the rule planner, so a newcomer saw the rule planner's result and no
+  model. The quickstart now also says what that fallback looks like.
 - docs/api_reference.md gives `Agent`'s real default, `provider="auto"`,
   which plans with an LLM whenever `apyrobo[llm]` is installed. It said
   `"rule"`, so `Agent()` with the extra and no API key failed on the key and
