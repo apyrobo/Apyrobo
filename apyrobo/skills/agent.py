@@ -14,6 +14,7 @@ Features:
 from __future__ import annotations
 
 import abc
+import inspect
 import json
 import logging
 import math
@@ -34,6 +35,17 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Provider interface
 # ---------------------------------------------------------------------------
+
+
+def _takes_keyword(func: Any, name: str) -> bool:
+    """True if ``func`` can be called with the keyword argument ``name``."""
+    try:
+        params = inspect.signature(func).parameters.values()
+    except (TypeError, ValueError):
+        return True
+    return any(
+        p.name == name or p.kind is inspect.Parameter.VAR_KEYWORD for p in params
+    )
 
 
 def fallback_hint(agent: Any) -> str | None:
@@ -1221,7 +1233,10 @@ Respond ONLY with a JSON array. No explanation, no markdown."""
             stream=True,
         )
 
-        # Accumulate chunks and parse complete JSON objects
+        # Accumulate chunks and yield each step once its JSON object is whole.
+        # A step holds a nested "parameters" object, so the decoder (not a
+        # regex) finds where the step ends.
+        decoder = json.JSONDecoder()
         buffer = ""
         answered = False
         finish_reason: str | None = None
@@ -1232,20 +1247,18 @@ Respond ONLY with a JSON array. No explanation, no markdown."""
                 buffer += delta.content
                 answered = answered or bool(delta.content.strip())
 
-            # Try to extract complete skill step objects from buffer
+            # Take every complete step object off the front of the buffer
             while True:
-                # Look for complete JSON objects in the array
-                match = re.search(r'\{[^{}]+\}', buffer)
-                if not match:
+                start = buffer.find("{")
+                if start < 0:
                     break
                 try:
-                    step = json.loads(match.group())
-                    if "skill_id" in step:
-                        yield step
-                    # Remove the matched object from buffer
-                    buffer = buffer[match.end():]
+                    step, end = decoder.raw_decode(buffer, start)
                 except json.JSONDecodeError:
-                    break
+                    break  # the object is not whole yet
+                buffer = buffer[end:]
+                if isinstance(step, dict) and "skill_id" in step:
+                    yield step
 
         if not answered:
             raise _empty_answer_error(self._model, finish_reason)
@@ -1919,8 +1932,11 @@ class Agent:
             )
 
         # Ask the provider to plan (IN-01: forward urgency)
+        # Only a provider that takes urgency gets it; one that does not plans
+        # without it. Checked up front, so a failure inside plan() always
+        # reaches the rule-planner fallback below.
         plan_kwargs: dict[str, Any] = {}
-        if urgency is not None:
+        if urgency is not None and _takes_keyword(self._provider.plan, "urgency"):
             plan_kwargs["urgency"] = urgency
 
         self.planned_by = self._provider
@@ -1933,10 +1949,6 @@ class Agent:
             self.planned_by = self._provider._inner
         try:
             steps = self._provider.plan(task, available_skills, capability_names, **plan_kwargs)
-            self._note_router_fallback()
-        except TypeError:
-            # Provider doesn't accept urgency kwarg
-            steps = self._provider.plan(task, available_skills, capability_names)
             self._note_router_fallback()
         except Exception as exc:
             if isinstance(exc, ClarificationNeeded) and getattr(self, "_pass_clarification", False):
@@ -2390,10 +2402,11 @@ class Agent:
         capability_names = [c.capability_type.value for c in caps.capabilities]
 
         kwargs: dict[str, Any] = {}
-        if urgency:
+        stream = getattr(self._provider, "stream_plan", None)
+        if urgency and stream is not None and _takes_keyword(stream, "urgency"):
             kwargs["urgency"] = urgency
 
-        if hasattr(self._provider, "stream_plan"):
+        if stream is not None:
             yield from self._provider.stream_plan(
                 task, available_skills, capability_names, **kwargs
             )

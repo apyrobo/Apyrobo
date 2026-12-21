@@ -561,6 +561,11 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- An LLM agent asked with `urgency` (`agent.execute(task, robot,
+  urgency="high")`) now falls back to the rule planner when the LLM fails, as
+  it does without `urgency`; it used to end in the LLM's error.
+  `LLMProvider.stream_plan()` now yields each step as soon as it is whole; it
+  used to yield nothing, because every step has a `parameters` object.
 - OpenAI voice (`--adapter openai`, `OpenAIVoiceAdapter`, `SpeechAdapter`)
   says why it fails. OpenAI shuts down every model its speech endpoint takes,
   `tts-1` included, on 6 January 2027, and `whisper-1` on 26 February 2027.
