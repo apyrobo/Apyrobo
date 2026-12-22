@@ -576,6 +576,11 @@ Each line links the docs that back it.
   Piper model path), as its help says. Before, it was also passed to the
   planner, so `apyrobo listen --provider claude --model small` planned with an
   LLM called "small", failed and fell back to the rule planner.
+- A delivery plan no longer shows its last step putting the object down at
+  (0, 0). `place_object` carried `target_x: 0, target_y: 0`, which nothing
+  read (it places where the robot is), so `plan_task` for "deliver the
+  package to dock 3" listed dock 3 and then (0, 0). The step now has no
+  parameters.
 - The Claude Desktop bundle now installs an apyrobo that knows named places.
   It was pinned to a commit from before them, so a policy file with `places`
   stopped the bundled server at start ("unknown keys ['places']"), though the

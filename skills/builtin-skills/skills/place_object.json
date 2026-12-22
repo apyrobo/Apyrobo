@@ -9,7 +9,7 @@
   "postconditions": [
     {"name": "gripper_open", "description": "Object has been released", "check_type": "state"}
   ],
-  "parameters": {"target_x": 0.0, "target_y": 0.0},
+  "parameters": {},
   "timeout_seconds": 60.0,
   "retry_count": 0
 }
