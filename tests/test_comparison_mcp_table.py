@@ -219,7 +219,8 @@ def test_agent_interlock_section_links_pypi_and_states_its_limits() -> None:
     assert "https://pypi.org/project/mcm-agent-interlock/" in section
     assert "https://github.com/McMDMC/Agent-interlock" in section
     assert '"Not a safety component."' in section
-    assert "not along the planned path" in section
+    assert "not path supervision" in section
+    assert "1.1.0" in section
     assert "`--check-zones-during-move`" in section
     assert "latches nothing" in section
 
@@ -238,3 +239,15 @@ def test_rosmonitoring_entry_is_a_ros_side_layer_and_says_untested_together() ->
     assert "We have not tested the two together." in entry
     links = text.split("## Links", 1)[1]
     assert "https://github.com/GiacomoPaltrinieri/ROSMonitoring/tree/ros2" in links
+
+
+def test_mcp_ros2_row_names_its_limits_and_raw_calls() -> None:
+    rows = [r for r in _table_rows() if "yurirocha15/mcp-ros2" in r]
+    assert len(rows) == 1
+    row = rows[0]
+    assert "(22db524;" in row
+    for flag in ("`--read-only`", "`--allow`", "`--deny`", "`--confirm`"):
+        assert flag in row
+    assert "no speed or zone limits" in row
+    cells = [c.strip() for c in row.strip("|").split(" | ")]
+    assert cells[4].startswith("Yes: `publish`")
