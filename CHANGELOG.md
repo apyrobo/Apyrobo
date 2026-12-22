@@ -576,6 +576,10 @@ Each line links the docs that back it.
   Piper model path), as its help says. Before, it was also passed to the
   planner, so `apyrobo listen --provider claude --model small` planned with an
   LLM called "small", failed and fell back to the rule planner.
+- The Claude Desktop bundle now installs an apyrobo that knows named places.
+  It was pinned to a commit from before them, so a policy file with `places`
+  stopped the bundled server at start ("unknown keys ['places']"), though the
+  bundle's manifest says `move_to` takes a place the policy file names.
 - The Claude Desktop bundle's `packaging/mcpb/manifest.json` now describes
   the server's eight tools as `apyrobo mcp` does, including that `move_to`
   takes a place the policy file names; a test keeps the manifest's tool list
