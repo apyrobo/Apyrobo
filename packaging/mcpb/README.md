@@ -39,4 +39,7 @@ npx @anthropic-ai/mcpb validate packaging/mcpb/manifest.json
 npx @anthropic-ai/mcpb pack packaging/mcpb apyrobo.mcpb
 ```
 
+`.mcpbignore` keeps Python bytecode out of the bundle: running the tests
+imports `src/server.py` and leaves a `__pycache__` folder next to it.
+
 Nothing publishes the file yet; it is attached to a GitHub release by hand.
