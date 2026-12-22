@@ -234,7 +234,8 @@ place_object = _register_builtin(Skill(
     postconditions=[
         Condition(name="gripper_open", description="Object has been released"),
     ],
-    parameters={"target_x": 0.0, "target_y": 0.0},
+    # No target: it places where the robot is, so a plan shows no (0, 0) drop-off.
+    parameters={},
 ))
 
 report_status = _register_builtin(Skill(
