@@ -70,6 +70,10 @@ Each line links the docs that back it.
   Details under Fixed and Changed below.
 
 ### Added
+- `docs/mcp.md` says how to run mcp-ros2 beside `apyrobo mcp`: start it
+  with `--read-only`, or deny the velocity topic and the Nav2 actions that
+  move a base, so every move still goes through `apyrobo mcp`'s limits.
+  [If you also run mcp-ros2](docs/mcp.md#if-you-also-run-mcp-ros2).
 - A policy file can name places (`places: {kitchen: [4.0, 1.5]}`).
   `robot_status` and the server's instructions list them, so an agent can call
   `move_to` with their coordinates, and `apyrobo mcp selftest` warns about a
