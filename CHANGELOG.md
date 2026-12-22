@@ -568,6 +568,11 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo tutorial` no longer says "Tutorial complete!" when it stopped
+  early. Quitting with `q` or Ctrl+C now ends on the exit line alone, and with
+  no input to read (stdin piped or closed) it says which step it stopped at
+  and to run `apyrobo tutorial --non-interactive` to see every step; before,
+  it stopped silently after step 1 and still printed "Tutorial complete!".
 - The usage example in `apyrobo.skills.policy`'s docstring (what
   `help()` shows) runs as written: its success test read
   `obs["distance_to_goal"]`, which the default observation does not have, so
