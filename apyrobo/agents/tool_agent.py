@@ -21,7 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from apyrobo.llm_models import DEFAULT_OPENAI_MODEL
+from apyrobo.llm_models import DEFAULT_OPENAI_MODEL, quiet_litellm
 
 logger = logging.getLogger(__name__)
 
@@ -104,6 +104,7 @@ class ToolCallingAgent:
         """
         try:
             import litellm  # type: ignore[import]
+            quiet_litellm(litellm)
         except ImportError as exc:
             logger.debug("litellm unavailable (%s), using mock", exc)
             return _mock_run(task, self.tools)
