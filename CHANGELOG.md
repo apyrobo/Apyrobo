@@ -568,6 +568,47 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- The Claude Desktop bundle no longer packs Python bytecode. After a test
+  run, `npx @anthropic-ai/mcpb pack packaging/mcpb` also packed
+  `src/__pycache__/server.cpython-3XX.pyc`; `packaging/mcpb/.mcpbignore` now
+  leaves it out.
+- The observability example in `docs/video_tutorial.md` showed three metrics
+  that do not exist (`apyrobo_skills_total`, `apyrobo_skill_duration_ms`,
+  `apyrobo_skill_failures_total`) and ran no task, so it printed no skill
+  metrics. It now runs three tasks on `mock://` and shows lines the collector
+  really prints; a test checks each one.
+- `docs/pilot_reference_stack.md` no longer says the `strict` safety preset
+  is on by default with an explicit opt-out. The pilot demo drives the robot
+  with no `SafetyEnforcer`, and an unnamed policy is `default` (1.5 m/s); the
+  page now says so and shows the one line that adds `strict`. Its base image,
+  TurtleBot4 simulator and file references are corrected to match
+  `docker/Dockerfile.gazebo` and the repo.
+- `docker/.env.example`, the file the deployment guide has you copy first,
+  no longer says `APYROBO_REDIS_URL` gives shared state persistence with an
+  in-process SQLite fallback. The REST gateway reads only `APYROBO_API_KEY`;
+  the file now says the other variables are not read yet, and so do the
+  Redis comment in `docker/docker-compose.yml` and `k8s/secret.yaml`.
+- `apyrobo conformance --strict` says why it exits 1 when the report reads
+  `Result: CONFORMANT`: a line on stderr names the SHOULD-level warnings it
+  counted as failures. Before, `mock://` printed CONFORMANT and then failed
+  the job with no reason given. `--json` output on stdout is unchanged.
+- `examples/workflows/charging_cycle.py` reads the robot's battery level when
+  its adapter reports `battery_pct`, and marks every simulated reading
+  "(simulated)". Before, it always used a made-up level that starts at 18%,
+  so the documented `--robot ros2://turtlebot4 --threshold 20` run drove a
+  real robot to its dock whatever its battery. `ros2://` reports no battery
+  yet, so there the level stays simulated and the script says so.
+- `apyrobo tutorial` no longer says "Tutorial complete!" when it stopped
+  early. Quitting with `q` or Ctrl+C now ends on the exit line alone, and with
+  no input to read (stdin piped or closed) it says which step it stopped at
+  and to run `apyrobo tutorial --non-interactive` to see every step; before,
+  it stopped silently after step 1 and still printed "Tutorial complete!".
+- The usage example in `apyrobo.skills.policy`'s docstring (what
+  `help()` shows) runs as written: its success test read
+  `obs["distance_to_goal"]`, which the default observation does not have, so
+  a copied example stopped on the first tick with `KeyError`. It now reads
+  `obs["x"]`, names `mock://base1` instead of an arm, lists the default
+  observation keys, and its status line matches docs/policy_skills.md.
 - `apyrobo plan` and `apyrobo execute` take `--model`, so the CLI can plan
   with any LLM, for example `--provider llm --model claude-sonnet-5-5` with
   only an Anthropic key; before, it always planned with OpenAI's default model
@@ -576,6 +617,19 @@ Each line links the docs that back it.
   and "LiteLLM.Info" banner (three times for one `apyrobo execute` with a
   wrong key), so APYROBO's one-line warning is what you read. The banner
   still shows with `apyrobo -v` or when `LITELLM_LOG` is set.
+- `apyrobo listen --model` sets only the speech model (the Whisper size or a
+  Piper model path), as its help says. Before, it was also passed to the
+  planner, so `apyrobo listen --provider claude --model small` planned with an
+  LLM called "small", failed and fell back to the rule planner.
+- A delivery plan no longer shows its last step putting the object down at
+  (0, 0). `place_object` carried `target_x: 0, target_y: 0`, which nothing
+  read (it places where the robot is), so `plan_task` for "deliver the
+  package to dock 3" listed dock 3 and then (0, 0). The step now has no
+  parameters.
+- The Claude Desktop bundle now installs an apyrobo that knows named places.
+  It was pinned to a commit from before them, so a policy file with `places`
+  stopped the bundled server at start ("unknown keys ['places']"), though the
+  bundle's manifest says `move_to` takes a place the policy file names.
 - The Claude Desktop bundle's `packaging/mcpb/manifest.json` now describes
   the server's eight tools as `apyrobo mcp` does, including that `move_to`
   takes a place the policy file names; a test keeps the manifest's tool list

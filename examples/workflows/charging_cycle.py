@@ -6,7 +6,13 @@ waits until charged, then returns to resume work.
 The rule planner only reads coordinates, so the dock and the work spot are
 named points in metres in the robot's map frame. Measure your own (for
 example with ``ros2 topic echo /amcl_pose``) and replace the ones below
-before running on a real robot. The battery level is simulated.
+before running on a real robot.
+
+On a robot whose adapter reports ``battery_pct`` in ``get_health()``, the
+cycle reads that level. On ``mock://``, or on an adapter that reports no
+battery (``ros2://`` does not yet), the level is simulated and every reading
+is printed as "(simulated)", so a real robot never drives to its dock on a
+made-up number without saying so.
 
 Usage:
     python examples/workflows/charging_cycle.py
@@ -33,6 +39,18 @@ def simulate_battery(step: int) -> float:
     return min(FULL_CHARGE_PCT + 1, 30.0 + (step - 3) * 25)
 
 
+def read_battery(robot: Robot, robot_uri: str, step: int) -> tuple[float, bool]:
+    """Return (level %, simulated?): the robot's reported level when there is one."""
+    if not robot_uri.startswith("mock://"):
+        try:
+            level = robot.get_health().get("battery_pct")
+        except Exception:
+            level = None
+        if level is not None:
+            return float(level), False
+    return simulate_battery(step), True
+
+
 def _drive(agent: Agent, robot: Robot, name: str, point: tuple[float, float]) -> bool:
     x, y = point
     result = agent.execute(task=f"go to ({x}, {y})", robot=robot)
@@ -48,12 +66,16 @@ def charging_cycle(robot_uri: str, threshold: float, max_steps: int) -> bool:
     agent = Agent(provider="rule")
 
     print(f"[charging] monitoring {robot_uri}  threshold={threshold}%  dock={DOCK}")
+    _, simulated = read_battery(robot, robot_uri, 0)
+    if simulated and not robot_uri.startswith("mock://"):
+        print("  note: this robot reports no battery level, so the level below is simulated")
 
     docked = False
 
     for step in range(max_steps):
-        battery = simulate_battery(step)
-        print(f"  step {step+1:02d}  battery={battery:.0f}%  docked={docked}")
+        battery, simulated = read_battery(robot, robot_uri, step)
+        tag = " (simulated)" if simulated else ""
+        print(f"  step {step+1:02d}  battery={battery:.0f}%{tag}  docked={docked}")
 
         if not docked and battery < threshold:
             print(f"  ⚡ Battery low ({battery:.0f}%) — going to the charging dock {DOCK}")
