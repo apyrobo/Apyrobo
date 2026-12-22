@@ -23,7 +23,7 @@ from typing import Any, Generator
 
 from apyrobo.core.robot import Robot
 from apyrobo.core.schemas import TaskResult, TaskStatus, RecoveryAction
-from apyrobo.llm_models import DEFAULT_MAX_TOKENS, DEFAULT_OPENAI_MODEL
+from apyrobo.llm_models import DEFAULT_MAX_TOKENS, DEFAULT_OPENAI_MODEL, quiet_litellm
 from apyrobo.skills.skill import Skill, BUILTIN_SKILLS
 from apyrobo.skills.executor import SkillGraph, SkillExecutor, ExecutionEvent, ExecutionState, SkillStatus
 from apyrobo.skills.registry import SkillRegistry, DEFAULT_REGISTRY_DIR
@@ -1166,6 +1166,7 @@ Respond ONLY with a JSON array. No explanation, no markdown."""
              capabilities: list[str]) -> list[dict[str, Any]]:
         try:
             import litellm
+            quiet_litellm(litellm)
         except ImportError:
             raise RuntimeError(
                 "litellm is required for LLMProvider. "
@@ -1212,6 +1213,7 @@ Respond ONLY with a JSON array. No explanation, no markdown."""
         """
         try:
             import litellm
+            quiet_litellm(litellm)
         except ImportError:
             raise RuntimeError(
                 "litellm is required for streaming. "
@@ -1334,6 +1336,7 @@ class ToolCallingProvider(AgentProvider):
              capabilities: list[str]) -> list[dict[str, Any]]:
         try:
             import litellm
+            quiet_litellm(litellm)
         except ImportError:
             raise RuntimeError(
                 "litellm is required for ToolCallingProvider. "
@@ -1406,6 +1409,7 @@ class ToolCallingProvider(AgentProvider):
     ) -> list[dict[str, Any]]:
         """Retry as text-only when tool calling is not supported."""
         import litellm
+        quiet_litellm(litellm)
 
         skill_names = [s["skill_id"] for s in available_skills]
         text_messages = messages + [{

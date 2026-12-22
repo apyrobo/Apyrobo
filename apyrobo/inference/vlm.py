@@ -17,7 +17,7 @@ import logging
 from abc import ABC, abstractmethod
 from typing import Any
 
-from apyrobo.llm_models import DEFAULT_MAX_TOKENS, DEFAULT_OPENAI_MODEL
+from apyrobo.llm_models import DEFAULT_MAX_TOKENS, DEFAULT_OPENAI_MODEL, quiet_litellm
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +54,7 @@ class LiteLLMVLMAdapter(VLMAdapter):
     def _call(self, image_data: bytes, prompt: str) -> str:
         try:
             import litellm  # type: ignore[import]
+            quiet_litellm(litellm)
         except ImportError as exc:
             raise ImportError(
                 "litellm is required for LiteLLMVLMAdapter — "

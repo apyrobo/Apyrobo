@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Callable
 
-from apyrobo.llm_models import DEFAULT_OPENAI_MODEL
+from apyrobo.llm_models import DEFAULT_OPENAI_MODEL, quiet_litellm
 
 logger = logging.getLogger(__name__)
 
@@ -152,6 +152,7 @@ class LongHorizonPlanner:
         """Call the LLM and return raw response text."""
         try:
             import litellm  # type: ignore[import]
+            quiet_litellm(litellm)
         except ImportError:
             logger.warning(
                 "litellm not installed (pip install 'apyrobo[llm]'); "

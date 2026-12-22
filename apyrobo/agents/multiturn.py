@@ -17,7 +17,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from apyrobo.llm_models import DEFAULT_MAX_TOKENS, DEFAULT_OPENAI_MODEL
+from apyrobo.llm_models import DEFAULT_MAX_TOKENS, DEFAULT_OPENAI_MODEL, quiet_litellm
 
 logger = logging.getLogger(__name__)
 
@@ -150,6 +150,7 @@ class MultiTurnAgent:
     ) -> str:
         try:
             import litellm  # type: ignore[import]
+            quiet_litellm(litellm)
             response = litellm.completion(
                 model=self.model,
                 messages=messages,
