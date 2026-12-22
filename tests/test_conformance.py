@@ -333,3 +333,49 @@ class TestConformanceCLI:
             del _ADAPTER_REGISTRY["conf-broken-test"]
         assert excinfo.value.code == 1
         assert "NOT CONFORMANT" in capsys.readouterr().out
+
+    def test_strict_says_why_a_conformant_run_exits_1(self, capsys):
+        # mock:// passes every MUST check but warns on FAIL-01, so the
+        # report reads CONFORMANT; --strict must explain the exit code.
+        from unittest.mock import patch
+
+        from apyrobo.cli import main
+
+        with patch(
+            "sys.argv", ["apyrobo", "conformance", "mock://strict-test", "--strict"]
+        ), pytest.raises(SystemExit) as excinfo:
+            main()
+        assert excinfo.value.code == 1
+        captured = capsys.readouterr()
+        assert "Result: CONFORMANT" in captured.out
+        assert (
+            "--strict treats SHOULD-level warnings as failures (1 here)"
+            in captured.err
+        )
+
+    def test_strict_json_stdout_stays_parseable(self, capsys):
+        from unittest.mock import patch
+
+        from apyrobo.cli import main
+
+        with patch(
+            "sys.argv",
+            ["apyrobo", "conformance", "mock://strict-json", "--strict", "--json"],
+        ), pytest.raises(SystemExit) as excinfo:
+            main()
+        assert excinfo.value.code == 1
+        captured = capsys.readouterr()
+        assert json.loads(captured.out)["conformant"] is True
+        assert "--strict treats" in captured.err
+
+    def test_without_strict_warnings_say_nothing_extra(self, capsys):
+        from unittest.mock import patch
+
+        from apyrobo.cli import main
+
+        with patch(
+            "sys.argv", ["apyrobo", "conformance", "mock://lenient"]
+        ), pytest.raises(SystemExit) as excinfo:
+            main()
+        assert excinfo.value.code == 0
+        assert "--strict treats" not in capsys.readouterr().err

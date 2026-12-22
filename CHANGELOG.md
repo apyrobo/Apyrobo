@@ -568,6 +568,10 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo conformance --strict` says why it exits 1 when the report reads
+  `Result: CONFORMANT`: a line on stderr names the SHOULD-level warnings it
+  counted as failures. Before, `mock://` printed CONFORMANT and then failed
+  the job with no reason given. `--json` output on stdout is unchanged.
 - `examples/workflows/charging_cycle.py` reads the robot's battery level when
   its adapter reports `battery_pct`, and marks every simulated reading
   "(simulated)". Before, it always used a made-up level that starts at 18%,
