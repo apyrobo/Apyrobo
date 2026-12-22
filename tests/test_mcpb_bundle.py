@@ -187,3 +187,23 @@ def test_pinned_apyrobo_has_the_drive_time_zone_check():
     if shown.returncode != 0:
         pytest.skip(f"pinned commit {sha[:7]} is not in this clone")
     assert '"--check-zones-during-move"' in shown.stdout
+
+
+def test_pinned_apyrobo_knows_named_places():
+    """The manifest says move_to takes a named place; the pinned commit must know them."""
+    import subprocess
+
+    text = (BUNDLE / "pyproject.toml").read_text(encoding="utf-8")
+    sha = re.search(r"Apyrobo@([0-9a-f]{40})", text).group(1)
+    repo = BUNDLE.parent.parent
+    try:
+        shown = subprocess.run(
+            ["git", "show", f"{sha}:apyrobo/mcp_server.py"],
+            cwd=repo, capture_output=True, text=True, timeout=30,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        pytest.skip("git is not available")
+    if shown.returncode != 0:
+        pytest.skip(f"pinned commit {sha[:7]} is not in this clone")
+    assert '"places"' in shown.stdout
+    assert 'schema["properties"]["place"]' in shown.stdout
