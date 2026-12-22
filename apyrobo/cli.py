@@ -2235,7 +2235,16 @@ def cmd_conformance(args: argparse.Namespace) -> None:
         print(report.render_text())
 
     summary = report.summary
-    failed = not report.conformant or (strict and summary["warn"] > 0)
+    strict_fail = strict and summary["warn"] > 0
+    if strict_fail and report.conformant:
+        # The report says CONFORMANT (no MUST check failed), so say why
+        # the run still exits 1; stderr keeps --json output parseable.
+        print(
+            "--strict treats SHOULD-level warnings as failures "
+            f"({summary['warn']} here), so this run exits 1.",
+            file=sys.stderr,
+        )
+    failed = not report.conformant or strict_fail
     sys.exit(1 if failed else 0)
 
 
