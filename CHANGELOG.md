@@ -568,6 +568,12 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `docs/pilot_reference_stack.md` no longer says the `strict` safety preset
+  is on by default with an explicit opt-out. The pilot demo drives the robot
+  with no `SafetyEnforcer`, and an unnamed policy is `default` (1.5 m/s); the
+  page now says so and shows the one line that adds `strict`. Its base image,
+  TurtleBot4 simulator and file references are corrected to match
+  `docker/Dockerfile.gazebo` and the repo.
 - `docker/.env.example`, the file the deployment guide has you copy first,
   no longer says `APYROBO_REDIS_URL` gives shared state persistence with an
   in-process SQLite fallback. The REST gateway reads only `APYROBO_API_KEY`;
