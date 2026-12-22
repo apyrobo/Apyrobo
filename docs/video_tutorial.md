@@ -222,17 +222,24 @@ print(coordinator.assignments)  # which robot got which sub-task
 **Visual:** Terminal showing metrics, then a dashboard screenshot.
 
 ```python
+from apyrobo import Agent, Robot
 from apyrobo.observability import MetricsCollector, on_event
 
 # Plug into the event bus
 collector = MetricsCollector()
 on_event(collector.handle_event)
 
-# After running tasks...
+# Run a few tasks
+robot = Robot.discover("mock://bot_1")
+agent = Agent(provider="rule")
+for _ in range(3):
+    agent.execute("go to (1, 2)", robot)
+
 print(collector.prometheus_text())
-# apyrobo_skills_total{skill_id="navigate_to"} 5
-# apyrobo_skill_duration_ms{skill_id="navigate_to"} 234.5
-# apyrobo_skill_failures_total{skill_id="pick_object"} 1
+# Among the lines it prints (latency varies):
+# apyrobo_skill_executions_total{skill_id="navigate_to_0",status="completed"} 3
+# apyrobo_skill_latency_ms_avg{skill_id="navigate_to_0"} 0.3
+# apyrobo_graph_executions_total{status="completed"} 3
 
 # State persistence for crash recovery
 from apyrobo.persistence import SQLiteStateStore

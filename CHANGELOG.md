@@ -568,6 +568,11 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- The observability example in `docs/video_tutorial.md` showed three metrics
+  that do not exist (`apyrobo_skills_total`, `apyrobo_skill_duration_ms`,
+  `apyrobo_skill_failures_total`) and ran no task, so it printed no skill
+  metrics. It now runs three tasks on `mock://` and shows lines the collector
+  really prints; a test checks each one.
 - `docs/pilot_reference_stack.md` no longer says the `strict` safety preset
   is on by default with an explicit opt-out. The pilot demo drives the robot
   with no `SafetyEnforcer`, and an unnamed policy is `default` (1.5 m/s); the
