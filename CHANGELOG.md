@@ -568,6 +568,11 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `docker/.env.example`, the file the deployment guide has you copy first,
+  no longer says `APYROBO_REDIS_URL` gives shared state persistence with an
+  in-process SQLite fallback. The REST gateway reads only `APYROBO_API_KEY`;
+  the file now says the other variables are not read yet, and so do the
+  Redis comment in `docker/docker-compose.yml` and `k8s/secret.yaml`.
 - `apyrobo conformance --strict` says why it exits 1 when the report reads
   `Result: CONFORMANT`: a line on stderr names the SHOULD-level warnings it
   counted as failures. Before, `mock://` printed CONFORMANT and then failed

@@ -64,7 +64,7 @@ services:
         required: false
 
   # ---------------------------------------------------------------------------
-  # Redis — optional state persistence (profile: redis)
+  # Redis (profile: redis) — the gateway does not use it yet
   # ---------------------------------------------------------------------------
   redis:
     image: redis:7-alpine
