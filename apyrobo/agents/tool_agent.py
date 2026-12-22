@@ -131,12 +131,18 @@ class ToolCallingAgent:
             finish = choice.finish_reason
             msg = choice.message
 
-            # Add assistant message to context
-            messages.append({
+            # Add assistant message to context. Models that think (Claude
+            # Sonnet 5.6 always does) must get their thinking blocks back
+            # with the tool calls, or the next call is rejected.
+            assistant: dict[str, Any] = {
                 "role": "assistant",
                 "content": msg.content or "",
                 "tool_calls": getattr(msg, "tool_calls", None),
-            })
+            }
+            thinking_blocks = getattr(msg, "thinking_blocks", None)
+            if thinking_blocks:
+                assistant["thinking_blocks"] = thinking_blocks
+            messages.append(assistant)
 
             if finish == "tool_calls" and msg.tool_calls:
                 for tc in msg.tool_calls:

@@ -622,6 +622,10 @@ Each line links the docs that back it.
   `APYROBO_OPENAI_STT_MODEL=gpt-transcribe`. The speaking error no longer
   suggests an OpenAI speech model after 6 January 2027 and points to piper or
   mock instead. The default stays `whisper-1`.
+- The LLM tool loop works on Claude models that always think (Sonnet 5.6): it
+  sends their thinking back with each tool call, as Anthropic requires.
+  Before, each assistant turn went back as text and tool calls only, so the
+  next request carried a bare `tool_use`.
 - `apyrobo listen --model` sets only the speech model (the Whisper size or a
   Piper model path), as its help says. Before, it was also passed to the
   planner, so `apyrobo listen --provider claude --model small` planned with an
