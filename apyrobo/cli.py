@@ -3292,6 +3292,7 @@ def cmd_tutorial(args: argparse.Namespace) -> None:
 
     ns: dict = {"Robot": _Robot, "Agent": _Agent}
 
+    finished = True
     for i, step in enumerate(_TUTORIAL_STEPS, 1):
         total = len(_TUTORIAL_STEPS)
         print(f"  ┌─ {step['title']} ({i}/{total})")
@@ -3311,11 +3312,25 @@ def cmd_tutorial(args: argparse.Namespace) -> None:
         if interactive and i < total:
             try:
                 inp = input("  └─ Press Enter to continue (or 'q' to quit) … ").strip().lower()
-            except (EOFError, KeyboardInterrupt):
+            except EOFError:
+                # No terminal to read from (piped or closed stdin): say how to
+                # see every step instead of stopping after the first one.
                 print()
+                print(f"  No input to read, so the tutorial stopped at step {i} of {total}.")
+                print(
+                    "  Run 'apyrobo tutorial --non-interactive' to see every step"
+                    " without pausing."
+                )
+                finished = False
+                break
+            except KeyboardInterrupt:
+                print()
+                print("  Exiting tutorial. Run 'apyrobo tutorial' any time to restart.")
+                finished = False
                 break
             if inp in ("q", "quit", "exit"):
                 print("  Exiting tutorial. Run 'apyrobo tutorial' any time to restart.")
+                finished = False
                 break
         else:
             print(f"  └─")
@@ -3327,6 +3342,10 @@ def cmd_tutorial(args: argparse.Namespace) -> None:
                 print(f"  (this step failed: {type(exc).__name__}: {exc})")
 
         print()
+
+    if not finished:
+        print()
+        return
 
     print("  Tutorial complete!")
     print("  Explore further:")
