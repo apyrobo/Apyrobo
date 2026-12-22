@@ -10,7 +10,7 @@ envelope, timeout, and recovery semantics every other skill gets:
     from apyrobo import Robot, SafetyEnforcer
     from apyrobo.skills.policy import PolicyRunner
 
-    robot = Robot.discover("ros2://arm1")
+    robot = Robot.discover("mock://base1")
     enforcer = SafetyEnforcer(robot)          # hard constraints, audit log
 
     runner = PolicyRunner(
@@ -18,7 +18,7 @@ envelope, timeout, and recovery semantics every other skill gets:
         robot=enforcer,                       # enforcer is robot-shaped
         hz=5.0,
         max_duration_sec=60.0,
-        success=lambda obs: obs["distance_to_goal"] < 0.1,
+        success=lambda obs: obs["x"] > 2.0,   # keys from the observation below
     )
     result = runner.run()
 
@@ -32,7 +32,10 @@ A *policy* is any object with ``select_action(observation) -> action``
 (and optionally ``reset()``). Observations are plain dicts built from the
 robot each tick; actions are dicts of **position deltas**
 (``{"dx": ..., "dy": ...}`` — the common VLA base-action shape) or
-absolute targets (``{"x": ..., "y": ...}``). Every action passes through:
+absolute targets (``{"x": ..., "y": ...}``). The default observation has
+``x``, ``y``, ``position`` and, when the robot reports it, ``theta``; pass
+``observe=`` for anything else, such as a distance to a goal. Every action
+passes through:
 
 1. the runner's own hard bound (``max_step_m`` per tick — a runaway
    policy physically cannot ask for more than one bounded step), then
@@ -55,9 +58,10 @@ dependency; APYROBO core never imports it)::
             return self._from(out)   # → {"dx": ..., "dy": ...}
 
 Status: verified with deterministic mock policies (including an
-adversarial runaway policy that the bounds must contain). Not yet run
-against a real VLA checkpoint — that integration example is tracked on
-the roadmap wedge.
+adversarial runaway policy that the bounds must contain). Run by hand
+against one real LeRobot checkpoint (``examples/08_lerobot_checkpoint.py``,
+VQ-BeT on PushT, on ``mock://``); not in CI, and not yet against a VLA
+checkpoint. See docs/policy_skills.md.
 """
 from __future__ import annotations
 

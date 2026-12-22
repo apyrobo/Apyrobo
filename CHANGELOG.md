@@ -568,6 +568,12 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- The usage example in `apyrobo.skills.policy`'s docstring (what
+  `help()` shows) runs as written: its success test read
+  `obs["distance_to_goal"]`, which the default observation does not have, so
+  a copied example stopped on the first tick with `KeyError`. It now reads
+  `obs["x"]`, names `mock://base1` instead of an arm, lists the default
+  observation keys, and its status line matches docs/policy_skills.md.
 - `apyrobo plan` and `apyrobo execute` take `--model`, so the CLI can plan
   with any LLM, for example `--provider llm --model claude-sonnet-5-5` with
   only an Anthropic key; before, it always planned with OpenAI's default model
