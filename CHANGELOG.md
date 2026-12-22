@@ -617,6 +617,11 @@ Each line links the docs that back it.
   and "LiteLLM.Info" banner (three times for one `apyrobo execute` with a
   wrong key), so APYROBO's one-line warning is what you read. The banner
   still shows with `apyrobo -v` or when `LITELLM_LOG` is set.
+- OpenAI voice (`--adapter openai`) names `gpt-transcribe` as the replacement
+  for `whisper-1`, which OpenAI shuts down on 26 February 2027: set
+  `APYROBO_OPENAI_STT_MODEL=gpt-transcribe`. The speaking error no longer
+  suggests an OpenAI speech model after 6 January 2027 and points to piper or
+  mock instead. The default stays `whisper-1`.
 - `apyrobo listen --model` sets only the speech model (the Whisper size or a
   Piper model path), as its help says. Before, it was also passed to the
   planner, so `apyrobo listen --provider claude --model small` planned with an

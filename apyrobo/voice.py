@@ -59,9 +59,9 @@ def _openai_speech_failed(exc: Exception, model: str) -> str:
         f"OpenAI text-to-speech failed with model {model!r} ({exc}). "
         f"OpenAI shuts down every model its speech endpoint takes, tts-1 "
         f"included, on {OPENAI_TTS_SHUTDOWN}; after that this adapter cannot "
-        f"speak. Use the offline piper adapter instead (or mock to try without "
-        f"audio), or set {OPENAI_TTS_MODEL_ENV} to a model the endpoint still "
-        f"accepts."
+        f"speak, because OpenAI names no model for that endpoint after it. Use "
+        f"the offline piper adapter instead (or mock to try without audio). "
+        f"Before then, {OPENAI_TTS_MODEL_ENV} sets the model."
     )
 
 
@@ -70,8 +70,8 @@ def _openai_transcription_failed(exc: Exception, model: str) -> str:
         f"OpenAI transcription failed with model {model!r} ({exc}). "
         f"OpenAI shuts down whisper-1 on {OPENAI_STT_SHUTDOWN}. Use the offline "
         f"whisper adapter instead (or mock to try without a microphone), or set "
-        f"{OPENAI_STT_MODEL_ENV} to a model OpenAI's transcriptions endpoint "
-        f"accepts."
+        f"{OPENAI_STT_MODEL_ENV}=gpt-transcribe, which OpenAI names as the "
+        f"replacement on the same transcriptions endpoint."
     )
 
 

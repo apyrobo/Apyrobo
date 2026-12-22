@@ -3721,8 +3721,9 @@ def main() -> None:
                           choices=["whisper", "piper", "openai", "mock"],
                               help="Voice STT adapter backend (default: whisper). "
                                    "openai uses whisper-1, which OpenAI shuts down on "
-                                   "26 February 2027; set APYROBO_OPENAI_STT_MODEL to "
-                                   "change it")
+                                   "26 February 2027; set "
+                                   "APYROBO_OPENAI_STT_MODEL=gpt-transcribe, its "
+                                   "replacement on the same endpoint")
     p_listen.add_argument("--model", default=None,
                               help="Speech model: Whisper size (base/small/medium/large) "
                                    "or a Piper model path. Not the LLM: with an alias "
@@ -4034,9 +4035,11 @@ def main() -> None:
                          choices=["whisper", "openai", "mock"],
                          help="Voice adapter backend. openai speaks with tts-1 and "
                               "listens with whisper-1, which OpenAI shuts down on "
-                              "6 January 2027 and 26 February 2027; set "
-                              "APYROBO_OPENAI_TTS_MODEL / APYROBO_OPENAI_STT_MODEL "
-                              "to change them")
+                              "6 January 2027 and 26 February 2027. "
+                              "APYROBO_OPENAI_TTS_MODEL sets the speech model "
+                              "until then (OpenAI names none after 6 January); "
+                              "for listening set "
+                              "APYROBO_OPENAI_STT_MODEL=gpt-transcribe")
     p_voice.add_argument("--listen", action="store_true",
                          help="Start interactive voice demo")
     p_voice.add_argument("--max-turns", type=int, default=None,
