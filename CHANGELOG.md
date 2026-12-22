@@ -568,6 +568,10 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- The Claude Desktop bundle no longer packs Python bytecode. After a test
+  run, `npx @anthropic-ai/mcpb pack packaging/mcpb` also packed
+  `src/__pycache__/server.cpython-3XX.pyc`; `packaging/mcpb/.mcpbignore` now
+  leaves it out.
 - The observability example in `docs/video_tutorial.md` showed three metrics
   that do not exist (`apyrobo_skills_total`, `apyrobo_skill_duration_ms`,
   `apyrobo_skill_failures_total`) and ran no task, so it printed no skill

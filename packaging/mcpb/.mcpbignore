@@ -1,0 +1,4 @@
+# Kept out of apyrobo.mcpb. Running the tests imports src/server.py, which
+# leaves a bytecode cache next to it; without this it is packed too.
+__pycache__/
+*.pyc
