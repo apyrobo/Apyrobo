@@ -30,6 +30,7 @@ try it on a laptop without ROS.
 | Read the audit log | [Keep an audit log](#keep-an-audit-log) |
 | Fix a problem | [Troubleshooting](#troubleshooting) |
 | Know what it does not guarantee | [What this does and doesn't guarantee](#what-this-does-and-doesnt-guarantee) |
+| Run mcp-ros2 beside it | [If you also run mcp-ros2](#if-you-also-run-mcp-ros2) |
 
 ## Why the limits live outside the model
 
@@ -1384,6 +1385,47 @@ refusal carries the same fields with `steps_completed` 0. Unit-tested on
 Python SDK client receives them, on 2025-11-25 and 2026-07-28
 (`tests/test_mcp_official_client.py`); whether a desktop host shows
 `structuredContent` on an error has not been checked.
+
+### If you also run mcp-ros2
+
+[mcp-ros2](https://github.com/yurirocha15/mcp-ros2) (0.1.1, read on its main
+branch at 22db524, 22 December 2026) gives an agent the whole ROS 2 graph:
+its README says an agent with it "can do what any node on the network can do".
+Its tools can publish on the base's velocity topic and send Nav2 goals, and
+nothing in it caps speed or checks zones. Give a client both servers as they
+come and it has two ways to move the robot, and only one of them is checked by
+`apyrobo mcp`.
+
+Keep every move on `apyrobo mcp` by starting mcp-ros2 in one of these ways
+(its options take `=`, as below):
+
+- **Read only.** `--read-only` leaves out every tool that publishes, calls a
+  service, sends or cancels an action goal, sets a parameter or changes a
+  lifecycle state. The agent can still look
+  at topics, the map and the camera, and moves go through `apyrobo mcp`.
+
+  ```sh
+  ros2 run mcp_ros2 mcp_ros2 --read-only
+  ```
+
+- **Deny the base's motion names.** `--deny=<pattern>` keeps its acting tools
+  off a fully qualified name; `*` matches within one part of a name. Deny the
+  velocity topic and every Nav2 action that moves the base, not only the one
+  `apyrobo mcp` uses (`navigate_to_pose`):
+
+  ```sh
+  ros2 run mcp_ros2 mcp_ros2 --deny=/cmd_vel --deny=/navigate_to_pose \
+    --deny=/navigate_through_poses --deny=/follow_waypoints --deny=/goal_pose
+  ```
+
+  Add your robot's namespace and any other topic its driver listens on (such
+  as a teleop or `cmd_vel_nav` topic). A name you leave out can still be used,
+  so `--read-only` is the safer of the two.
+
+mcp-ros2 also has `--confirm`, which asks the user before each call that
+starts or changes something; that is a human check, not a speed or zone
+limit. Neither option stops a process that has a shell, so the next section
+still applies.
 
 ### If your agent also has a shell
 
