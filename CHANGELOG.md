@@ -568,6 +568,12 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `examples/workflows/charging_cycle.py` reads the robot's battery level when
+  its adapter reports `battery_pct`, and marks every simulated reading
+  "(simulated)". Before, it always used a made-up level that starts at 18%,
+  so the documented `--robot ros2://turtlebot4 --threshold 20` run drove a
+  real robot to its dock whatever its battery. `ros2://` reports no battery
+  yet, so there the level stays simulated and the script says so.
 - `apyrobo tutorial` no longer says "Tutorial complete!" when it stopped
   early. Quitting with `q` or Ctrl+C now ends on the exit line alone, and with
   no input to read (stdin piped or closed) it says which step it stopped at
