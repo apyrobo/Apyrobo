@@ -1904,6 +1904,9 @@ Each line links the docs that back it.
   coordinates, like 'go to (3, 3)' or 'deliver from (1, 1) to (5, 1)', plan
   as before.
 
+- docs/comparison.md: agent-interlock brought up to 1.1.0 and mcp-ros2
+  added to the table. [Comparison](docs/comparison.md).
+
 - docs/comparison.md names armguard-mcp, a safety-first MCP server for ROS 2
   arms, as the arm-side neighbour of `apyrobo mcp`. docs/mcp.md says a Nav2
   costmap speed filter publishes on the same `speed_limit` topic and replaces the

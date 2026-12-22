@@ -10,7 +10,8 @@ If you want a model (through MCP) to drive a robot, these are the projects we
 know of that sit between the model and ROS. Each cell is what the project's own
 README or code states at the commit named, read 18 November 2026
 (rde-mcp-ros-2: 24 November 2026; Nav2 MCP Server and Amazing ROS 2 MCP:
-30 November 2026, raw-calls column included; mjguard: 8 December 2026); "not stated"
+30 November 2026, raw-calls column included; mjguard: 8 December 2026;
+mcp-ros2: 22 December 2026, from its README and `package.xml`); "not stated"
 means we could not find it there. The raw-calls column was read from each
 project's tool list in its code, at the same commits, on 25 November 2026.
 Open an issue if a row has gone stale.
@@ -28,13 +29,15 @@ Open an issue if a row has gone stale.
 | [Amazing ROS 2 MCP](https://github.com/proxi666/amazing-ros2-mcp) (69c7aca) | Any ROS 2 graph through native `rclpy`, no rosbridge: topics, services, actions, nodes, parameters, camera images, Nav2 goals and waypoints | ROS 2; the README's examples source Humble; supported distros not stated | `/cmd_vel` values clamped (defaults 1.0 m/s linear x, 1.5 rad/s angular z), a topic blocklist and a dry-run mode, set by editing `config.py`; all three apply to `publish_message` only, not to `call_service` or `send_action_goal` (`core/node.py`); confirmation and audit not stated | Yes: `publish_message` to any topic, `call_service`, `send_action_goal` (`src/amazing_ros2_mcp/tools/`) | No tests or CI in the repository at that commit | Apache-2.0 |
 | [mjguard](https://github.com/SamKo88927/mjguard) (55f15b6; [PyPI](https://pypi.org/project/mjguard/) 0.6.0) | Robot arms with a MuJoCo model: 13 MuJoCo Menagerie presets or "your own robot.toml" | Not ROS: it ships "the MuJoCo simulator transport"; "A real arm needs a transport for its driver" | "every waypoint" checked in the model before anything moves: joint ranges, collisions, floor and obstacle clearance, self-clearance, "An optional workspace box for the tool point"; `--require-confirmation` makes every motion tool only preview until `execute`, and a `preview_sequence` of up to 10 steps is "one preview and one approval"; "Dynamics (speed, torque, payload) are not checked; the envelope is geometric"; audit not stated | No: fixed tools from `get_state` and `move_to` to `stop`, `execute` and `preview_sequence`, and no ROS (`src/mjguard/server.py`) | CI runs every preset "end to end with its own servos under gravity" in simulation; "These are simulated servos; a real arm needs its own measurement" | Apache-2.0 |
 
+| [mcp-ros2](https://github.com/yurirocha15/mcp-ros2) (22db524; package 0.1.1) | Any ROS 2 graph: nodes, topics, services, actions, parameters, transforms, camera images; with `--allow-launch`, launch files and executables | "ROS 2 Jazzy or Lyrical"; "Humble is not supported" | `--read-only` leaves out the tools that change the system; `--allow` and `--deny` name patterns for the topics, services and actions the acting tools may touch; `--confirm` asks the user through MCP elicitation before each call that starts or changes something; its README says to "keep the robot's own safety layers (velocity limits, emergency stops) in place"; no speed or zone limits of its own; audit not stated | Yes: `publish`, `call_service`, `send_action_goal`, also `set_parameters` (`README.md` tool table) | "CI builds it and runs its tests on Jazzy and Lyrical", on Linux and Windows | Apache-2.0 |
 A server with raw calls lets any text that reaches the model publish to any
 topic, call any service or send any action goal the robot exposes, so check
 whether yours has an allowlist or a read-only mode.
 
 In short: for an arm on ROS 2, look at armguard-mcp; for an arm you have a
 MuJoCo model of, mjguard. For full access to any topic or
-service, ros-mcp-server, WiseVision's ros2_mcp, rde-mcp-ros-2 or Amazing ROS 2 MCP.
+service, ros-mcp-server, WiseVision's ros2_mcp, rde-mcp-ros-2, Amazing ROS 2 MCP
+or mcp-ros2.
 For Nav2's own actions as fixed tools, Nav2 MCP Server. For a mobile base where the model
 must stay inside speed limits and zones you set, APYROBO, and you can try those
 limits on `mock://` before connecting the robot.
@@ -92,27 +95,34 @@ does not speak OPC UA.
 ### Not robot-specific: agent-interlock, a gate for any agent tool call
 
 [agent-interlock](https://github.com/McMDMC/Agent-interlock) (PyPI
-[`mcm-agent-interlock`](https://pypi.org/project/mcm-agent-interlock/) 1.0.1,
-released 10 December 2026; Apache-2.0; read 13 December 2026) is "a
-deterministic gate for AI agent tool calls", built for agents that move real
-hardware. Each call is checked against a declared policy (parameter ranges,
-enums and patterns, keep-out boxes, per-tool rate limits, operator approval)
-and gets one of four verdicts: allow, deny, hold (needs a human) or lockout.
-An E-stop latch blocks every actuating tool until an operator resets it, and
-every decision goes into a SHA-256 hash-chained audit log. It runs as a
-Python library, as an MCP proxy in front of any stdio or Streamable HTTP MCP
-server, and on ROS 2 as a node that forwards what the policy allows from
-`/agent/cmd_vel` to `/cmd_vel` and from `/agent/navigate_to_pose` to Nav2's
-`NavigateToPose`. Its own line: "Not a safety component." Its optional path
-check "models a straight segment of one point", and on ROS 2 "goal arguments
-are checked when the goal is sent, not along the planned path; Nav2 decides
-the path." APYROBO differs on a Nav2 base: with zones set it asks Nav2 for its
-route and refuses one that enters a zone, `--check-zones-during-move` also
-stops a move when the odometry position enters a zone, `plan_task` checks a
-plan without moving, and `mock://` runs with no ROS. agent-interlock gates
-tools of any kind, locks out an agent after repeated violations and keeps an
-E-stop latched until a named operator resets it; APYROBO stops a move but
-latches nothing, and it has no lockout.
+[`mcm-agent-interlock`](https://pypi.org/project/mcm-agent-interlock/) 1.1.0,
+released 21 December 2026; read 22 December 2026 at 3b8bbf2) is a
+"Deterministic gate for AI agent tool calls (MCP, ADK, ROS 2)". Each call is
+checked against a declared policy (parameter ranges, enums and patterns,
+keep-out boxes, rate limits, operator approval) and gets one of four
+verdicts: allow, deny, hold (needs a human) or lockout. An E-stop latch
+blocks every actuating tool until a named operator resets it, and every
+decision goes into a SHA-256 hash-chained audit log. It runs as a Python
+library, as an MCP proxy in front of a stdio or HTTP MCP server, and on
+ROS 2 as a node that forwards what the policy allows from `/agent/cmd_vel`
+to `/cmd_vel` and from `/agent/navigate_to_pose` to `/navigate_to_pose`.
+1.1.0 adds conditions on the machine state read from OPC UA signals (a wire
+break, an old value or a stalled PLC life counter is a refusal),
+`interlock faults`, which "breaks them one by one" to show which single
+broken sensor would let a call through, and approvals through the MCP
+gateways that cover "one exact call and one attempt". 1.0.2 refuses `NaN`
+and infinite values for every numeric parameter and sends the zero velocity
+and cancels on Ctrl-C and SIGTERM before the ROS 2 node ends. Its own line:
+"Not a safety component." Its keep-out path check is "a plausibility check,
+not path supervision", and a Nav2 goal outside the envelope is rejected when
+it is sent. APYROBO differs on a Nav2 base: with zones set it asks Nav2 for
+its route and refuses one that enters a zone, `--check-zones-during-move`
+also stops a move when the odometry position enters a zone, `plan_task`
+checks a plan without moving, and `mock://` runs with no ROS.
+agent-interlock gates tools of any kind, reads machine signals, locks out an
+agent after repeated violations and keeps an E-stop latched until a named
+operator resets it; APYROBO stops a move but latches nothing, has no
+lockout and does not speak OPC UA.
 
 ---
 
