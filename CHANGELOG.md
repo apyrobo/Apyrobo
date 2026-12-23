@@ -572,6 +572,11 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `docs/api_reference.md` left four `SafetyPolicy` parameters out of its
+  table, among them `allowed_areas` and `watchdog_interval`, which the
+  `check_zones_during_move` row already relied on. The table now lists every
+  parameter with its default, and the built-in skills list adds `speak` and
+  `run_policy`.
 - `docs/adapter_authoring.md` said the workflow `apyrobo init --adapter`
   generates "runs exactly this" (the local pytest and conformance commands).
   It installs apyrobo from PyPI, where the release it needs is not out yet,
