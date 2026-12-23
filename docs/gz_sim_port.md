@@ -22,8 +22,8 @@ users on ROS 2 Jazzy can't run the flagship demo natively. Arc 3 of the
 [roadmap](../ROADMAP.md) already commits to the port.
 
 The adapter side is mostly ready: `ros2_bridge.py` accepts
-`ROS_DISTRO=jazzy` (line 108), and `ROS2Adapter` only needs `/cmd_vel`,
-`/odom` and Nav2's `NavigateToPose`, all of which exist on Jazzy. The work is
+`ROS_DISTRO=jazzy` (`_ros_compat_layer()`), and `ROS2Adapter` only needs
+`/cmd_vel`, `/odom` and Nav2's `NavigateToPose`, all of which exist on Jazzy. The work is
 in the containers and boot scripts.
 
 ## Where Gazebo Classic is wired in today
@@ -92,8 +92,8 @@ These are unverified and must be settled by running the stack, not by
 reading docs:
 
 - **`/cmd_vel` message type.** `ROS2Adapter` publishes `geometry_msgs/Twist`
-  (`ros2_bridge.py`, line 323). Nav2 announced it keeps `Twist` as the
-  default on Jazzy and switches to `TwistStamped` (parameter
+  (`ros2_bridge.py`, the `_cmd_vel_pub` publisher in `ROS2Adapter.__init__`).
+  Nav2 announced it keeps `Twist` as the default on Jazzy and switches to `TwistStamped` (parameter
   `enable_stamped_cmd_vel`) from Kilted on
   ([notice](https://discourse.openrobotics.org/t/notice-nav2-migrated-to-twiststamped-to-replace-twist-for-cmd-vel-topics/40944)).
   **Settled for the sim:** the Jazzy TurtleBot3 package's bridge config
