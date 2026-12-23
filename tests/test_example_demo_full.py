@@ -56,6 +56,16 @@ def test_demo_policy_refuses_the_restricted_area(demo_run):
     assert "No violations" not in out
 
 
+def test_demo_summary_does_not_tick_off_a_refusal(demo_run):
+    # The closing line printed "Safety: No interventions needed ✓" right
+    # under the refused (9, 9) task, which reads as if the policy did
+    # nothing. Interventions are clamps and timeouts; the refusal is a
+    # violation and is counted on its own line.
+    out = demo_run.stdout
+    assert "No interventions needed" not in out
+    assert "Safety interventions (speed clamps, timeouts): none" in out
+
+
 def test_demo_agent_drives_through_the_enforcer(demo_globals):
     safe_robot = demo_globals["safe_robot"]
     robot = demo_globals["robot"]
