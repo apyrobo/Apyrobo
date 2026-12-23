@@ -572,6 +572,10 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `docs/concepts/nl_safety_policies.md` said natural-language safety policies
+  "integrate naturally with dispatch". `TaskBus.dispatch()` does not read the
+  policy store; the page now says so and links the example that checks a
+  task before dispatching it.
 - `TaskBus.dispatch()` counted only the tasks waiting in an agent's queue,
   not the one it was planning, so a busy agent looked idle and concurrent
   dispatches piled onto the first agent. `queue_depth` now counts both.

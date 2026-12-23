@@ -153,7 +153,7 @@ The policy store is a readable record of the rules; the check is only as strong 
 
 ## Related concepts
 
-- [Multi-agent coordination](multi_agent_coordination.md) — TaskBus routes tasks to robots; safety policies integrate naturally with dispatch
+- [Multi-agent coordination](multi_agent_coordination.md) — TaskBus routes tasks to robots; it does not read the policy store, so check a task before you dispatch it ([example](multi_agent_coordination.md#integration-with-safety-policies))
 - [Safety enforcer](../architecture.md) — the lower-level `SafetyEnforcer` that wraps all adapter commands with hard limits
 - [CLI reference](../../apyrobo/cli.py) — `apyrobo policy` subcommands
 
