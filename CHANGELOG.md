@@ -572,6 +572,12 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `CONTRIBUTING.md` said the project was "building privately" until the
+  repository went public, and its Good First Issues and Help Wanted tables
+  offered work that has already shipped (the MuJoCo, Piper voice and MoveIt
+  adapters, the Kubernetes template, the migration guide). It now points to
+  the open work in `ROADMAP.md` ("Where to start contributing"): registry
+  seeding (help wanted) and adapters for hardware you own.
 - `docs/TURTLEBOT4.md` "Customising the monitor" built a `ConnectionHealth`
   next to a `ros2://` adapter started with `auto_health=False`. The adapter
   feeds `/odom` only to its own monitor, so that one reported a healthy robot

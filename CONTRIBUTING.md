@@ -1,33 +1,25 @@
 # Contributing to APYROBO
 
-Thanks for your interest in APYROBO! We're currently building privately toward our MVP demo. Once the repository goes public, we'll actively welcome contributions.
+Thanks for your interest in APYROBO! Bug reports, fixes, docs and new
+adapters are all welcome.
 
 ## Where to Start
 
-Check the [ROADMAP.md](ROADMAP.md) for the full list of contribution opportunities. Items are labeled:
+The [ROADMAP.md](ROADMAP.md#where-to-start-contributing) section "Where to
+start contributing" lists the open work:
 
-- ![good first issue](https://img.shields.io/badge/-good%20first%20issue-7057ff) — Well-scoped, mentored, great for newcomers
-- ![help wanted](https://img.shields.io/badge/-help%20wanted-008672) — Community contributions welcome, may require domain expertise
+- **Registry seeding** (Phase 3) is labeled
+  ![help wanted](https://img.shields.io/badge/-help%20wanted-008672) and is
+  mentored: the hosted registry service and the first community skills.
+- **An adapter for hardware you own.**
+  [docs/adapter_authoring.md](docs/adapter_authoring.md) takes you from zero
+  to a conformance-passing adapter.
+- **Anything else:** open an issue with the use case and the approach you
+  have in mind before you write a lot of code.
 
-### Good First Issues
-
-| Task | Milestone | Difficulty |
-|------|-----------|------------|
-| Increase test coverage to 90% (voice, handlers, edge cases) | v0.2.0 | Easy |
-| Create a new skill package (e.g. patrol, inspection) | v0.2.0 | Easy |
-| Add Gazebo adapter improvements (spawn/delete/reset) | v0.2.0 | Easy-Medium |
-| Write v0.x → v1.0 migration guide | v1.0.0 | Easy |
-| Add Kubernetes deployment template | v0.4.0 | Easy-Medium |
-
-### Help Wanted
-
-| Task | Milestone | Difficulty |
-|------|-----------|------------|
-| Voice adapter — Whisper STT + Piper TTS | v0.2.0 | Medium |
-| VLM integration — camera-informed planning | v0.3.0 | Hard |
-| MuJoCo simulation adapter | v0.3.0 | Medium |
-| Formal safety verification proofs | v0.3.0 | Hard |
-| Nav2 / MoveIt ROS 2 adapters | v0.2.0 | Medium-Hard |
+For a small first task, look for
+[issues labeled good first issue](https://github.com/apyrobo/Apyrobo/labels/good%20first%20issue);
+if none is open, ask on [Discord](https://discord.gg/n3uX7VmrUr) or in an issue.
 
 ### Other Contributions
 
