@@ -270,6 +270,20 @@ action traffic you route through it against properties you write; APYROBO
 checks the moves an agent asks for over MCP against speed limits, zones and
 allowed areas. We have not tested the two together.
 
+A gate on the velocity command sits one layer further down, between Nav2 and
+the wheels. [qerra_core](https://index.ros.org/p/qerra_core/) (2.5.0 on
+index.ros.org for Jazzy, Apache-2.0; package page read 23 December 2026, its
+code not read) describes itself as a "Supervisory Gate (Layer 1A) and
+Human-State Reflex (Layer 1B) ROS 2 safety wrapper". Its launch file remaps
+`cmd_vel_in` and `cmd_vel_out`, and the node also reads odometry and a laser
+scan. Its page says a "watchdog liveness (150 ms)" trips the gate closed, and
+that it still needs "an independent downstream command timeout or hardware
+safety function". Its own line: "It is not a certified safety system, it has
+not been tested on hardware". It checks every velocity command a planner
+sends; APYROBO checks the moves an agent asks for over MCP before a Nav2 goal
+is sent. The two can stack: APYROBO in front of the agent, a gate like this
+behind Nav2. We have not tested the two together.
+
 ---
 
 ## When to Use Each
@@ -322,3 +336,4 @@ allowed areas. We have not tested the two together.
 - **armguard-mcp**: [github.com/Lynn-hh/armguard-mcp](https://github.com/Lynn-hh/armguard-mcp)
 - **agentgateway fleet post**: [webofmike.com/llm-robot-fleet-agentgateway](https://webofmike.com/llm-robot-fleet-agentgateway/)
 - **ROSMonitoring**: [paper](https://arxiv.org/pdf/2611.22407), [code (ros2 branch)](https://github.com/GiacomoPaltrinieri/ROSMonitoring/tree/ros2)
+- **qerra_core**: [index.ros.org/p/qerra_core](https://index.ros.org/p/qerra_core/)
