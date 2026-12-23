@@ -72,6 +72,20 @@ def test_doc_does_not_say_severity_blocks():
     assert "warn only" not in text
 
 
+def test_doc_does_not_say_dispatch_reads_the_policies():
+    """TaskBus.dispatch() never reads the policy store; the page used to say
+    the policies "integrate naturally with dispatch"."""
+    text = DOC.read_text(encoding="utf-8")
+    assert "integrate naturally" not in text
+    line = next(ln for ln in text.splitlines() if "(multi_agent_coordination.md)" in ln)
+    assert "does not read the policy store" in line
+    target = ROOT / "docs" / "concepts" / "multi_agent_coordination.md"
+    assert "\n## Integration with safety policies\n" in target.read_text(encoding="utf-8")
+    assert "#integration-with-safety-policies" in line
+    bus = (ROOT / "apyrobo" / "coordination" / "bus.py").read_text(encoding="utf-8")
+    assert "nl_policy" not in bus and "check_compliance" not in bus
+
+
 def test_doc_lists_every_constraint_type_the_parser_makes():
     text = DOC.read_text(encoding="utf-8")
     line = next(ln for ln in text.splitlines() if ln.startswith("- `constraint_type`"))
