@@ -413,6 +413,9 @@ def _finite(value: Any) -> Any:
 def _num(args: dict[str, Any], key: str, *, required: bool = True) -> float | None:
     value = args.get(key)
     if value is None:
+        if required and key in args:
+            # A client that cannot encode a value (1e400, NaN) may send null.
+            raise ToolError(f"Argument '{key}' must be a number, got null.")
         if required:
             raise ToolError(f"Missing required argument '{key}'.")
         return None
@@ -598,7 +601,9 @@ class RobotToolbox:
             x, y = _num(args, "x"), _num(args, "y")
             assert x is not None and y is not None  # required: _num raised otherwise
             return x, y, None
-        if "x" in args or "y" in args:
+        # Models often fill unused optional fields with null; only a real
+        # coordinate next to a place is ambiguous.
+        if args.get("x") is not None or args.get("y") is not None:
             raise ToolError(
                 "Send either place or x and y to move_to, not both. The robot did not move."
             )
