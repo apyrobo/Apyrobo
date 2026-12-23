@@ -85,6 +85,26 @@ def _load_yaml_file(path: str) -> dict[str, Any]:
         return {}
 
 
+HEALTH_OPTION_NAMES = ("timeout_seconds", "backoff_base", "backoff_max", "max_retries")
+
+
+def _check_health_options(options: Any) -> dict[str, Any]:
+    """Validate ``health_options`` for the monitor connect() builds."""
+    if options is None:
+        return {}
+    if not isinstance(options, dict):
+        raise ValueError(
+            f"health_options must be a dict, got {type(options).__name__}"
+        )
+    unknown = sorted(set(options) - set(HEALTH_OPTION_NAMES))
+    if unknown:
+        raise ValueError(
+            f"unknown health_options {unknown}; "
+            f"accepted: {', '.join(HEALTH_OPTION_NAMES)}"
+        )
+    return dict(options)
+
+
 def _apply_namespace(config: dict[str, Any], namespace: str | None) -> dict[str, Any]:
     """Prefix configured topic names with namespace (RT-01)."""
     if not namespace:
@@ -501,6 +521,9 @@ if _HAS_ROS2:
             # Health monitoring (created/started in connect())
             self._health_monitor: ConnectionHealth | None = kwargs.get("health_monitor")
             self._auto_health: bool = bool(kwargs.get("auto_health", True))
+            # Settings for the monitor connect() builds; that monitor is the
+            # one the /odom callback feeds.
+            self._health_options = _check_health_options(kwargs.get("health_options"))
 
             # --- Publishers ---
             self._cmd_vel_pub = self._node.create_publisher(
@@ -1415,7 +1438,7 @@ if _HAS_ROS2:
             """Establish connection and start the connection health monitor."""
             super().connect()
             if self._health_monitor is None and self._auto_health:
-                self._health_monitor = ConnectionHealth(self)
+                self._health_monitor = ConnectionHealth(self, **self._health_options)
             if self._health_monitor is not None:
                 self._health_monitor.start()
 

@@ -572,6 +572,13 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `docs/TURTLEBOT4.md` "Customising the monitor" built a `ConnectionHealth`
+  next to a `ros2://` adapter started with `auto_health=False`. The adapter
+  feeds `/odom` only to its own monitor, so that one reported a healthy robot
+  lost after `timeout_seconds` and kept calling `connect()`. The `ros2://`
+  adapter now takes `health_options` (`timeout_seconds`, `backoff_base`,
+  `backoff_max`, `max_retries`; any other key raises `ValueError`) for the
+  monitor `connect()` builds, and the guide uses that.
 - `docs/api_reference.md` left four `SafetyPolicy` parameters out of its
   table, among them `allowed_areas` and `watchdog_interval`, which the
   `check_zones_during_move` row already relied on. The table now lists every

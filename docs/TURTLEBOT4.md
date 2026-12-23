@@ -265,24 +265,30 @@ robot.health.on_give_up(lambda: print("Gave up after all retries — check hardw
 
 ### Customising the monitor
 
-```python
-from apyrobo.core.health import ConnectionHealth
+Pass `health_options` to `Robot.discover`; `connect()` builds the monitor with
+them, and the adapter feeds it every `/odom` message. Accepted keys:
+`timeout_seconds`, `backoff_base`, `backoff_max`, `max_retries`; any other key
+raises `ValueError`.
 
-robot = Robot.discover("ros2://turtlebot4", auto_health=False)
+```python
+robot = Robot.discover(
+    "ros2://turtlebot4",
+    health_options={
+        "timeout_seconds": 3.0,
+        "backoff_base": 0.5,
+        "backoff_max": 20.0,
+        "max_retries": 10,
+    },
+)
 robot.connect()
 
-health = ConnectionHealth(
-    robot._adapter,
-    timeout_seconds=3.0,
-    backoff_base=0.5,
-    backoff_max=20.0,
-    max_retries=10,
-)
-health.on_disconnect(lambda: logger.warning("Lost contact"))
-health.on_reconnect(lambda: logger.info("Back online"))
-health.on_give_up(lambda: logger.error("Unreachable after 10 attempts"))
-health.start()
+robot.health.on_disconnect(lambda: logger.warning("Lost contact"))
+robot.health.on_reconnect(lambda: logger.info("Back online"))
+robot.health.on_give_up(lambda: logger.error("Unreachable after 10 attempts"))
 ```
+
+Don't build a `ConnectionHealth` of your own next to the adapter: nothing feeds
+it `/odom`, so it reports a healthy robot lost after `timeout_seconds`.
 
 ### Disabling the monitor
 
