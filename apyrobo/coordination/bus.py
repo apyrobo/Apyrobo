@@ -169,7 +169,13 @@ class TaskBus:
             Natural language task description (same as ``Agent.plan()``).
         required_capability:
             Optional capability string (e.g. ``"PICK"``, ``"NAVIGATE"``).
-            If set, only agents that advertise this capability are eligible.
+            Agents that advertise it are preferred. If none does, the task
+            goes to the least-loaded agent of any capability, so check
+            ``result.agent_id``. Among the eligible agents the one with the
+            fewest tasks queued or being planned wins, and ties go to the
+            first registered. Calls made one after another (each waits for
+            its result) therefore all go to the same agent; calls made at
+            the same time spread across the agents.
         robot_uri:
             Override the target robot URI.  If empty, the selected agent's
             default robot URI is used.
@@ -182,7 +188,7 @@ class TaskBus:
         -------
         TaskResult
             Result from the handling agent; ``success=False`` if no agent
-            was available or the task timed out.
+            is registered on the bus or the task timed out.
         """
         request = TaskRequest(
             task=task,
@@ -410,6 +416,10 @@ class MultiAgentCoordinator:
         self.agent_id: str = agent_id or f"agent-{str(uuid.uuid4())[:6]}"
         self.robot_uri: str = robot_uri or repr(robot)
         self._task_queue: queue.Queue[TaskRequest | None] = queue.Queue()
+        # Tasks queued or being planned. The queue alone drops a task the
+        # moment the worker takes it, so a busy agent would look idle.
+        self._load = 0
+        self._load_lock = threading.Lock()
         self._thread: threading.Thread | None = None
         self._running = False
 
@@ -471,7 +481,11 @@ class MultiAgentCoordinator:
             if request is None:
                 break  # sentinel
 
-            self._handle(request)
+            try:
+                self._handle(request)
+            finally:
+                with self._load_lock:
+                    self._load -= 1
 
     def _handle(self, request: TaskRequest) -> None:
         """Plan *request.task* and deliver a TaskResult to the bus."""
@@ -543,9 +557,12 @@ class MultiAgentCoordinator:
 
     def _enqueue(self, request: TaskRequest) -> None:
         """Put a task request into this coordinator's work queue."""
+        with self._load_lock:
+            self._load += 1
         self._task_queue.put(request)
 
     @property
     def queue_depth(self) -> int:
-        """Number of pending tasks in this coordinator's queue."""
-        return self._task_queue.qsize()
+        """Number of tasks waiting in this coordinator's queue or being planned."""
+        with self._load_lock:
+            return self._load

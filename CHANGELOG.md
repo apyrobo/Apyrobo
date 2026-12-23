@@ -572,6 +572,14 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `TaskBus.dispatch()` counted only the tasks waiting in an agent's queue,
+  not the one it was planning, so a busy agent looked idle and concurrent
+  dispatches piled onto the first agent. `queue_depth` now counts both.
+  `docs/concepts/multi_agent_coordination.md` no longer says the bus shares
+  work "round-robin": tasks dispatched one after another all go to the first
+  agent, and only concurrent dispatches spread. The `dispatch()` docstring
+  said only agents with the required capability are eligible; it falls back
+  to any agent, and now says so.
 - The Claude Desktop bundle no longer packs Python bytecode. After a test
   run, `npx @anthropic-ai/mcpb pack packaging/mcpb` also packed
   `src/__pycache__/server.cpython-3XX.pyc`; `packaging/mcpb/.mcpbignore` now

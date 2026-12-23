@@ -60,7 +60,7 @@ bus.dispatch("pick cup", required_capability="PICK")
   filter agents with "PICK" capability
       │
       ├─ if one match → route to it
-      ├─ if multiple matches → pick least-loaded (shortest queue)
+      ├─ if multiple matches → pick least-loaded (fewest tasks queued or being planned)
       └─ if no capability match → route to any least-loaded agent
 ```
 
@@ -71,7 +71,7 @@ Routing is synchronous from the caller's perspective — `dispatch()` blocks unt
 ## Scaling up
 
 ```python
-# Add more pickers for higher throughput — the bus load-balances automatically
+# Add more pickers so tasks dispatched at the same time can be planned in parallel
 for i in range(5):
     robot = Robot(f"mock://picker_{i}", MockAdapter(f"picker_{i}"))
     coord = MultiAgentCoordinator(
@@ -80,8 +80,27 @@ for i in range(5):
     )
     coord.start()
 
-# Now dispatch routes across all 5 pickers, round-robin by load
+# dispatch() picks the picker with the fewest tasks queued or being planned
 ```
+
+`dispatch()` waits for its result, and ties go to the first agent registered,
+so tasks dispatched one after another from one thread all go to `picker_0`.
+Tasks spread across the pickers when they are dispatched at the same time,
+for example from a thread pool:
+
+```python
+from concurrent.futures import ThreadPoolExecutor
+
+tasks = [f"go to ({i}, 1)" for i in range(10)]
+with ThreadPoolExecutor(max_workers=5) as pool:
+    results = list(pool.map(
+        lambda t: bus.dispatch(t, required_capability="PICK"), tasks))
+print(sorted({r.agent_id for r in results}))  # more than one picker
+```
+
+If no agent advertises the capability you ask for, the task still goes to
+the least-loaded agent of any capability. Check `result.agent_id` if that
+matters.
 
 **`broadcast()` for fleet-wide tasks:**
 ```python
