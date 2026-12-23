@@ -572,6 +572,10 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `examples/demo_full.py` ended with "Safety: No interventions needed ✓"
+  right under the task its policy refused, which read as if the safety layer
+  had done nothing. The line now says what it counts: "Safety interventions
+  (speed clamps, timeouts): none"; the refusal stays on the violations line.
 - `move_to` on `ros2://` took Nav2's "succeeded" as arrival, but Nav2's goal
   check can pass while the robot is stuck short of the goal, so an agent was
   told it had arrived. After a Nav2 success the adapter now reads the robot's

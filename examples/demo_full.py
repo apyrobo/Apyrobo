@@ -66,7 +66,10 @@ if safe_robot.interventions:
     for i in safe_robot.interventions:
         print(f"  ⚡ {i}")
 else:
-    print("Safety: No interventions needed ✓")
+    # Interventions are speed clamps, timeouts and the like. A refused move
+    # is a violation (counted above), so say what this line covers rather
+    # than tick it off right after a refusal.
+    print("Safety interventions (speed clamps, timeouts): none")
 
 print()
 print("Done! This demo runs entirely in-memory with the mock adapter.")
