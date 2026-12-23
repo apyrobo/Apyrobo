@@ -251,3 +251,24 @@ def test_mcp_ros2_row_names_its_limits_and_raw_calls() -> None:
     assert "no speed or zone limits" in row
     cells = [c.strip() for c in row.strip("|").split(" | ")]
     assert cells[4].startswith("Yes: `publish`")
+
+
+def test_qerra_core_entry_is_a_cmd_vel_gate_and_quotes_its_limits() -> None:
+    text = DOC.read_text(encoding="utf-8")
+    paragraphs = [
+        p for p in text.split("\n\n") if p.startswith("A gate on the velocity command")
+    ]
+    assert len(paragraphs) == 1
+    entry = " ".join(paragraphs[0].split())
+    # A cmd_vel gate behind Nav2, not a robot MCP server: not a table row.
+    assert all("qerra" not in row.lower() for row in _table_rows())
+    assert "](https://index.ros.org/p/qerra_core/)" in entry
+    assert "2.5.0" in entry and "23 December 2026" in entry
+    assert "`cmd_vel_in`" in entry and "`cmd_vel_out`" in entry
+    assert '"watchdog liveness (150 ms)"' in entry
+    assert '"It is not a certified safety system, it has not been tested on hardware"' in entry
+    assert "The two can stack" in entry
+    assert "We have not tested the two together." in entry
+    assert "safer" not in entry
+    links = text.split("## Links", 1)[1]
+    assert "https://index.ros.org/p/qerra_core/" in links
