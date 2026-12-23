@@ -61,6 +61,7 @@ scan_area = Skill(
 | `capability` | Robot has the required capability | (automatic from `required_capability`) |
 | `state` | Execution state flag is set | `{"key": "flag_name", "value": true}` |
 | `speed` | Speed parameter within robot limits | (automatic from `parameters.speed`) |
+| `sensor` | A condition on the world state from the executor's `world_state_provider`; fails when the executor has none | Named by `name`: `object_visible` (`label`, `min_confidence`), `path_clear` (`x`, `y`, `clearance`), `no_obstacle_within` (`radius`), `contact_detected` or `gps_fix` (`value`); any other name passes |
 | `custom` | Always passes (for extension) | Any |
 
 ---
@@ -300,5 +301,7 @@ loaded = Skill.from_dict(d)
 | `rotate` | ROTATE | Rotate by angle (radians) | 0 |
 | `stop` | NAVIGATE | Halt all motion | 0 |
 | `pick_object` | PICK | Close gripper on object | 2 |
-| `place_object` | PLACE | Open gripper at position | 0 |
+| `place_object` | PLACE | Open gripper at the current position | 0 |
 | `report_status` | CUSTOM | Report robot status | 0 |
+| `speak` | SPEAK | Speak a text message (text-to-speech) | 0 |
+| `run_policy` | NAVIGATE | Run a learned policy as a bounded, safety-checked control loop ([Policy skills](policy_skills.md)) | 0 |

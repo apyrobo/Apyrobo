@@ -572,6 +572,11 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `docs/skill_authoring.md` listed 6 of the 8 built-in skills (no `speak`
+  or `run_policy`), said `place_object` opens the gripper "at position"
+  when it places at the current one, and its Check Types table left out
+  `sensor` conditions. Both tables now match the code, and a test ties them
+  to `BUILTIN_SKILLS` and the executor.
 - `CONTRIBUTING.md` said the project was "building privately" until the
   repository went public, and its Good First Issues and Help Wanted tables
   offered work that has already shipped (the MuJoCo, Piper voice and MoveIt
