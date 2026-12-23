@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import difflib
 import json
 import logging
 import math
@@ -3387,6 +3388,38 @@ def _bind_rectangle_values(argv: list[str]) -> list[str]:
     return bound
 
 
+class _ArgumentParser(argparse.ArgumentParser):
+    """ArgumentParser that names a mistyped option instead of blaming its value.
+
+    On a command with sub-commands (``apyrobo mcp``, ``apyrobo`` itself),
+    argparse sets an unknown option aside and then reads its value as the
+    sub-command, so ``apyrobo mcp --max-sped 0.3`` used to fail with
+    "invalid choice: '0.3' (choose from 'config', ...)". This names the
+    option and suggests the closest real one.
+    """
+
+    _argv: list[str]
+
+    def parse_known_args(self, args=None, namespace=None):  # type: ignore[override]
+        self._argv = list(sys.argv[1:] if args is None else args)
+        return super().parse_known_args(args, namespace)
+
+    def error(self, message: str):  # type: ignore[override]
+        match = re.match(r"argument \w+: invalid choice: '(.*)' \(choose from", message)
+        argv = getattr(self, "_argv", [])
+        if match:
+            for prev, arg in zip(argv, argv[1:], strict=False):
+                flag = prev.split("=", 1)[0]
+                if (arg == match.group(1) and flag.startswith("-")
+                        and flag not in self._option_string_actions):
+                    known = [o for o in self._option_string_actions if o.startswith("--")]
+                    close = difflib.get_close_matches(flag, known, n=1, cutoff=0.75)
+                    hint = f" (did you mean {close[0]}?)" if close else ""
+                    message = f"unrecognized argument: {flag}{hint}"
+                    break
+        super().error(message)
+
+
 class _ShortLogFormatter(logging.Formatter):
     """Format log records for people: ``apyrobo: warning: <message>``.
 
@@ -3413,7 +3446,7 @@ def _scaffold_apyrobo_floor() -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
+    parser = _ArgumentParser(
         prog="apyrobo",
         description=(
             "APYROBO — safety layer between AI agents and robots: an MCP server "
