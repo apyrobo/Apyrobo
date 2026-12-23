@@ -30,6 +30,18 @@ from apyrobo.observability import emit_event, trace_context, current_trace_id
 
 logger = logging.getLogger(__name__)
 
+#: Precondition check types the executor understands. "capability" is
+#: covered by ``Skill.required_capability`` and "speed" by the speed
+#: parameter check; "custom" is the documented extension point. Any other
+#: check type refuses the skill.
+KNOWN_CHECK_TYPES = ("capability", "state", "sensor", "speed", "custom")
+PASSING_CHECK_TYPES = frozenset({"capability", "speed", "custom"})
+
+#: Names a ``check_type="sensor"`` precondition may use.
+SENSOR_CONDITIONS = (
+    "object_visible", "path_clear", "no_obstacle_within", "contact_detected", "gps_fix",
+)
+
 
 # ---------------------------------------------------------------------------
 # Execution State
@@ -344,6 +356,11 @@ class SkillExecutor:
         Supports check types:
             - "capability": robot has the required capability (default)
             - "state": execution state flag is set
+            - "sensor": a named condition on the world state
+            - "speed", "custom": pass (speed is checked from parameters)
+
+        An unknown check type or sensor name refuses the skill, so a typo
+        cannot turn a guarded skill into an unguarded one.
         """
         caps = robot.capabilities()
         cap_types = {c.capability_type for c in caps.capabilities}
@@ -389,6 +406,12 @@ class SkillExecutor:
                 ok, reason = self._check_sensor_precondition(cond, world)
                 if not ok:
                     return False, reason
+            elif cond.check_type not in PASSING_CHECK_TYPES:
+                return False, (
+                    f"Precondition '{cond.name}' has unknown check_type "
+                    f"{cond.check_type!r}; known types: "
+                    + ", ".join(repr(t) for t in KNOWN_CHECK_TYPES)
+                )
 
         return True, "OK"
 
@@ -405,6 +428,11 @@ class SkillExecutor:
         return None
 
     def _check_sensor_precondition(self, cond: Any, world: WorldState | None) -> tuple[bool, str]:
+        if cond.name not in SENSOR_CONDITIONS:
+            return False, (
+                f"Sensor precondition has unknown name {cond.name!r}; known names: "
+                + ", ".join(repr(n) for n in SENSOR_CONDITIONS)
+            )
         if world is None:
             return False, "World state unavailable for sensor precondition"
 
@@ -448,7 +476,7 @@ class SkillExecutor:
             actual = bool(world.metadata.get("gps_fix", False))
             return (actual == required, f"gps_fix expected {required}, got {actual}")
 
-        return True, "OK"
+        return False, f"Sensor precondition {cond.name!r} has no check"
 
     def check_postconditions(self, skill: Skill, params: dict[str, Any]) -> tuple[bool, str]:
         """

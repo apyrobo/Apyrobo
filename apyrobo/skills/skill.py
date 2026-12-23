@@ -44,7 +44,7 @@ class Condition(BaseModel):
     """A precondition or postcondition for a skill."""
     name: str
     description: str = ""
-    check_type: str = "capability"  # "capability", "state", "sensor", "custom"
+    check_type: str = "capability"  # capability, state, sensor, speed, custom; others refuse
     parameters: dict[str, Any] = Field(default_factory=dict)
 
 
