@@ -164,7 +164,18 @@ apyrobo conformance "acme://test" --strict \
     --output conformance-report.json              # machine-readable proof
 ```
 
-The generated GitHub workflow runs exactly this on every push. When the
+The generated GitHub workflow (`.github/workflows/ci.yml`) runs
+`pip install -e ".[dev]"`, `pytest` and `apyrobo conformance "acme://ci" --strict`
+on every push. Its install step takes apyrobo from PyPI, and the scaffold
+requires at least the apyrobo that generated it, which is newer than the last
+PyPI release (4.0.0). Until a newer release is on PyPI, that step fails on a
+fresh runner; add this step before it:
+
+```yaml
+      - run: pip install git+https://github.com/apyrobo/Apyrobo
+```
+
+When the
 report shows `"conformant": true` with zero warnings and zero skips
 against your released version, commit `conformance-report.json` and claim
 the **APYROBO Conformant badge** — see
