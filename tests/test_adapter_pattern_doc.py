@@ -54,3 +54,28 @@ def test_every_scheme_the_doc_names_is_registered():
     assert {"mock", "ros2", "unitree", "isaac_sim", "gazebo"} <= schemes
     missing = sorted(s for s in schemes if s not in _ADAPTER_REGISTRY)
     assert missing == []
+
+
+def _table_rows() -> list[list[str]]:
+    text = DOC.read_text(encoding="utf-8")
+    section = text.split("## Available adapters", 1)[1].split("\n## ", 1)[0]
+    rows = [line for line in section.splitlines() if line.startswith("| `")]
+    return [[cell.strip() for cell in row.strip("|").split("|")] for row in rows]
+
+
+def test_the_adapter_table_lists_every_registered_scheme():
+    listed = {re.match(r"`([a-z_0-9]+)://", row[0]).group(1) for row in _table_rows()}
+    assert sorted(set(_ADAPTER_REGISTRY) - listed) == []
+
+
+def test_the_adapter_table_names_each_class_where_it_lives():
+    import importlib
+
+    for row in _table_rows():
+        scheme = re.match(r"`([a-z_0-9]+)://", row[0]).group(1)
+        named = re.match(r"`(\w+)` \(`([\w.]+)`\)", row[1])
+        if not named:
+            continue
+        cls_name, module = named.groups()
+        cls = getattr(importlib.import_module(module), cls_name)
+        assert _ADAPTER_REGISTRY[scheme] is cls, (scheme, cls_name, module)

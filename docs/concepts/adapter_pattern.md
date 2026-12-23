@@ -59,7 +59,10 @@ robot = SafetyEnforcer(robot, policy=SafetyPolicy(name="first-run", max_speed=0.
 |-----------|--------------|---------|
 | `mock://` | `MockAdapter` | Simulation / testing — no hardware |
 | `gazebo://` | `GazeboAdapter` | Physics-flavoured mock; does not connect to Gazebo |
+| `gazebo_native://` | `GazeboNativeAdapter` (`apyrobo.sim.adapters`) | Gazebo-shaped in-memory stand-in, no Gazebo |
+| `mujoco://` | `MuJoCoBridgeAdapter` (`apyrobo.sim.mujoco_bridge`) | Live MuJoCo physics on a real model (`pip install 'apyrobo[mujoco]'`) |
 | `ros2://` | ROS 2 adapter | Any ROS 2 robot; drives Nav2 when it runs (needs rclpy) |
+| `vda5050://` | `Vda5050Adapter` (`apyrobo.core.vda5050_adapter`) | VDA 5050 AGVs over MQTT, no ROS on the robot (`pip install 'apyrobo[vda5050]'`) |
 | `unitree://go2@...` | `UnitreeAdapter` (`apyrobo.core.unitree_adapter`) | Unitree Go2 quadruped (opt-in import); `move` and `rotate` are not supported yet and raise `NotImplementedError` |
 | `unitree://h1@...` | `UnitreeAdapter` (`apyrobo.core.unitree_adapter`) | Unitree H1 humanoid (opt-in import); `move` and `rotate` are not supported yet |
 | `isaac://...` | `IsaacSimAdapter` (`apyrobo.sim.adapters`) | In-memory stand-in, no Isaac Sim |

@@ -572,6 +572,11 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- The adapter concept page (`docs/concepts/adapter_pattern.md`) left
+  `vda5050://`, `mujoco://` and `gazebo_native://` out of its Available
+  adapters table, though the README leads with VDA 5050 AGVs. The table now
+  lists every registered scheme, and a test fails when a new one is missing
+  or a named class is not the one registered.
 - `docs/skill_authoring.md` listed 6 of the 8 built-in skills (no `speak`
   or `run_policy`), said `place_object` opens the gripper "at position"
   when it places at the current one, and its Check Types table left out
