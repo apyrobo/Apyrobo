@@ -61,8 +61,12 @@ scan_area = Skill(
 | `capability` | Robot has the required capability | (automatic from `required_capability`) |
 | `state` | Execution state flag is set | `{"key": "flag_name", "value": true}` |
 | `speed` | Speed parameter within robot limits | (automatic from `parameters.speed`) |
-| `sensor` | A condition on the world state from the executor's `world_state_provider`; fails when the executor has none | Named by `name`: `object_visible` (`label`, `min_confidence`), `path_clear` (`x`, `y`, `clearance`), `no_obstacle_within` (`radius`), `contact_detected` or `gps_fix` (`value`); any other name passes |
+| `sensor` | A condition on the world state from the executor's `world_state_provider`; fails when the executor has none | Named by `name`: `object_visible` (`label`, `min_confidence`), `path_clear` (`x`, `y`, `clearance`), `no_obstacle_within` (`radius`), `contact_detected` or `gps_fix` (`value`); any other name refuses the skill |
 | `custom` | Always passes (for extension) | Any |
+
+Any other `check_type` refuses the skill before it runs, with a reason that
+names the unknown value and the known ones, so a typo such as `"sensr"` or
+`"path_cler"` cannot make a guarded skill run unguarded.
 
 ---
 

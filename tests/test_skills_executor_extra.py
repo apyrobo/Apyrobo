@@ -404,13 +404,14 @@ class TestCheckSensorPrecondition:
         ok, _ = executor._check_sensor_precondition(cond, ws)
         assert not ok
 
-    def test_unknown_sensor_cond_returns_true(self, executor: SkillExecutor) -> None:
-        """Unrecognised sensor condition name defaults to OK (line 384-385)."""
+    def test_unknown_sensor_cond_refuses(self, executor: SkillExecutor) -> None:
+        """Unrecognised sensor condition name refuses (fails closed)."""
         ws = WorldState()
         cond = Condition(name="some_unknown_sensor_check", check_type="sensor",
                          parameters={})
-        ok, _ = executor._check_sensor_precondition(cond, ws)
-        assert ok
+        ok, reason = executor._check_sensor_precondition(cond, ws)
+        assert not ok
+        assert "some_unknown_sensor_check" in reason
 
 
 # ===========================================================================

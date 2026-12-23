@@ -103,10 +103,11 @@ def test_sensor_condition_reads_the_world_state_provider() -> None:
     assert ok
 
 
-def test_unknown_sensor_condition_passes() -> None:
+def test_unknown_sensor_condition_refuses() -> None:
     robot = Robot.discover("mock://guide_sensor")
     executor = SkillExecutor(robot, world_state_provider=WorldState())
-    ok, _ = executor.check_preconditions(
+    ok, reason = executor.check_preconditions(
         _skill(Condition(name="lidar_warm", check_type="sensor")), robot
     )
-    assert ok
+    assert not ok
+    assert "'lidar_warm'" in reason and "'gps_fix'" in reason
