@@ -2112,3 +2112,80 @@ class TestNav2ControllerMax:
             )
         assert adapter.speed_limit_checked is False
         client.call_async.assert_not_called()
+
+
+def _nav2_that_succeeds(adapter):
+    """A fake Nav2 that accepts every goal and reports it SUCCEEDED at once."""
+
+    def fake_send(msg, feedback_callback=None):
+        fut = MagicMock()
+        handle = MagicMock()
+        handle.accepted = True
+        result_future = MagicMock()
+        result_future.result.return_value = SimpleNamespace(
+            status=_goal_status_mock.STATUS_SUCCEEDED,
+        )
+        result_future.add_done_callback.side_effect = lambda cb: cb(result_future)
+        handle.get_result_async.return_value = result_future
+        fut.result.return_value = handle
+        fut.add_done_callback.side_effect = lambda cb: cb(fut)
+        return fut
+
+    adapter._nav2_client.send_goal_async.side_effect = fake_send
+    adapter._goal_accept_timeout_sec = 5.0
+    adapter._nav_timeout_sec = 5.0
+
+
+class TestArrivalAfterNav2Success:
+    """Nav2's SUCCEEDED is its goal checker's verdict; the adapter checks the pose."""
+
+    def _move(self, buffer, goal=(2.0, 0.0)):
+        adapter, _ = _build_adapter(has_nav2=True)
+        adapter._tf_buffer = buffer
+        _nav2_that_succeeds(adapter)
+        with patch("apyrobo.core.ros2_bridge._RosTime", create=True):
+            adapter.move(*goal)  # a success: no exception
+        assert adapter.nav_state == NavState.SUCCEEDED
+        return adapter
+
+    def test_stuck_short_of_the_goal_is_said(self):
+        # The robot stopped 0.4 m short, as on the Jazzy robot in research.
+        arrival = self._move(_tf_buffer(1.6, 0.0)).last_arrival
+        assert arrival["position"] == {"x": 1.6, "y": 0.0}
+        assert arrival["distance_m"] == pytest.approx(0.4)
+        assert arrival["tolerance_m"] == 0.25
+        assert "0.40 m from it" in arrival["note"]
+        assert "stopped short" in arrival["note"]
+
+    def test_at_the_goal_has_no_note(self):
+        arrival = self._move(_tf_buffer(1.9, 0.1)).last_arrival
+        assert arrival["distance_m"] == pytest.approx(math.hypot(0.1, 0.1), abs=1e-3)
+        assert "note" not in arrival
+
+    def test_reads_map_to_the_odometry_base_frame(self):
+        buffer = _tf_buffer(2.0, 0.0)
+        adapter, _ = _build_adapter(has_nav2=True)
+        adapter._tf_buffer = buffer
+        with patch("apyrobo.core.ros2_bridge._RosTime", create=True):
+            adapter._odom_callback(_odom_msg(0.0, 0.0))
+            _nav2_that_succeeds(adapter)
+            adapter.move(2.0, 0.0)
+        target, source, _ = buffer.lookup_transform.call_args.args
+        assert (target, source) == ("map", "base_footprint")
+
+    def test_no_map_pose_is_said(self):
+        buffer = _tf_buffer(0.0, 0.0)
+        buffer.lookup_transform.side_effect = RuntimeError("frame map does not exist")
+        arrival = self._move(buffer).last_arrival
+        assert arrival["position"] is None and arrival["distance_m"] is None
+        assert "no map-frame pose could be read" in arrival["note"]
+
+    def test_no_tf_at_all_is_said(self):
+        arrival = self._move(None).last_arrival
+        assert "no map-frame pose could be read" in arrival["note"]
+
+    def test_cmd_vel_move_has_no_arrival(self):
+        adapter, _ = _build_adapter(has_nav2=False)
+        with patch.object(adapter, "_move_cmd_vel"):
+            adapter.move(1.0, 1.0)
+        assert adapter.last_arrival is None

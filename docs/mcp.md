@@ -1012,6 +1012,15 @@ If Nav2 rejects or aborts the goal, never answers it, navigation times out,
 or `stop` cancels it, `move_to` comes back as an error (`isError`) naming
 the reason and the robot's current position, not as a success.
 
+A `move_to` that succeeds on `ros2://` through Nav2 succeeds because Nav2's
+own goal checker said so, and that check can pass while the robot is stopped
+short of the goal. So the reply (and `execute_task`'s, for its last drive)
+adds `arrival`: the robot's map-frame pose read from tf right after Nav2's
+success, its `distance_m` from the goal and the `tolerance_m` (0.25 m) it is
+held to. When that pose is farther than the tolerance, or tf has no
+map-to-base transform to read, `arrival_note` says so; the move is still
+reported as done. Check `arrival_note` before acting on "arrived".
+
 **What CI checks.** On every push,
 [`tests/integration/test_gazebo_nav2_e2e.py`](../tests/integration/test_gazebo_nav2_e2e.py)
 starts `apyrobo mcp --robot ros2://burger` against a physics-simulated
