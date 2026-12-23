@@ -1859,6 +1859,11 @@ Each line links the docs that back it.
   simulated AGV, not hardware.
 
 ### Changed
+- A skill precondition with an unknown `check_type`, or a `sensor` precondition
+  with an unknown name, now refuses the skill and names the known values. Both
+  used to pass silently, so a typo like `"sensr"` or `"path_cler"` ran a guarded
+  skill unguarded. To fix a refused skill, correct the spelling in its
+  precondition (see [Check Types](docs/skill_authoring.md#check-types)).
 - The default models are `claude-sonnet-5-5` and `gpt-6-luna`. The old Claude
   default is switched off, so `--provider claude` could not plan; `gpt-4o` and
   `gpt-4o-mini` go on 14 January 2027. A model you set yourself is passed on
