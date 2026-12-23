@@ -572,6 +572,11 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- A mistyped option on `apyrobo mcp` (or on `apyrobo` itself) blamed its
+  value: `apyrobo mcp --max-sped 0.3` failed with "invalid choice: '0.3'
+  (choose from 'config', 'selftest', ...)". The error now names the option
+  and the closest real one: "unrecognized argument: --max-sped (did you mean
+  --max-speed?)". Exit code stays 2.
 - `examples/demo_full.py` ended with "Safety: No interventions needed ✓"
   right under the task its policy refused, which read as if the safety layer
   had done nothing. The line now says what it counts: "Safety interventions
