@@ -572,6 +572,12 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `move_to` on `ros2://` took Nav2's "succeeded" as arrival, but Nav2's goal
+  check can pass while the robot is stuck short of the goal, so an agent was
+  told it had arrived. After a Nav2 success the adapter now reads the robot's
+  map-frame pose from tf, and the `move_to` and `execute_task` replies carry it
+  as `arrival` with its distance from the goal; `arrival_note` says when it is
+  more than 0.25 m away or cannot be read. The move still counts as done.
 - The adapter concept page (`docs/concepts/adapter_pattern.md`) left
   `vda5050://`, `mujoco://` and `gazebo_native://` out of its Available
   adapters table, though the README leads with VDA 5050 AGVs. The table now
