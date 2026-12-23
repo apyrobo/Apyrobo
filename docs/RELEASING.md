@@ -138,3 +138,31 @@ keeps its old lines; they describe what shipped.
 `tests/test_releasing_after_release.py` fails if a file in `README.md`,
 `ROADMAP.md`, `llms.txt`, `docs/`, `demos/` or `packaging/` carries the git
 install form and is missing from this list.
+
+### Sentences that say the release is not out
+
+These pages also tell the reader that PyPI still has 4.0.0 or that a command
+is not in a PyPI release yet. Delete or reword each one in the same pass, or a
+newcomer reads "not on PyPI yet" after it is:
+
+- `README.md` under "### Try it in 60 seconds (no robot, no ROS)": the line under the one-liner
+- `README.md` under "### Install": the note that the last release (4.0.0) is older
+- `llms.txt` under "## MCP server (start here)": the not-in-a-PyPI-release line
+- `demos/drone_survey/README.md` under "# Demo: 10-Drone Coordinated Survey": the "To run on real hardware" paragraph
+- `demos/ts_interop/README.md` under "## Run it (mock robot, laptop, seconds)": "Execute mode is newer than the 4.0.0 release"
+- `docs/adapter_authoring.md` under "## Step 1 — Scaffold (2 minutes)": why the first line installs from GitHub
+- `docs/adapter_authoring.md` under "## Step 4 — Verify like CI will (2 minutes)": the scaffold CI step that fails until a newer release
+- `docs/conformance.md` under "## Quick start": why the install lines use GitHub
+- `docs/conformance_results.md` under "## Reproduce any row": why the line installs from GitHub
+- `docs/first-real-robot.md` under "## 3. Check it on `mock://`": the PyPI release (4.0.0) note
+- `docs/mcp.md` under "## Try it in a minute": the Availability note
+- `docs/mcp.md` under "### Let apyrobo print the snippet": "until `apyrobo mcp` is in a PyPI release"
+- `docs/quickstart_5min.md` under "## What's Next": the MCP row's not-in-PyPI note
+- `docs/skill_packaging.md` under "## 5. Testing": the last PyPI release (4.0.0) paragraph
+
+The tests that check this wording name 4.0.0 too
+(`git grep -l "4\.0\.0" tests/`); update them with the pages. The scaffold
+from `apyrobo init --adapter` needs no change: its `apyrobo>=` floor is the
+version that wrote it. `tests/test_releasing_after_release.py` also fails if
+one of these sentences appears in a page or under a heading missing from this
+list.

@@ -66,3 +66,74 @@ def test_step6_says_how_to_build_the_claude_desktop_bundle():
     assert '"apyrobo>=4.2"' in step
     assert "npx @anthropic-ai/mcpb pack packaging/mcpb" in step
     assert "GitHub Release" in step
+
+
+# Sentences that tell the reader the release is not out yet. Spaces match any
+# run of whitespace (and a blockquote's ">"), so a sentence wrapped over two
+# lines still counts.
+_CAVEATS = [
+    r"(?:last|latest) (?:PyPI )?release \(4\.0\.0\)",
+    r"PyPI release \(4\.0\.0\)",
+    r"that release \(4\.0\.0\)",
+    r"newer than the (?:latest PyPI release|4\.0\.0 release)",
+    r"not in (?:a )?PyPI",
+    r"[Uu]ntil (?:a newer|the next) release",
+    r"is in a PyPI release",
+    r"gives 4\.0\.0",
+    r"PyPI 4\.0\.0 has no",
+]
+CAVEAT = re.compile("|".join(p.replace(" ", r"[\s>]+") for p in _CAVEATS))
+CAVEAT_HEADING = "### Sentences that say the release is not out"
+
+
+def _caveat_list() -> set[tuple[str, str]]:
+    step = _step6()
+    assert CAVEAT_HEADING in step, "docs/RELEASING.md step 6 has no caveat list"
+    section = step.split(CAVEAT_HEADING, 1)[1]
+    return set(re.findall(r'^- `([^`]+)` under "(.+?)":', section, flags=re.M))
+
+
+def _heading_above(text: str, offset: int) -> str:
+    heading, fenced = "", False
+    for line in text[:offset].splitlines():
+        if line.startswith("```"):
+            fenced = not fenced
+        elif line.startswith("#") and not fenced:
+            heading = line.strip()
+    return heading
+
+
+def _caveats_in_repo() -> set[tuple[str, str]]:
+    pages = [ROOT / "README.md", ROOT / "ROADMAP.md", ROOT / "llms.txt"]
+    pages += (ROOT / "docs").rglob("*.md")
+    pages += (ROOT / "demos").rglob("*.md")
+    pages += (ROOT / "packaging").rglob("*.md")
+    found = set()
+    for page in pages:
+        if page == RELEASING or not page.is_file():
+            continue
+        text = page.read_text(encoding="utf-8")
+        for match in CAVEAT.finditer(text):
+            found.add((page.relative_to(ROOT).as_posix(), _heading_above(text, match.start())))
+    return found
+
+
+def test_every_not_released_sentence_is_on_the_caveat_list():
+    missing = sorted(_caveats_in_repo() - _caveat_list())
+    assert not missing, f"add to docs/RELEASING.md step 6 caveat list: {missing}"
+
+
+def test_every_caveat_list_entry_points_at_a_real_heading():
+    stale = []
+    for page, heading in sorted(_caveat_list()):
+        path = ROOT / page
+        lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+        if heading not in (line.strip() for line in lines):
+            stale.append((page, heading))
+    assert not stale, f"caveat list names a page or heading that is gone: {stale}"
+
+
+def test_caveat_pattern_catches_a_wrapped_sentence():
+    text = "> **Availability:** newer than the latest PyPI\n> release (4.0.0)."
+    assert CAVEAT.search(text)
+    assert not CAVEAT.search("whose `4.0.0` release delivered the v4-v7 milestones")
