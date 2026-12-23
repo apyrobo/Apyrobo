@@ -572,6 +572,9 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `docs/gz_sim_port.md` pointed at `ros2_bridge.py` by line number (108 and
+  323); both had drifted to unrelated code. It now names the function and
+  the publisher instead.
 - `docs/concepts/nl_safety_policies.md` said natural-language safety policies
   "integrate naturally with dispatch". `TaskBus.dispatch()` does not read the
   policy store; the page now says so and links the example that checks a
