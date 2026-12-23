@@ -8,6 +8,7 @@ from 'config', ...)", which points at the wrong word.
 
 from __future__ import annotations
 
+import re
 import sys
 
 import pytest
@@ -44,7 +45,8 @@ def test_unknown_sub_command_still_lists_the_choices(monkeypatch, capsys):
     code, err = _run(monkeypatch, capsys, ["mcp", "nope"])
     assert code == 2
     assert "invalid choice: 'nope'" in err
-    assert "'selftest'" in err
+    # Python 3.12.8+ and 3.13.1+ print the choices without quotes.
+    assert re.search(r"choose from .*\bselftest\b", err)
 
 
 def test_top_level_mistyped_option_is_named(monkeypatch, capsys):
