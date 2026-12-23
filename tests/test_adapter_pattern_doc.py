@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+import subprocess
+import sys
 from pathlib import Path
 from unittest import mock
 
@@ -54,3 +56,44 @@ def test_every_scheme_the_doc_names_is_registered():
     assert {"mock", "ros2", "unitree", "isaac_sim", "gazebo"} <= schemes
     missing = sorted(s for s in schemes if s not in _ADAPTER_REGISTRY)
     assert missing == []
+
+
+def _table_rows() -> list[list[str]]:
+    text = DOC.read_text(encoding="utf-8")
+    section = text.split("## Available adapters", 1)[1].split("\n## ", 1)[0]
+    rows = [line for line in section.splitlines() if line.startswith("| `")]
+    return [[cell.strip() for cell in row.strip("|").split("|")] for row in rows]
+
+
+def _shipped_schemes() -> set[str]:
+    # A fresh interpreter, so schemes other tests register at import
+    # (locktest, zenith, ...) never leak in and the result is order-free.
+    code = (
+        "import apyrobo, apyrobo.core.isaac_adapter, apyrobo.core.unitree_adapter\n"
+        "from apyrobo.core.adapters import _ADAPTER_REGISTRY\n"
+        "print(' '.join(sorted(_ADAPTER_REGISTRY)))"
+    )
+    out = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    ).stdout
+    return set(out.split())
+
+
+def test_the_adapter_table_lists_every_registered_scheme():
+    listed = {re.match(r"`([a-z_0-9]+)://", row[0]).group(1) for row in _table_rows()}
+    shipped = _shipped_schemes()
+    assert "mock" in shipped
+    assert sorted(shipped - listed) == []
+
+
+def test_the_adapter_table_names_each_class_where_it_lives():
+    import importlib
+
+    for row in _table_rows():
+        scheme = re.match(r"`([a-z_0-9]+)://", row[0]).group(1)
+        named = re.match(r"`(\w+)` \(`([\w.]+)`\)", row[1])
+        if not named:
+            continue
+        cls_name, module = named.groups()
+        cls = getattr(importlib.import_module(module), cls_name)
+        assert _ADAPTER_REGISTRY[scheme] is cls, (scheme, cls_name, module)
