@@ -103,9 +103,11 @@
 
 | Module | Purpose | Key Classes |
 |--------|---------|-------------|
+| `mcp_server.py` | `apyrobo mcp`: MCP server that wraps one robot in a `SafetyEnforcer` and offers it to any MCP client ([guide](mcp.md)) | `MCPServer`, `RobotToolbox`, `build_server()` |
 | `core/` | Capability abstraction, robot discovery | `Robot`, `CapabilityAdapter`, `RobotCapability` |
 | `skills/` | Skill graph engine, agent integration | `Skill`, `SkillGraph`, `SkillExecutor`, `Agent` |
 | `safety/` | Hard safety constraints | `SafetyEnforcer`, `SafetyPolicy`, `SpeedProfile` |
+| `coordination/` | Task bus that routes tasks to agents by capability; plans, does not move robots ([concept](concepts/multi_agent_coordination.md)) | `TaskBus`, `MultiAgentCoordinator` |
 | `swarm/` | Multi-robot coordination | `SwarmBus`, `SwarmCoordinator`, `SwarmSafety` |
 | `sensors/` | Sensor fusion, world state | `SensorPipeline`, `WorldState` |
 | `inference/` | LLM routing, circuit breakers | `InferenceRouter`, `TokenBudget`, `PlanCache` |
