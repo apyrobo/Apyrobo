@@ -1034,6 +1034,25 @@ class RobotToolbox:
             fields["speed_note"] = " ".join(notes)
         return fields
 
+    def arrival_fields(self, moves_before: int) -> dict[str, Any]:
+        """``arrival`` for a reply after a ros2:// drive that Nav2 called a success.
+
+        Nav2's "succeeded" is its goal checker's verdict; ``arrival`` adds the
+        map-frame pose read right after it and its distance from the goal, and
+        ``arrival_note`` says when that pose is beyond the goal tolerance or
+        could not be read. Empty when no drive ran or the adapter has no check.
+        """
+        moves = getattr(self.enforcer, "moves_sent", 0)
+        if not (isinstance(moves, int) and moves > moves_before):
+            return {}
+        arrival = getattr(getattr(self.robot, "_adapter", None), "last_arrival", None)
+        if not isinstance(arrival, dict):
+            return {}
+        fields: dict[str, Any] = {"arrival": {k: v for k, v in arrival.items() if k != "note"}}
+        if arrival.get("note"):
+            fields["arrival_note"] = arrival["note"]
+        return fields
+
     def _drove_unchecked(self, moves_before: int) -> bool:
         """True when a move ran since *moves_before* with a limit Nav2 got unchecked."""
         moves = getattr(self.enforcer, "moves_sent", 0)
@@ -1156,6 +1175,7 @@ class RobotToolbox:
             "safety_interventions": interventions,
         }
         result.update(self.speed_notes(moves_before))
+        result.update(self.arrival_fields(moves_before))
         return result
 
     def rotate_available(self) -> bool:
@@ -1668,6 +1688,7 @@ class RobotToolbox:
             "safety_interventions": self.enforcer.interventions[i_before:],
         }
         outcome.update(self.speed_notes(moves_before))
+        outcome.update(self.arrival_fields(moves_before))
         if status != "completed":
             reason = getattr(result, "error", None) or "execution failed"
             structured = None

@@ -542,6 +542,10 @@ if _HAS_ROS2:
             self._has_nav2 = False
             self._position_frame = "odom"
             self._map_frame_logged: bool | None = None
+            # The odometry's child frame, which the map lookups ask for.
+            self._base_frame = "base_link"
+            # Where the robot is after the last Nav2 success (see last_arrival).
+            self._arrival: dict[str, Any] | None = None
             self._tf_buffer: Any = None
             self._tf_listener: Any = None
             self._map_tf_wait_sec = float(kwargs.get("map_tf_wait_sec", self.MAP_TF_WAIT_SEC))
@@ -702,6 +706,7 @@ if _HAS_ROS2:
             base_frame = msg.child_frame_id
             if not isinstance(base_frame, str) or not base_frame:
                 base_frame = "base_link"
+            self._base_frame = base_frame
             try:
                 tf = self._tf_buffer.lookup_transform("map", base_frame, _RosTime())
                 tf_time = self._stamp_sec(tf.header.stamp)
@@ -941,13 +946,64 @@ if _HAS_ROS2:
                 raise RuntimeError("Robot is E_STOPPED; call reset_estop() before moving")
             check_move_speed(speed)
             self._state_machine = RobotState.NAVIGATING
+            self._arrival = None
             if self._has_nav2:
                 self._move_nav2(x, y, speed)
+                if self._nav_state == NavState.SUCCEEDED:
+                    self._arrival = self._arrival_check(x, y)
             else:
                 self._move_cmd_vel(x, y, speed)
             if self._state_machine != RobotState.E_STOPPED:
                 self._state_machine = RobotState.IDLE
             self._raise_if_goal_not_reached(x, y)
+
+        @property
+        def last_arrival(self) -> dict[str, Any] | None:
+            """Where the robot stood when Nav2 last reported a goal SUCCEEDED.
+
+            Nav2's success is its own goal checker's verdict, which can pass
+            while the robot is short of the goal. This is the map-frame pose
+            read from tf right after that success: ``position``, its
+            ``distance_m`` from the goal and a ``note`` when it is farther
+            than GOAL_TOLERANCE_M or cannot be read. None after a move that
+            did not go through Nav2 or did not succeed.
+            """
+            return self._arrival
+
+        def _arrival_check(self, x: float, y: float) -> dict[str, Any]:
+            """Read the latest map-frame pose and compare it with the goal."""
+            check: dict[str, Any] = {
+                "goal": {"x": x, "y": y},
+                "position": None,
+                "distance_m": None,
+                "tolerance_m": self.GOAL_TOLERANCE_M,
+                "frame": "map",
+            }
+            pos = None
+            if self._tf_buffer is not None:
+                try:
+                    tf = self._tf_buffer.lookup_transform("map", self._base_frame, _RosTime())
+                    t = tf.transform.translation
+                    pos = (float(t.x), float(t.y))
+                except Exception as e:  # tf2's lookup errors
+                    logger.debug("No map-frame pose after Nav2 success: %s", e)
+            if pos is None or not all(math.isfinite(v) for v in pos):
+                check["note"] = (
+                    "Nav2 reported the goal reached, but no map-frame pose could be "
+                    "read to confirm where the robot stopped."
+                )
+                return check
+            dist = math.hypot(pos[0] - x, pos[1] - y)
+            check["position"] = {"x": pos[0], "y": pos[1]}
+            check["distance_m"] = round(dist, 3)
+            if dist > self.GOAL_TOLERANCE_M:
+                check["note"] = (
+                    f"Nav2 reported the goal reached, but the robot's map-frame pose "
+                    f"({pos[0]:.2f}, {pos[1]:.2f}) is {dist:.2f} m from it, more than "
+                    f"{self.GOAL_TOLERANCE_M:.2f} m: it may have stopped short."
+                )
+                logger.warning(check["note"])
+            return check
 
         _GOAL_NOT_REACHED = {
             NavState.FAILED: "was rejected or aborted by Nav2",
