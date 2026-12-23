@@ -572,6 +572,11 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `docs/adapter_authoring.md` said the workflow `apyrobo init --adapter`
+  generates "runs exactly this" (the local pytest and conformance commands).
+  It installs apyrobo from PyPI, where the release it needs is not out yet,
+  so on a fresh runner it stops at the install step. Step 4 now lists the
+  workflow's real steps and the GitHub install line to add until then.
 - `docs/gz_sim_port.md` pointed at `ros2_bridge.py` by line number (108 and
   323); both had drifted to unrelated code. It now names the function and
   the publisher instead.
