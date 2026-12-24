@@ -620,6 +620,11 @@ Each line links the docs that back it.
   with exit 1 and a one-line message, before anything runs. The first used to
   crash with a Python traceback; the second ran nothing, printed
   "Passed: 0/0" and exited 0.
+- The `navigate_to` and `rotate` skills refuse a `speed` that is a bool, not
+  a number, NaN or infinite, with an error naming the skill and `speed`,
+  before the robot moves. `speed: true` used to drive at 1.0 and a word like
+  `"fast"` raised a bare `float()` error. A missing or null speed still means
+  the adapter's default; numbers behave as before.
 - `apyrobo mcp`: `move_to(place="dock 3", x=null, y=null)`, which models
   send when they fill every field of the tool schema, was refused with
   "Send either place or x and y, not both". A null x or y now counts as
