@@ -210,7 +210,10 @@ stop = _register_builtin(Skill(
 pick_object = _register_builtin(Skill(
     skill_id="pick_object",
     name="Pick Object",
-    description="Pick up an object at or near the robot's current position",
+    description=(
+        "Close the gripper on whatever is in it; object_id is a label kept "
+        "in the log, not used to find or check the object"
+    ),
     required_capability=CapabilityType.PICK,
     preconditions=[
         Condition(name="object_detected", description="An object is within grasp range"),
@@ -226,7 +229,10 @@ pick_object = _register_builtin(Skill(
 place_object = _register_builtin(Skill(
     skill_id="place_object",
     name="Place Object",
-    description="Place the held object at the current position",
+    description=(
+        "Open the gripper at the current position, releasing whatever it "
+        "holds; object_id, if sent, is only kept in the log"
+    ),
     required_capability=CapabilityType.PLACE,
     preconditions=[
         Condition(name="object_held", description="Robot is holding an object"),

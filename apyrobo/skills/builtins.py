@@ -116,15 +116,24 @@ def _stop(robot: Any, params: dict[str, Any]) -> bool:
 
 @skill_handler("pick_object")
 def _pick_object(robot: Any, params: dict[str, Any]) -> bool:
+    # object_id is a label for the log only: nothing here finds or checks the
+    # object, so the gripper closes on whatever is in it.
     result = robot.gripper_close()
-    logger.info("pick_object → gripper_close=%s", result)
+    logger.info(
+        "pick_object object_id=%r → gripper_close=%s",
+        params.get("object_id"), result,
+    )
     return result
 
 
 @skill_handler("place_object")
 def _place_object(robot: Any, params: dict[str, Any]) -> bool:
+    # Opens the gripper where the robot is; object_id, if sent, is only logged.
     result = robot.gripper_open()
-    logger.info("place_object → gripper_open=%s", result)
+    logger.info(
+        "place_object object_id=%r → gripper_open=%s",
+        params.get("object_id"), result,
+    )
     return result
 
 

@@ -89,7 +89,7 @@ _BUILTIN_MANIFESTS: list[SkillManifest] = [
     SkillManifest(
         name="pick_object",
         version="1.0.0",
-        description="Close gripper to pick up an object.",
+        description="Close the gripper on whatever is in it; object_id is a log label only.",
         parameters={"type": "object", "properties": {}},
         requirements=["gripper"],
         ros_topics=["/gripper/command"],
@@ -97,7 +97,7 @@ _BUILTIN_MANIFESTS: list[SkillManifest] = [
     SkillManifest(
         name="place_object",
         version="1.0.0",
-        description="Open gripper to place an object.",
+        description="Open the gripper where the robot is; object_id is a log label only.",
         parameters={"type": "object", "properties": {}},
         requirements=["gripper"],
         ros_topics=["/gripper/command"],
