@@ -2295,6 +2295,13 @@ def cmd_policy(args: argparse.Namespace) -> None:
         if sub == "add":
             description: str = getattr(args, "description", "")
             severity: str = getattr(args, "severity", "hard")
+            if not (description or "").strip():
+                print(
+                    "Error: the policy description is empty; write the rule in "
+                    "words, e.g. apyrobo policy add \"never exceed 0.5 m/s\".",
+                    file=sys.stderr,
+                )
+                sys.exit(2)
             parser = NLPolicyParser(severity=severity)
             policy = parser.parse(description)
             store.add(policy)
