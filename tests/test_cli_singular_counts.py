@@ -82,7 +82,7 @@ def _robot(cap_names: tuple[str, ...]) -> MagicMock:
     robot.get_health.return_value = {"battery_pct": 100.0}
     caps = MagicMock()
     caps.capabilities = [MagicMock() for _ in cap_names]
-    for cap, name in zip(caps.capabilities, cap_names):
+    for cap, name in zip(caps.capabilities, cap_names, strict=True):
         cap.name = name
     robot.capabilities.return_value = caps
     return robot
