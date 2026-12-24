@@ -15,6 +15,7 @@ so it can be tried on a laptop with no ROS install.
 from __future__ import annotations
 
 import contextlib
+import difflib
 import errno
 import hashlib
 import hmac
@@ -764,6 +765,17 @@ class RobotToolbox:
 
     def has_tool(self, name: str) -> bool:
         return name in self._tools
+
+    def unknown_tool_text(self, name: Any) -> str:
+        """The error for a tools/call whose name is missing or not a tool here."""
+        tools = ", ".join(sorted(self._tools))
+        if name is None or (isinstance(name, str) and not name.strip()):
+            return f"Missing tool name: tools/call needs params.name, one of: {tools}"
+        if not isinstance(name, str):
+            return f"Tool name must be a string, got {name!r}; one of: {tools}"
+        close = difflib.get_close_matches(name, list(self._tools), n=1)
+        hint = f" (did you mean {close[0]!r}?)" if close else ""
+        return f"Unknown tool: {name!r}{hint}; this server has: {tools}"
 
     def check_arguments(self, name: str, arguments: dict[str, Any]) -> None:
         """Refuse argument names a motion tool's schema does not list.
@@ -2308,7 +2320,7 @@ class MCPServer:
         name = params.get("name")
         arguments = params.get("arguments") or {}
         if not isinstance(name, str) or not self.toolbox.has_tool(name):
-            return _error(msg_id, INVALID_PARAMS, f"Unknown tool: {name!r}")
+            return _error(msg_id, INVALID_PARAMS, self.toolbox.unknown_tool_text(name))
         if not isinstance(arguments, dict):
             return _error(msg_id, INVALID_PARAMS, "arguments must be an object")
         moves = name in MOTION_TOOLS
