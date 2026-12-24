@@ -207,3 +207,23 @@ def test_pinned_apyrobo_knows_named_places():
         pytest.skip(f"pinned commit {sha[:7]} is not in this clone")
     assert '"places"' in shown.stdout
     assert 'schema["properties"]["place"]' in shown.stdout
+
+
+def test_pinned_apyrobo_reports_arrival_and_names_tools():
+    """The pinned commit returns arrival/arrival_note on ros2:// and hints at a wrong tool name."""
+    import subprocess
+
+    text = (BUNDLE / "pyproject.toml").read_text(encoding="utf-8")
+    sha = re.search(r"Apyrobo@([0-9a-f]{40})", text).group(1)
+    repo = BUNDLE.parent.parent
+    try:
+        shown = subprocess.run(
+            ["git", "show", f"{sha}:apyrobo/mcp_server.py"],
+            cwd=repo, capture_output=True, text=True, timeout=30,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        pytest.skip("git is not available")
+    if shown.returncode != 0:
+        pytest.skip(f"pinned commit {sha[:7]} is not in this clone")
+    assert 'fields["arrival_note"]' in shown.stdout
+    assert "this server has:" in shown.stdout

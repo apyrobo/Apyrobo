@@ -140,3 +140,15 @@ def test_it_tells_agents_plan_task_estimates_how_long_a_plan_takes():
     docs = (ROOT / "docs" / "mcp.md").read_text(encoding="utf-8")
     assert "\n## What the agent can learn about the robot\n" in docs
     assert "`duration_estimate`" in docs
+
+
+def test_it_says_ros2_arrival_is_checked_with_arrival_note():
+    text = _section("## MCP server")
+    assert "`arrival`" in text
+    assert "`arrival_note`" in text
+    assert "0.25 m" in text
+
+
+def test_it_says_null_coordinates_next_to_a_place_count_as_not_sent():
+    text = _section("## MCP server")
+    assert "null `x` or `y` counts as not sent" in text
