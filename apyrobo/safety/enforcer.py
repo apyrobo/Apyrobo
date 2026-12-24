@@ -986,7 +986,7 @@ class SafetyEnforcer:
                 logger.error(
                     "SAFETY: Command REJECTED — position (%.2f, %.2f) is inside "
                     "collision zone %s (policy: %s)",
-                    x, y, zone, self._policy.name,
+                    x, y, describe_area(zone), self._policy.name,
                 )
                 raise SafetyViolation(
                     f"Position ({x:g}, {y:g}) is inside collision zone "
@@ -1984,7 +1984,7 @@ class SafetyEnforcer:
         self._own_policy()
         self._policy.collision_zones.append(zone)
         self._record_audit("zone_added", zone)
-        logger.info("SAFETY: Added collision zone: %s", zone)
+        logger.info("SAFETY: Added collision zone: %s", describe_area(zone))
 
     def remove_collision_zone(self, index: int) -> dict[str, float] | None:
         """Remove a collision zone by index."""
