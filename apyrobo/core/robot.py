@@ -21,6 +21,7 @@ from apyrobo.core.adapters import (
     CapabilityAdapter,
     check_move_speed,
     check_move_target,
+    check_rotate_command,
     get_adapter,
 )
 from apyrobo.core.schemas import AdapterState, RobotCapability
@@ -106,7 +107,12 @@ class Robot:
         self._adapter.stop()
 
     def rotate(self, angle_rad: float, speed: float | None = None) -> None:
-        """Rotate the robot in place by *angle_rad* radians."""
+        """Rotate the robot in place by *angle_rad* radians.
+
+        A NaN, infinite or non-number *angle_rad* or *speed* raises
+        ValueError before the adapter is called, whichever adapter it is.
+        """
+        check_rotate_command(angle_rad, speed)
         self._adapter.rotate(angle_rad=angle_rad, speed=speed)
 
     def cancel(self) -> None:

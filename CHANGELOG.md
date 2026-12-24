@@ -580,6 +580,11 @@ Each line links the docs that back it.
   a number with a `ValueError` naming the axis, before any adapter is called.
   It used to pass the value through: `mock://` then reported its position as
   `(nan, 0.0)`, and `ros2://` built a Nav2 goal from it.
+- `Robot.rotate` refuses an `angle_rad` that is NaN, infinite, `None`, a bool
+  or not a number, and a `speed` that is NaN, infinite, a bool or not a
+  number (`None` still means the adapter's default), with a `ValueError`
+  naming the argument, before any adapter is called. It used to pass them
+  through: `mock://` then reported its heading as `nan`.
 - `apyrobo mcp`: `move_to(place="dock 3", x=null, y=null)`, which models
   send when they fill every field of the tool schema, was refused with
   "Send either place or x and y, not both". A null x or y now counts as
