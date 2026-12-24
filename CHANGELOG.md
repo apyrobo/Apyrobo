@@ -615,6 +615,11 @@ Each line links the docs that back it.
   parameter, before the robot moves. `full_rotations: 0` used to report a
   finished scan without turning, 2.7 became 2, and `dock_x: true` became 1.0.
   A missing value keeps its default, so valid calls behave as before.
+- `apyrobo test-skill` refuses `--params` that is valid JSON but not an
+  object (`[1, 2]`, `"x"`, `3`, `true`, `null`) and a `--repeat` below 1,
+  with exit 1 and a one-line message, before anything runs. The first used to
+  crash with a Python traceback; the second ran nothing, printed
+  "Passed: 0/0" and exited 0.
 - `apyrobo mcp`: `move_to(place="dock 3", x=null, y=null)`, which models
   send when they fill every field of the tool schema, was refused with
   "Send either place or x and y, not both". A null x or y now counts as
