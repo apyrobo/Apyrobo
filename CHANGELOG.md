@@ -572,6 +572,10 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo discover` and `apyrobo connect` accept `--robot URI`, like
+  `execute`, `plan`, `test-skill` and `mcp`; `apyrobo connect --robot mock://a`
+  used to fail with "unrecognized arguments: --robot". The positional URI
+  still works; giving two different URIs is refused.
 - `Robot.move` refuses a target that is NaN, infinite, `None`, a bool or not
   a number with a `ValueError` naming the axis, before any adapter is called.
   It used to pass the value through: `mock://` then reported its position as
