@@ -1021,6 +1021,14 @@ held to. When that pose is farther than the tolerance, or tf has no
 map-to-base transform to read, `arrival_note` says so; the move is still
 reported as done. Check `arrival_note` before acting on "arrived".
 
+The 0.25 m is Nav2's default `xy_goal_tolerance` for its SimpleGoalChecker
+([parameters](https://docs.nav2.org/jazzy/configuration_and_development/configuration_guide/core_servers/controller_server/controller_server_plugins/simple_goal_checker/));
+APYROBO does not read the value your robot is tuned to. On a robot tuned
+looser (say 0.5 m), a stop between 0.25 m and its own tolerance counts as
+arrived for Nav2 but still gets an `arrival_note`. On a robot tuned tighter,
+a stop short of its own tolerance but within 0.25 m gets no note. `arrival`
+checks position only, not heading.
+
 **What CI checks.** On every push,
 [`tests/integration/test_gazebo_nav2_e2e.py`](../tests/integration/test_gazebo_nav2_e2e.py)
 starts `apyrobo mcp --robot ros2://burger` against a physics-simulated

@@ -659,6 +659,10 @@ Each line links the docs that back it.
   map-frame pose from tf, and the `move_to` and `execute_task` replies carry it
   as `arrival` with its distance from the goal; `arrival_note` says when it is
   more than 0.25 m away or cannot be read. The move still counts as done.
+- `docs/mcp.md` did not say where the 0.25 m arrival tolerance comes from. It
+  now says it is Nav2's default `xy_goal_tolerance` for the SimpleGoalChecker,
+  that APYROBO does not read the robot's own tuning (a looser or tighter robot
+  sees the note differently), and that arrival checks position, not heading.
 - The adapter concept page (`docs/concepts/adapter_pattern.md`) left
   `vda5050://`, `mujoco://` and `gazebo_native://` out of its Available
   adapters table, though the README leads with VDA 5050 AGVs. The table now
