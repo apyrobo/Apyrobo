@@ -31,6 +31,7 @@ try it on a laptop without ROS.
 | Fix a problem | [Troubleshooting](#troubleshooting) |
 | Know what it does not guarantee | [What this does and doesn't guarantee](#what-this-does-and-doesnt-guarantee) |
 | Run mcp-ros2 beside it | [If you also run mcp-ros2](#if-you-also-run-mcp-ros2) |
+| Run ROS-MCP Server beside it | [If you also run ROS-MCP Server](#if-you-also-run-ros-mcp-server) |
 
 ## Why the limits live outside the model
 
@@ -1443,6 +1444,28 @@ mcp-ros2 also has `--confirm`, which asks the user before each call that
 starts or changes something; that is a human check, not a speed or zone
 limit. Neither option stops a process that has a shell, so the next section
 still applies.
+
+### If you also run ROS-MCP Server
+
+[ROS-MCP Server](https://github.com/robotmcp/ros-mcp-server) (`ros-mcp`
+3.1.2; its README and installation guide read on its main branch, 24 December
+2026) connects an agent to a ROS 1 or ROS 2 robot through rosbridge. Its
+README says the agent can "publish & subscribe to topics, call services &
+actions, set parameters, read sensor data, and monitor robot state in real
+time". Its installation guide adds it to Claude Code with
+`claude mcp add ros-mcp -- uvx ros-mcp --transport=stdio`.
+
+Neither page documents a way to start it without its publish, service or
+action tools, nor a speed or topic limit; its README lists permissions among
+the features it would welcome as contributions. So whatever the agent sends
+through it, such as a velocity command on the base's `/cmd_vel` or a Nav2
+goal, reaches the robot without passing the limits of `apyrobo mcp`.
+
+On a mobile base, give the agent one of the two for motion, not both. If you
+want the speed limits and no-go zones to hold, connect the client to
+`apyrobo mcp` only. If the agent needs ROS-MCP Server's full ROS access, know
+that its moves are not checked by `apyrobo mcp`. Either way, an agent with a
+shell can still reach the robot, so the next section applies.
 
 ### If your agent also has a shell
 
