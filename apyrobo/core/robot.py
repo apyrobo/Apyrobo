@@ -17,7 +17,12 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from apyrobo.core.adapters import CapabilityAdapter, check_move_speed, get_adapter
+from apyrobo.core.adapters import (
+    CapabilityAdapter,
+    check_move_speed,
+    check_move_target,
+    get_adapter,
+)
 from apyrobo.core.schemas import AdapterState, RobotCapability
 
 logger = logging.getLogger(__name__)
@@ -89,8 +94,10 @@ class Robot:
 
         *speed* None means the adapter's default. Zero, negative, NaN,
         infinite and non-number speeds raise ValueError before the adapter
-        is called, whichever adapter it is.
+        is called, whichever adapter it is. So do a NaN, infinite or
+        non-number *x* or *y*.
         """
+        check_move_target(x, y)
         check_move_speed(speed)
         self._adapter.move(x=x, y=y, speed=speed)
 
