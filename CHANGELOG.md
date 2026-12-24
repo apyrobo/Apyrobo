@@ -1976,6 +1976,10 @@ Each line links the docs that back it.
   `policy` raise an error naming the missing parameter instead of returning
   `False`. Code that checked for `False` should catch the error, or pass the
   parameter.
+- The built-in `pick_object` and `place_object` skills are described as what
+  they do: close or open the gripper. `object_id` is a label written to the
+  log, not used to find or check the object, so a pick with no `object_id`
+  still closes the gripper. Behaviour is unchanged.
 - `Robot.move`, `Robot.rotate` and the built-in `navigate_to`, `rotate`,
   `scan_area` and `dock_to_charger` skills refuse a target, angle, speed or
   coordinate that is NaN, infinite, a bool or not a number, and `scan_area`

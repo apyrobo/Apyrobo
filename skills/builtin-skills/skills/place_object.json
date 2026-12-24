@@ -1,7 +1,7 @@
 {
   "skill_id": "place_object",
   "name": "Place Object",
-  "description": "Place the held object at the current position",
+  "description": "Open the gripper at the current position, releasing whatever it holds; object_id, if sent, is only kept in the log",
   "required_capability": "place",
   "preconditions": [
     {"name": "object_held", "description": "Robot is holding an object", "check_type": "state"}
