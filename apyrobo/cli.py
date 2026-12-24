@@ -83,6 +83,11 @@ _PROVIDER_TABLE = f"""\
 """
 
 
+def _count(n: int, word: str) -> str:
+    """``1 skill``, ``2 skills``, ``0 failures``: a count with its noun."""
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
+
 def _resolve_provider(provider: str, model: str | None = None) -> tuple[str, str | None]:
     """Expand friendly aliases to (provider, model). Returns (provider, model)."""
     alias = _PROVIDER_ALIASES.get(provider.lower())
@@ -280,7 +285,7 @@ def cmd_plan(args: argparse.Namespace) -> None:
     if reason is not None:
         print(reason)
         sys.exit(1)
-    print(f"Plan: {len(graph)} skills")
+    print(f"Plan: {_count(len(graph), 'skill')}")
     print()
 
     order = graph.get_execution_order()
@@ -609,7 +614,7 @@ def cmd_pkg_list(args: argparse.Namespace) -> None:
         version = pkg_info.get("version", "?")
         desc = pkg_info.get("description", "")
         skills = pkg_info.get("skills", [])
-        print(f"  {name}@{version}  ({len(skills)} skills)")
+        print(f"  {name}@{version}  ({_count(len(skills), 'skill')})")
         if desc:
             print(f"    {desc}")
         if args.verbose_list:
@@ -835,7 +840,7 @@ def cmd_connect(args: argparse.Namespace) -> None:
             display += f", +{count - 3} more"
         checks.append({"name": "capabilities", "status": "pass", "value": names})
         if not as_json:
-            print(f"{_icon('pass')} {'Capabilities':<14} {display}  ({count} skills)")
+            print(f"{_icon('pass')} {'Capabilities':<14} {display}  ({_count(count, 'skill')})")
     except Exception as exc:
         checks.append({"name": "capabilities", "status": "fail", "value": None, "error": str(exc)})
         if not as_json:
@@ -889,7 +894,8 @@ def cmd_connect(args: argparse.Namespace) -> None:
             "summary": {"passed": passed, "warnings": warnings, "failures": failures},
         }, indent=2))
     else:
-        print(f"{passed} checks passed · {warnings} warnings · {failures} failures")
+        print(f"{_count(passed, 'check')} passed · {_count(warnings, 'warning')} · "
+              f"{_count(failures, 'failure')}")
 
     if failures > 0:
         sys.exit(1)
@@ -1129,7 +1135,7 @@ def cmd_doctor(args: argparse.Namespace) -> None:
     failures = sum(1 for r in results if r.status == "fail")
 
     print(_RULE)
-    print(f"{passed} passed · {warnings} warnings · {failures} failures")
+    print(f"{passed} passed · {_count(warnings, 'warning')} · {_count(failures, 'failure')}")
 
     if failures > 0:
         sys.exit(1)
