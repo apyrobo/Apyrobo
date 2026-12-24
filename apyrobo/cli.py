@@ -3420,6 +3420,28 @@ class _ArgumentParser(argparse.ArgumentParser):
         super().error(message)
 
 
+def _add_robot_alias(p: argparse.ArgumentParser) -> None:
+    """Let a command that takes the robot URI as a positional also take --robot.
+
+    discover and connect read the URI as a positional while execute, plan,
+    test-skill and mcp take ``--robot URI``, so ``apyrobo connect --robot
+    mock://a`` failed with "unrecognized arguments: --robot".
+    """
+    p.add_argument("--robot", dest="robot_flag", default=None, metavar="URI",
+                   help="Same as the URI argument, for consistency with the other commands")
+
+
+def _resolve_robot_alias(p: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """Fill ``args.uri`` from --robot, or exit 2 if neither or two different URIs are given."""
+    flag = args.robot_flag
+    if args.uri is None and flag is None:
+        p.error("the following arguments are required: uri (or --robot URI)")
+    if args.uri is not None and flag is not None and args.uri != flag:
+        p.error(f"give the robot URI once: got {args.uri!r} and --robot {flag!r}")
+    if args.uri is None:
+        args.uri = flag
+
+
 class _ShortLogFormatter(logging.Formatter):
     """Format log records for people: ``apyrobo: warning: <message>``.
 
@@ -3464,7 +3486,8 @@ def main() -> None:
 
     # discover
     p_disc = sub.add_parser("discover", help="Discover a robot")
-    p_disc.add_argument("uri", help="Robot URI (e.g. mock://turtlebot4)")
+    p_disc.add_argument("uri", nargs="?", help="Robot URI (e.g. mock://turtlebot4)")
+    _add_robot_alias(p_disc)
 
     # plan
     p_plan = sub.add_parser("plan", help="Plan a task (no execution)")
@@ -3562,7 +3585,9 @@ def main() -> None:
 
     # connect — one-command connection test
     p_conn = sub.add_parser("connect", help="Test connection to a robot")
-    p_conn.add_argument("uri", help="Robot URI (e.g. ros2://turtlebot4, mock://test)")
+    p_conn.add_argument("uri", nargs="?",
+                        help="Robot URI (e.g. ros2://turtlebot4, mock://test)")
+    _add_robot_alias(p_conn)
     p_conn.add_argument("--verify", action="store_true",
                         help="Run full verification suite (position, battery, skills, latency, health)")
     p_conn.add_argument("--timeout", type=float, default=10.0, metavar="N",
@@ -4079,6 +4104,8 @@ def main() -> None:
                          help="Maximum conversation turns")
 
     args = parser.parse_args(_bind_rectangle_values(sys.argv[1:]))
+    if args.command in ("discover", "connect"):
+        _resolve_robot_alias(p_disc if args.command == "discover" else p_conn, args)
 
     if args.verbose:
         logging.basicConfig(level=logging.DEBUG)
