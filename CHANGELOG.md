@@ -609,6 +609,12 @@ Each line links the docs that back it.
   `policy` raise an error naming the missing parameter. They used to return a
   bare `False`, so `apyrobo test-skill` and the executor's failure reason only
   said "returned False". Calls with those parameters are unchanged.
+- `scan_area` refuses a `full_rotations` that is not a whole number of at
+  least 1, and `scan_area` and `dock_to_charger` refuse a `rotation_speed`,
+  `dock_x` or `dock_y` that is not a finite number, with an error naming the
+  parameter, before the robot moves. `full_rotations: 0` used to report a
+  finished scan without turning, 2.7 became 2, and `dock_x: true` became 1.0.
+  A missing value keeps its default, so valid calls behave as before.
 - `apyrobo mcp`: `move_to(place="dock 3", x=null, y=null)`, which models
   send when they fill every field of the tool schema, was refused with
   "Send either place or x and y, not both". A null x or y now counts as
