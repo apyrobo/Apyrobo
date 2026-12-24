@@ -600,6 +600,11 @@ Each line links the docs that back it.
   and exit code 2, and nothing is stored. It used to store a policy with no
   rule that every `apyrobo policy check` reported as not checked. Non-blank
   rules are unchanged.
+- The `waypoint_tour` and `patrol_route` skills refuse a route with no
+  waypoints, a waypoint without `x` or `y`, a coordinate that is not a finite
+  number, or `loops` below 1, with an error naming the waypoint, before the
+  robot moves. A waypoint written as `{"x": 3}` used to drive to (3, 0), and an
+  empty route reported success without moving. Valid routes drive as before.
 - `apyrobo mcp`: `move_to(place="dock 3", x=null, y=null)`, which models
   send when they fill every field of the tool schema, was refused with
   "Send either place or x and y, not both". A null x or y now counts as
