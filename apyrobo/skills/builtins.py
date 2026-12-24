@@ -119,10 +119,14 @@ def _report_status(robot: Any, params: dict[str, Any]) -> bool:
 @skill_handler("speak")
 def _speak(robot: Any, params: dict[str, Any]) -> bool:
     """VC-01: Dispatch speak to a VoiceAdapter if available."""
-    text = params.get("text", "")
-    if not text:
-        logger.warning("speak handler: no text provided")
-        return False
+    text = params.get("text")
+    if text is None or (isinstance(text, str) and not text.strip()):
+        # Refused with the reason instead of returning False, so the caller
+        # (test-skill, the executor's failure reason) can say what is missing.
+        raise ValueError(
+            "speak needs something to say: 'text' is missing or blank; pass "
+            "it, e.g. {\"text\": \"hello\"} (nothing was said)"
+        )
     # Try robot's voice adapter if attached
     adapter = getattr(robot, "_voice_adapter", None)
     if adapter is not None:
@@ -139,8 +143,12 @@ def _run_policy(robot: Any, params: dict[str, Any]) -> bool:
 
     policy = params.get("policy")
     if policy is None:
-        logger.warning("run_policy handler: no 'policy' in parameters")
-        return False
+        raise ValueError(
+            "run_policy needs a policy: 'policy' is missing; pass an object "
+            "with select_action(observation) from Python, e.g. "
+            "graph.add_skill(BUILTIN_SKILLS[\"run_policy\"], "
+            "parameters={\"policy\": my_policy}) (the robot did not move)"
+        )
     runner_keys = (
         "hz", "max_duration_sec", "max_steps", "max_step_m",
         "speed", "success", "observe", "real_time",
