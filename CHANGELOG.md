@@ -585,6 +585,10 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- The error for `ros2://` without ROS 2 no longer offers `gazebo://` "for sim":
+  `gazebo://` is a mock that does not connect to Gazebo. It now says so and
+  points at the Simulated Nav2 in Gazebo Docker profile in
+  `docs/QUICKSTART.md`, whose demo container drives the robot over `ros2://`.
 - `apyrobo discover` and `apyrobo connect` accept `--robot URI`, like
   `execute`, `plan`, `test-skill` and `mcp`; `apyrobo connect --robot mock://a`
   used to fail with "unrecognized arguments: --robot". The positional URI
