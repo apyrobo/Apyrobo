@@ -120,7 +120,11 @@ if "ros2" not in _REG:
                 "Run APYROBO with the Python that ROS 2 uses, on the robot or "
                 "on a machine on its ROS_DOMAIN_ID; the apyrobo-api Docker "
                 "image does not include ROS 2.\n\n"
-                "Without ROS 2, use mock:// for testing or gazebo:// for sim.\n"
+                "Without ROS 2, use mock:// to try things out. gazebo:// is "
+                "a mock too: it does not connect to Gazebo. For Nav2 in a "
+                "live Gazebo simulation without installing ROS 2, run the "
+                "Docker profile in docs/QUICKSTART.md (Simulated Nav2 in "
+                "Gazebo); its demo container drives the robot over ros2://.\n"
                 "See docs/first-real-robot.md, docs/mcp.md and "
                 "docs/QUICKSTART.md for the full setup."
             )
