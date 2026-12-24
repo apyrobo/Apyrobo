@@ -629,6 +629,12 @@ Each line links the docs that back it.
   sub-commands) said only "invalid choice ... (choose from 'default',
   'strict')". The error now ends with "; to load a policy file, use
   --policy-file my_policy.yaml". Exit code 2 as before.
+- `apyrobo <command>` with an option that command does not take (`apyrobo
+  execute "go to (3, 3)" --robot mock://tb --simulate`) printed the top-level
+  usage and "apyrobo: error: unrecognized arguments: --simulate". The error
+  now comes from the command typed, with its usage, and adds "(--simulate is
+  an option of apyrobo plan)" when another command takes it, or "(did you
+  mean --provider?)" for a close option (`--provder`). Exit code 2 as before.
 - `apyrobo mcp`: a `tools/call` with no tool name answered "Unknown tool:
   None", and a wrong name like `move` gave no hint. A missing name now says
   it is missing, an unknown name suggests a close one ("did you mean
