@@ -6,7 +6,7 @@ requires-python = ">=3.10"
 # Pinned to a tested main commit until a release with `apyrobo mcp` is on PyPI;
 # then this becomes "apyrobo>=4.2".
 dependencies = [
-    "apyrobo @ git+https://github.com/apyrobo/Apyrobo@f6e479a73f94f59ae3fffd3dfd9ed949ab17c64c",
+    "apyrobo @ git+https://github.com/apyrobo/Apyrobo@e21246f00552709cab0efbdcaaac357e9b577c32",
 ]
 
 [tool.uv]

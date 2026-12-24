@@ -35,7 +35,13 @@ What it does:
 - Tools: `robot_status`, `list_capabilities`, `move_to`, `rotate`, `stop`, `plan_task`,
   `execute_task`, `safety_report`. There are no raw ROS topic, service or action calls.
   `move_to` takes `x` and `y`, or a `place` when the policy file names places
-  ([Name the places](docs/mcp.md#name-the-places)); an unknown name is refused.
+  ([Name the places](docs/mcp.md#name-the-places)); an unknown name is refused. With a
+  `place`, a null `x` or `y` counts as not sent; a real coordinate next to a place is refused.
+- On `ros2://` through Nav2, a `move_to` that succeeds also returns `arrival`: the robot's
+  map-frame pose from tf and its `distance_m` from the goal. `arrival_note` says when that is
+  more than 0.25 m off or could not be read; the move still counts as done, so check
+  `arrival_note` before acting on "arrived".
+- A wrong tool name is refused with the tools this server has and a did-you-mean.
 - Call `plan_task` before moving: it checks the plan against the policy without moving and,
   for a plan with drives, returns a `duration_estimate` (straight-line distance over the
   speed the policy allows; it says when that is over `--max-move-seconds`). On `ros2://`,
