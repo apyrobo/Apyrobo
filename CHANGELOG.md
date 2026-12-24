@@ -605,6 +605,10 @@ Each line links the docs that back it.
   number, or `loops` below 1, with an error naming the waypoint, before the
   robot moves. A waypoint written as `{"x": 3}` used to drive to (3, 0), and an
   empty route reported success without moving. Valid routes drive as before.
+- The `speak` skill with no or blank `text` and the `run_policy` skill with no
+  `policy` raise an error naming the missing parameter. They used to return a
+  bare `False`, so `apyrobo test-skill` and the executor's failure reason only
+  said "returned False". Calls with those parameters are unchanged.
 - `apyrobo mcp`: `move_to(place="dock 3", x=null, y=null)`, which models
   send when they fill every field of the tool schema, was refused with
   "Send either place or x and y, not both". A null x or y now counts as
