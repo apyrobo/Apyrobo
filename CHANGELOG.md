@@ -29,8 +29,9 @@ Each line links the docs that back it.
   CLI, Cline, Windsurf (Cascade) and Zed. [Let apyrobo print the snippet](docs/mcp.md#let-apyrobo-print-the-snippet).
   For Claude Desktop there is also a one-click bundle you can build from the
   repo. [Build and check](packaging/mcpb/README.md#build-and-check).
-- `apyrobo mcp selftest` shows what your limits do on `mock://` before you
-  touch a client config. [Check your limits first](docs/mcp.md#check-your-limits-first).
+  `apyrobo mcp selftest` shows what your limits do on `mock://` before you
+  touch a client config.
+  [Check your limits first](docs/mcp.md#check-your-limits-first).
 - A refused move carries a code and the limit that tripped, next to the
   sentence the model reads. A second `apyrobo mcp` on the same robot URI and
   machine is refused motion with `robot_in_use`.
@@ -41,7 +42,7 @@ Each line links the docs that back it.
 - `--confirm-moves` asks a person before each motion command through MCP
   elicitation; a client that cannot ask gets every motion command refused.
   [Confirm every move](docs/mcp.md#confirm-every-move).
-- `--max-move-seconds N` stops a move that runs too long, and a `stop` call
+  `--max-move-seconds N` stops a move that runs too long, and a `stop` call
   or an MCP cancel reaches a running move.
   [When the client goes away](docs/mcp.md#when-the-client-goes-away).
 - `--check-zones-during-move` stops a robot that enters a no-go zone or leaves
@@ -55,19 +56,31 @@ Each line links the docs that back it.
   Each line carries the hash of the line before it, and `apyrobo mcp audit
   verify` finds where the chain breaks. It has no key, so whoever can write the
   file can rewrite it whole. [Check the log](docs/mcp.md#check-the-log).
-- Behaviour changes for library code: `Robot.move` refuses `speed=0` (pass
-  `None` for the default); `navigate_to` needs `x` and `y`; an unknown policy
-  name raises instead of falling back to `default`; the rule planner refuses
-  a task it cannot read instead of guessing a target; `ToolCallingAgent` no
-  longer runs a tool the model did not ask for; `unitree://` `move`
-  and `rotate` raise `NotImplementedError`; `apyrobo dashboard`,
-  `apyrobo registry start` and `apyrobo serve --transport websocket` listen
-  on 127.0.0.1 by default. Planning with an LLM works with current Claude
-  and GPT models: the planners no longer send a temperature those models
-  refuse, the default models are `claude-sonnet-5-5` and `gpt-6-luna`, and a
-  task refused after the LLM failed names the LLM's error.
+- On `ros2://`, a `move_to` that Nav2 reports done also returns `arrival`,
+  the robot's map-frame pose from tf, and `arrival_note` says when that is
+  more than 0.25 m (Nav2's default goal tolerance) from the goal or could not
+  be read.
+  `stop()` ends every Nav2 goal and the `/cmd_vel` fallback move, and
+  `vda5050://` hears the AGV again after the MQTT broker restarts.
+  [On a ROS 2 robot](docs/mcp.md#on-a-ros-2-robot-or-a-gazebo-sim).
+- Planning with an LLM works with current Claude and GPT models: the planners
+  no longer send a temperature those models refuse, the default models are
+  `claude-sonnet-5-5` and `gpt-6-luna`, and a task refused after the LLM
+  failed names the LLM's error.
   [Use an AI agent](docs/quickstart_5min.md#step-3-use-an-ai-agent-2-minutes).
-  Details under Fixed and Changed below.
+- Behaviour changes that can break code written for 4.0.0: inputs that used
+  to pass silently are now refused with a reason. That covers an unknown
+  precondition check type or sensor name; a NaN, infinite or bool target, angle or speed in
+  `Robot.move`, `Robot.rotate` and the built-in skills; a route with no
+  waypoints or a waypoint without `x` or `y`; `speak` with no text and
+  `run_policy` with no policy; and `speed=0` in `Robot.move` (pass `None` for
+  the default). `navigate_to` needs `x` and `y`; an unknown policy name
+  raises instead of falling back to `default`; the rule planner refuses a
+  task it cannot read instead of guessing a target; `ToolCallingAgent` no
+  longer runs a tool the model did not ask for; `unitree://` `move` and
+  `rotate` raise `NotImplementedError`; `apyrobo dashboard`,
+  `apyrobo registry start` and `apyrobo serve --transport websocket` listen
+  on 127.0.0.1 by default. Details under Fixed and Changed below.
 
 ### Added
 - `docs/mcp.md` says how to run mcp-ros2 beside `apyrobo mcp`: start it
@@ -1955,6 +1968,20 @@ Each line links the docs that back it.
   used to pass silently, so a typo like `"sensr"` or `"path_cler"` ran a guarded
   skill unguarded. To fix a refused skill, correct the spelling in its
   precondition (see [Check Types](docs/skill_authoring.md#check-types)).
+- The `waypoint_tour` and `patrol_route` skills refuse a route with no
+  waypoints, a waypoint without `x` or `y`, or `loops` below 1. An empty route
+  used to report success without moving, and `{"x": 3}` drove to (3, 0). To
+  fix a refused route, give every waypoint both `x` and `y`.
+- The `speak` skill with no or blank `text` and the `run_policy` skill with no
+  `policy` raise an error naming the missing parameter instead of returning
+  `False`. Code that checked for `False` should catch the error, or pass the
+  parameter.
+- `Robot.move`, `Robot.rotate` and the built-in `navigate_to`, `rotate`,
+  `scan_area` and `dock_to_charger` skills refuse a target, angle, speed or
+  coordinate that is NaN, infinite, a bool or not a number, and `scan_area`
+  refuses a `full_rotations` that is not a whole number of at least 1. These
+  used to drive (`speed: true` ran at 1.0) or report a finished scan without
+  turning. To fix, pass a finite number.
 - The default models are `claude-sonnet-5-5` and `gpt-6-luna`. The old Claude
   default is switched off, so `--provider claude` could not plan; `gpt-4o` and
   `gpt-4o-mini` go on 14 January 2027. A model you set yourself is passed on
