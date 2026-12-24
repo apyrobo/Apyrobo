@@ -38,14 +38,37 @@ def _target_coordinate(params: dict[str, Any], key: str) -> float:
     return number
 
 
+def _skill_speed(skill: str, params: dict[str, Any]) -> float | None:
+    """Return params['speed'] as a float, None when absent, or raise ValueError.
+
+    A bool used to pass as a number (``true`` drove at 1.0) and a word raised
+    a bare float() error; both are refused here, naming the skill.
+    """
+    value = params.get("speed")
+    if value is None:
+        return None
+    not_a_number = ValueError(
+        f"{skill} 'speed' must be a finite number, got {value!r} "
+        "(the robot did not move)"
+    )
+    if isinstance(value, bool):
+        raise not_a_number
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise not_a_number from None
+    if not math.isfinite(number):
+        raise not_a_number
+    return number
+
+
 @skill_handler("navigate_to")
 def _navigate_to(robot: Any, params: dict[str, Any]) -> bool:
     # No default target: a navigate_to without x or y is refused before the
     # robot moves, instead of driving to a made-up (0, 0).
     x = _target_coordinate(params, "x")
     y = _target_coordinate(params, "y")
-    speed = params.get("speed")
-    speed = float(speed) if speed is not None else None
+    speed = _skill_speed("navigate_to", params)
     robot.move(x=x, y=y, speed=speed)
     return True
 
@@ -80,8 +103,7 @@ def _rotate(robot: Any, params: dict[str, Any]) -> bool:
     # No default angle: a rotate without angle_rad (for example a misspelled
     # "angle") is refused instead of reporting success for a 0 rad turn.
     angle = _rotation_angle(params)
-    speed = params.get("speed")
-    speed = float(speed) if speed is not None else None
+    speed = _skill_speed("rotate", params)
     robot.rotate(angle_rad=angle, speed=speed)
     return True
 
