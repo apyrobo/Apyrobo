@@ -3428,6 +3428,13 @@ class _ArgumentParser(argparse.ArgumentParser):
         return super().parse_known_args(args, namespace)
 
     def error(self, message: str):  # type: ignore[override]
+        rereading = getattr(self, "_rereading", False)
+        if message.startswith("unrecognized arguments: ") and not rereading:
+            # Parse again to learn which sub-command the extras were typed after.
+            self._rereading = True
+            namespace, extras = self.parse_known_args(getattr(self, "_argv", []))
+            if extras:
+                _refuse_extra_arguments(self, namespace, extras)
         match = re.match(r"argument \w+: invalid choice: '(.*)' \(choose from", message)
         argv = getattr(self, "_argv", [])
         if match:
@@ -3444,6 +3451,39 @@ class _ArgumentParser(argparse.ArgumentParser):
         if policy and "--policy-file" in self._option_string_actions:
             message += f"; to load a policy file, use --policy-file {policy.group(1)}"
         super().error(message)
+
+
+def _refuse_extra_arguments(
+    parser: argparse.ArgumentParser, args: argparse.Namespace, extras: list[str],
+) -> None:
+    """Report arguments no parser took from the command they were typed after.
+
+    ``apyrobo execute "go to (3, 3)" --simulate`` used to print the top-level
+    usage with all sub-commands and "apyrobo: error: unrecognized arguments:
+    --simulate". Report it from ``apyrobo execute`` instead, with its usage,
+    and say which option was meant or which command takes it.
+    """
+    target, top_sub = parser, None
+    while True:
+        sub = next((a for a in target._actions
+                    if isinstance(a, argparse._SubParsersAction)), None)
+        chosen = getattr(args, sub.dest, None) if sub else None
+        if not sub or chosen not in sub.choices:
+            break
+        top_sub = top_sub or sub
+        target = sub.choices[chosen]
+    message = f"unrecognized arguments: {' '.join(extras)}"
+    flag = next((e.split("=", 1)[0] for e in extras if e.startswith("--")), None)
+    if flag:
+        known = [o for o in target._option_string_actions if o.startswith("--")]
+        close = difflib.get_close_matches(flag, known, n=1, cutoff=0.75)
+        others = [f"apyrobo {name}" for name, p in (top_sub.choices if top_sub else {}).items()
+                  if p is not target and flag in p._option_string_actions]
+        if close:
+            message += f" (did you mean {close[0]}?)"
+        elif others:
+            message += f" ({flag} is an option of {', '.join(others[:3])})"
+    argparse.ArgumentParser.error(target, message)
 
 
 def _add_robot_alias(p: argparse.ArgumentParser) -> None:
