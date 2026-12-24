@@ -314,7 +314,7 @@ class TestCmdDoctor:
         cmd_doctor(_args())  # must not raise
         out = capsys.readouterr().out
         assert "0 failures" in out
-        assert "1 warnings" in out
+        assert "1 warning · " in out
 
     def test_output_contains_header(self, monkeypatch, capsys):
         monkeypatch.setattr(_cli, "run_doctor_checks", lambda: [])
@@ -353,7 +353,7 @@ class TestCmdDoctor:
         cmd_doctor(_args())
         out = capsys.readouterr().out
         assert "3 passed" in out
-        assert "1 warnings" in out
+        assert "1 warning · " in out
         assert "0 failures" in out
 
     def test_python_too_old_fails(self, monkeypatch, capsys):
