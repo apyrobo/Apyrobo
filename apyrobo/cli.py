@@ -3440,6 +3440,9 @@ class _ArgumentParser(argparse.ArgumentParser):
                     hint = f" (did you mean {close[0]}?)" if close else ""
                     message = f"unrecognized argument: {flag}{hint}"
                     break
+        policy = re.match(r"argument --policy: invalid choice: '(.*)' \(choose from", message)
+        if policy and "--policy-file" in self._option_string_actions:
+            message += f"; to load a policy file, use --policy-file {policy.group(1)}"
         super().error(message)
 
 
