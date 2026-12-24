@@ -204,5 +204,5 @@ class TestRunPolicySkill:
     def test_missing_policy_fails_the_skill(self, robot):
         from apyrobo.skills.handlers import dispatch
 
-        ok = dispatch("run_policy", robot, {})
-        assert ok is False
+        with pytest.raises(ValueError, match="'policy' is missing"):
+            dispatch("run_policy", robot, {})

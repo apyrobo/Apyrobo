@@ -200,15 +200,15 @@ class TestSpeakSkillHandler:
         assert result is True
 
     def test_speak_handler_no_text(self):
-        """SPEAK skill returns False when no text provided."""
+        """SPEAK skill refuses, naming 'text', when no text is provided."""
         import apyrobo.skills.builtins  # noqa: F401
         from apyrobo.skills.handlers import dispatch
 
         class FakeRobot:
             pass
 
-        result = dispatch("speak", FakeRobot(), {})
-        assert result is False
+        with pytest.raises(ValueError, match="'text' is missing or blank"):
+            dispatch("speak", FakeRobot(), {})
 
 
 # ---------------------------------------------------------------------------
