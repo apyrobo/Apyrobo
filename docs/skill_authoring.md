@@ -304,8 +304,8 @@ loaded = Skill.from_dict(d)
 | `navigate_to` | NAVIGATE | Move to (x, y) position | 0 |
 | `rotate` | ROTATE | Rotate by angle (radians) | 0 |
 | `stop` | NAVIGATE | Halt all motion | 0 |
-| `pick_object` | PICK | Close gripper on object | 2 |
-| `place_object` | PLACE | Open gripper at the current position | 0 |
+| `pick_object` | PICK | Close the gripper on whatever is in it; `object_id` is a label kept in the log, not used to find or check the object | 2 |
+| `place_object` | PLACE | Open the gripper at the current position; `object_id`, if sent, is only kept in the log | 0 |
 | `report_status` | CUSTOM | Report robot status | 0 |
 | `speak` | SPEAK | Speak a text message (text-to-speech) | 0 |
 | `run_policy` | NAVIGATE | Run a learned policy as a bounded, safety-checked control loop ([Policy skills](policy_skills.md)) | 0 |

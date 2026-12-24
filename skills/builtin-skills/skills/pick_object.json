@@ -1,7 +1,7 @@
 {
   "skill_id": "pick_object",
   "name": "Pick Object",
-  "description": "Pick up an object at or near the robot's current position",
+  "description": "Close the gripper on whatever is in it; object_id is a label kept in the log, not used to find or check the object",
   "required_capability": "pick",
   "preconditions": [
     {"name": "object_detected", "description": "An object is within grasp range", "check_type": "state"},
