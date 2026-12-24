@@ -61,9 +61,9 @@ def _route_waypoints(skill: str, params: dict[str, Any]) -> list[tuple[float, fl
     return route
 
 
-def _route_loops(skill: str, params: dict[str, Any]) -> int:
-    """Return params['loops'] (default 1) as a whole number of at least 1."""
-    loops = params.get("loops", 1)
+def _route_loops(skill: str, params: dict[str, Any], key: str = "loops") -> int:
+    """Return params[key] (default 1) as a whole number of at least 1."""
+    loops = params.get(key, 1)
     if isinstance(loops, bool) or not isinstance(loops, (int, float, str)):
         loops_ok = False
     else:
@@ -74,10 +74,33 @@ def _route_loops(skill: str, params: dict[str, Any]) -> int:
         loops_ok = math.isfinite(number) and number >= 1 and number == int(number)
     if not loops_ok:
         raise ValueError(
-            f"{skill} 'loops' must be a whole number of at least 1, got "
+            f"{skill} {key!r} must be a whole number of at least 1, got "
             f"{loops!r} (the robot did not move)"
         )
     return int(float(loops))
+
+
+def _finite_param(skill: str, params: dict[str, Any], key: str, default: float) -> float:
+    """Return params[key] as a finite float; missing or None means *default*.
+
+    A bool, a non-number or a NaN/infinite value raises ValueError naming the
+    parameter instead of becoming 1.0 (True) or an error from float().
+    """
+    value = params.get(key)
+    if value is None:
+        return default
+    number = None
+    if not isinstance(value, bool):
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            number = None
+    if number is None or not math.isfinite(number):
+        raise ValueError(
+            f"{skill} {key!r} must be a finite number, got {value!r} "
+            "(the robot did not move)"
+        )
+    return number
 
 
 @skill_handler("report_battery_status")
@@ -101,8 +124,8 @@ def _waypoint_tour(robot: Any, params: dict[str, Any]) -> bool:
 
 @skill_handler("dock_to_charger")
 def _dock_to_charger(robot: Any, params: dict[str, Any]) -> bool:
-    dock_x = float(params.get("dock_x", 0.0))
-    dock_y = float(params.get("dock_y", 0.0))
+    dock_x = _finite_param("dock_to_charger", params, "dock_x", 0.0)
+    dock_y = _finite_param("dock_to_charger", params, "dock_y", 0.0)
     robot.move(x=dock_x, y=dock_y, speed=0.3)
     robot.connect()
     return True
@@ -128,8 +151,10 @@ def _patrol_route(robot: Any, params: dict[str, Any]) -> bool:
 
 @skill_handler("scan_area")
 def _scan_area(robot: Any, params: dict[str, Any]) -> bool:
-    rotation_speed = float(params.get("rotation_speed", 0.3))
-    full_rotations = int(params.get("full_rotations", 1))
+    rotation_speed = _finite_param("scan_area", params, "rotation_speed", 0.3)
+    # 0 or a negative count used to report a finished scan without turning,
+    # and 2.7 silently became 2.
+    full_rotations = _route_loops("scan_area", params, key="full_rotations")
     for _ in range(full_rotations):
         robot.rotate(angle_rad=6.283, speed=rotation_speed)
     caps = robot.capabilities()
