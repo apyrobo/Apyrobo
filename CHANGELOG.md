@@ -596,6 +596,10 @@ Each line links the docs that back it.
   words, "(x 2 to 4, y 2 to 4)", as the refusal already did, instead of as a
   Python dict; so does the "Added collision zone" info line. Log text only;
   the refusal, the violation record and the audit log are unchanged.
+- `apyrobo policy add ""` (or only spaces) is refused with a one-line error
+  and exit code 2, and nothing is stored. It used to store a policy with no
+  rule that every `apyrobo policy check` reported as not checked. Non-blank
+  rules are unchanged.
 - `apyrobo mcp`: `move_to(place="dock 3", x=null, y=null)`, which models
   send when they fill every field of the tool schema, was refused with
   "Send either place or x and y, not both". A null x or y now counts as
