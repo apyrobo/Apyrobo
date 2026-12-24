@@ -585,6 +585,9 @@ Each line links the docs that back it.
   number (`None` still means the adapter's default), with a `ValueError`
   naming the argument, before any adapter is called. It used to pass them
   through: `mock://` then reported its heading as `nan`.
+- `apyrobo mcp audit verify` says "1 line, chain intact" and "1 line has no
+  prev ..., so it was not checked" instead of "1 lines". Output only; exit
+  codes and the chain check are unchanged.
 - `apyrobo mcp`: `move_to(place="dock 3", x=null, y=null)`, which models
   send when they fill every field of the tool schema, was refused with
   "Send either place or x and y, not both". A null x or y now counts as

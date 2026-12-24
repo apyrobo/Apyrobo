@@ -98,6 +98,10 @@ def verify(path: str | Path) -> Report:
     return report
 
 
+def _lines(count: int) -> str:
+    return f"{count} line" if count == 1 else f"{count} lines"
+
+
 def _describe(entry: dict[str, Any]) -> str:
     return f"{entry.get('tool')} at {entry.get('time')}"
 
@@ -113,12 +117,13 @@ def main(args: argparse.Namespace) -> int:
         return 2
     if report.ok:
         chained = report.lines - report.unchained
-        print(f"OK  {path}: {report.lines} lines, chain intact ({chained} chained)")
+        print(f"OK  {path}: {_lines(report.lines)}, chain intact ({chained} chained)")
     else:
         print(f"BROKEN  {path}: line {report.broken_at}: {report.reason}")
     if report.unchained:
-        print(f"note  {report.unchained} lines have no prev (written before the "
-              "chain), so they were not checked")
+        verbs = ("has", "it was") if report.unchained == 1 else ("have", "they were")
+        print(f"note  {_lines(report.unchained)} {verbs[0]} no prev (written "
+              f"before the chain), so {verbs[1]} not checked")
     for number, entry in report.not_observed:
         print(f"not observed  line {number}: {_describe(entry)} started and no "
               "line says how it ended")
