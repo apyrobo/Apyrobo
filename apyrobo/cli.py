@@ -1419,6 +1419,16 @@ def cmd_test_skill(args: argparse.Namespace) -> None:
         except json.JSONDecodeError as exc:
             print(f"Error: --params is not valid JSON: {exc}", file=sys.stderr)
             sys.exit(1)
+        if not isinstance(params, dict):
+            kind = {list: "an array", str: "a string", bool: "true/false",
+                    type(None): "null"}.get(type(params), "a number")
+            print(f"Error: --params must be a JSON object of parameter names, got "
+                  f"{kind}: {params_json}; e.g. "
+                  "--params '{\"x\": 1, \"y\": 2}'", file=sys.stderr)
+            sys.exit(1)
+    if repeat < 1:
+        print(f"Error: --repeat must be 1 or more, got {repeat}", file=sys.stderr)
+        sys.exit(1)
 
     # Determine if skill_id_or_file is a file path
     from pathlib import Path as _Path
