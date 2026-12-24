@@ -625,6 +625,10 @@ Each line links the docs that back it.
   before the robot moves. `speed: true` used to drive at 1.0 and a word like
   `"fast"` raised a bare `float()` error. A missing or null speed still means
   the adapter's default; numbers behave as before.
+- `apyrobo mcp --policy my_policy.yaml` (and the `selftest` and `config`
+  sub-commands) said only "invalid choice ... (choose from 'default',
+  'strict')". The error now ends with "; to load a policy file, use
+  --policy-file my_policy.yaml". Exit code 2 as before.
 - `apyrobo mcp`: `move_to(place="dock 3", x=null, y=null)`, which models
   send when they fill every field of the tool schema, was refused with
   "Send either place or x and y, not both". A null x or y now counts as
