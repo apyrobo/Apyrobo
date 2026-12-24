@@ -91,6 +91,30 @@ def check_move_target(x: float, y: float) -> None:
             )
 
 
+def check_rotate_command(angle_rad: float, speed: float | None) -> None:
+    """Raise ValueError unless *angle_rad* is a finite number and *speed* is
+    None or a finite number (rad/s).
+
+    Robot.rotate passed both straight to the adapter: mock:// then reported
+    its heading as nan. The skill handlers, the safety enforcer and the MCP
+    server already refuse these; this covers code that calls Robot.rotate
+    directly. The sign of *speed* is left to the adapter.
+    """
+    for name, value, unit in (("angle_rad", angle_rad, "radians"), ("speed", speed, "rad/s")):
+        if value is None and name == "speed":
+            continue
+        if isinstance(value, bool) or not isinstance(value, numbers.Real):
+            raise ValueError(
+                f"rotate {name} must be a number in {unit}, got {value!r}; "
+                "the robot did not turn"
+            )
+        if not math.isfinite(float(value)):
+            raise ValueError(
+                f"rotate {name} must be a finite number in {unit}, got {value!r}; "
+                "the robot did not turn"
+            )
+
+
 def register_adapter(scheme: str):  # noqa: ANN201
     """Class decorator that registers an adapter for a URI scheme."""
 
