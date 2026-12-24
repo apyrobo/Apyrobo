@@ -588,6 +588,10 @@ Each line links the docs that back it.
 - `apyrobo mcp audit verify` says "1 line, chain intact" and "1 line has no
   prev ..., so it was not checked" instead of "1 lines". Output only; exit
   codes and the chain check are unchanged.
+- CLI summaries say "1 skill", "1 warning" and "1 failure":
+  `apyrobo plan` printed "Plan: 1 skills", `apyrobo doctor` "1 warnings",
+  `apyrobo connect --verify` "1 failures" and `apyrobo pkg list`
+  "(1 skills)". Output only; exit codes and `--json` are unchanged.
 - `apyrobo mcp`: `move_to(place="dock 3", x=null, y=null)`, which models
   send when they fill every field of the tool schema, was refused with
   "Send either place or x and y, not both". A null x or y now counts as
