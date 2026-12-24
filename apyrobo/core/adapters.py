@@ -70,6 +70,27 @@ def check_move_speed(speed: float | None) -> None:
         )
 
 
+def check_move_target(x: float, y: float) -> None:
+    """Raise ValueError unless *x* and *y* are finite numbers (metres).
+
+    Robot.move passed NaN, infinity and strings straight to the adapter:
+    mock:// reported its position as (nan, 0) and ros2:// built a Nav2 goal
+    from it. The skill handlers and the MCP server already refuse these;
+    this covers code that calls Robot.move directly.
+    """
+    for name, value in (("x", x), ("y", y)):
+        if isinstance(value, bool) or not isinstance(value, numbers.Real):
+            raise ValueError(
+                f"move target {name} must be a number in metres, got {value!r}; "
+                "the robot did not move"
+            )
+        if not math.isfinite(float(value)):
+            raise ValueError(
+                f"move target {name} must be a finite number in metres, got {value!r}; "
+                "the robot did not move"
+            )
+
+
 def register_adapter(scheme: str):  # noqa: ANN201
     """Class decorator that registers an adapter for a URI scheme."""
 

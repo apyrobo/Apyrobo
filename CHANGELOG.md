@@ -572,6 +572,10 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `Robot.move` refuses a target that is NaN, infinite, `None`, a bool or not
+  a number with a `ValueError` naming the axis, before any adapter is called.
+  It used to pass the value through: `mock://` then reported its position as
+  `(nan, 0.0)`, and `ros2://` built a Nav2 goal from it.
 - `apyrobo mcp`: `move_to(place="dock 3", x=null, y=null)`, which models
   send when they fill every field of the tool schema, was refused with
   "Send either place or x and y, not both". A null x or y now counts as
