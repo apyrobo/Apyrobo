@@ -572,6 +572,10 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo mcp`: `move_to(place="dock 3", x=null, y=null)`, which models
+  send when they fill every field of the tool schema, was refused with
+  "Send either place or x and y, not both". A null x or y now counts as
+  not sent, so the robot drives to the named place.
 - A mistyped option on `apyrobo mcp` (or on `apyrobo` itself) blamed its
   value: `apyrobo mcp --max-sped 0.3` failed with "invalid choice: '0.3'
   (choose from 'config', 'selftest', ...)". The error now names the option
