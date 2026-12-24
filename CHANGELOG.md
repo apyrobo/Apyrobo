@@ -629,6 +629,11 @@ Each line links the docs that back it.
   sub-commands) said only "invalid choice ... (choose from 'default',
   'strict')". The error now ends with "; to load a policy file, use
   --policy-file my_policy.yaml". Exit code 2 as before.
+- `apyrobo mcp`: a `tools/call` with no tool name answered "Unknown tool:
+  None", and a wrong name like `move` gave no hint. A missing name now says
+  it is missing, an unknown name suggests a close one ("did you mean
+  'move_to'?"), and both list the server's tools. Still a -32602 error;
+  nothing runs.
 - `apyrobo mcp`: `move_to(place="dock 3", x=null, y=null)`, which models
   send when they fill every field of the tool schema, was refused with
   "Send either place or x and y, not both". A null x or y now counts as
