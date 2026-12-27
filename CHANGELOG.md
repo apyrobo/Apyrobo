@@ -1971,6 +1971,14 @@ Each line links the docs that back it.
   simulated AGV, not hardware.
 
 ### Changed
+- Package metadata uses the SPDX form `license = "Apache-2.0"` (with
+  `license-files = ["LICENSE"]`) instead of the `{ text = ... }` table and the
+  `License ::` classifier, in `pyproject.toml`, the six skill packs under
+  `packages/` and the template in [docs/skill_packaging.md](docs/skill_packaging.md).
+  setuptools deprecated the old form and says builds must drop it by
+  2027-02-18; building from source no longer prints that warning. The build
+  now needs setuptools 77 or newer (pip fetches it on its own unless you pass
+  `--no-build-isolation`). The licence itself is unchanged.
 - A skill precondition with an unknown `check_type`, or a `sensor` precondition
   with an unknown name, now refuses the skill and names the known values. Both
   used to pass silently, so a typo like `"sensr"` or `"path_cler"` ran a guarded

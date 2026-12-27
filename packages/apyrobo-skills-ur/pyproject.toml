@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta:__legacy__"
 
 [project]
@@ -7,14 +7,13 @@ name = "apyrobo-skills-ur"
 version = "1.0.0"
 description = "Universal Robots UR3/UR5/UR10/UR16 skill pack for APYROBO"
 readme = "README.md"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
 requires-python = ">=3.10"
 authors = [{ name = "APYROBO Contributors" }]
 keywords = ["robotics", "ros2", "universal-robots", "ur3", "ur5", "ur10", "ur16", "apyrobo", "skills", "manipulation"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]

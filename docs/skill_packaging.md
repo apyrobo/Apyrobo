@@ -28,7 +28,7 @@ Use the module name `apyrobo_skills_<yourbot>` (underscores) for the importable 
 
 ```toml
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta:__legacy__"
 
 [project]
@@ -36,7 +36,7 @@ name = "apyrobo-skills-myrobot"
 version = "1.0.0"
 description = "MyRobot skill pack for APYROBO"
 readme = "README.md"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
 requires-python = ">=3.10"
 dependencies = ["apyrobo>=1.0.0"]
 
