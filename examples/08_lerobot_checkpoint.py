@@ -30,9 +30,11 @@ runner bound and enforcer as any other command, and a move into a no-go
 zone is refused before it reaches the robot.
 
 Needs Python 3.12+ (lerobot 0.7.0 requires it). On a CPU-only machine,
-install torch from the CPU index first, then the extra:
+install torch from the CPU index first, then the extra. Keep the caps:
+lerobot 0.7 needs torch below 2.16, so with the newest CPU torch pip
+replaces it with the CUDA build from PyPI (about 3 GB more):
 
-    pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+    pip install "torch<2.16" "torchvision<0.30" --index-url https://download.pytorch.org/whl/cpu
     pip install -e ".[lerobot]"
     python examples/08_lerobot_checkpoint.py
 """
@@ -60,7 +62,7 @@ include. It needs Python 3.12 or newer (this is Python {}.{}); on an older
 Python the [lerobot] extra installs nothing. On a CPU-only machine, from a
 clone of the repo:
 
-    pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+    pip install "torch<2.16" "torchvision<0.30" --index-url https://download.pytorch.org/whl/cpu
     pip install -e ".[lerobot]"
 
 To see a policy go through the same checks without it, run

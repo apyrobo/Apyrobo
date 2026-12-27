@@ -108,10 +108,12 @@ ticks on an open floor; the other puts a no-go rectangle across that path,
 and the enforcer refuses the move into it and the robot is stopped outside.
 
 It needs Python 3.12 or newer (lerobot 0.7.0 requires it). On a CPU-only
-machine:
+machine, keep the version caps on the first line: lerobot 0.7 needs torch
+below 2.16, and if the CPU index's newest torch is installed first, pip
+swaps it for the CUDA build from PyPI, about 3 GB more.
 
 ```bash
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+pip install "torch<2.16" "torchvision<0.30" --index-url https://download.pytorch.org/whl/cpu
 pip install -e ".[lerobot]"
 python examples/08_lerobot_checkpoint.py
 ```
