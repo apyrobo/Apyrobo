@@ -1138,7 +1138,14 @@ What has been tested: Nav2's map server on Jazzy and Humble loaded a mask, publi
 it with the cells in the right place, and the filter info server took the printed
 parameters. In a one-off Gazebo run on Humble with the default Nav2 parameters,
 the costmaps took the mask and Nav2 planned around the zone, but the robot did
-not arrive: it drove up to the zone and stuck there. Nav2 does not inflate a
+not arrive: it drove up to the zone and stuck there. Two runs on Jazzy with
+Gazebo Harmonic and TurtleBot3's burger parameters (commit fa9f408, a 0.1 m by
+0.3 m zone across a 0.8 m straight route) did no better. Both costmaps took the
+printed parameters and the mask. In the first run Nav2's planned route went
+around the zone, and the robot drove until its centre was 0.08 m short of the
+zone, stopped there ("Failed to make progress") and never arrived. In the
+second, Nav2's route still crossed the zone for the 90 s after the mask servers
+started, so the server refused every move and the robot stayed put. In neither run did the robot enter the zone. Nav2 does not inflate a
 keepout mask, so the route hugs the zone's edge. No test in CI covers this. The
 feature stays experimental until a robot gets around a zone with this mask, so
 check it in simulation first.

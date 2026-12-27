@@ -398,7 +398,9 @@ Each line links the docs that back it.
   `--no-go` and `--policy-file` zones the server refuses, and prints the Nav2
   parameters to paste. Nav2's map server on Jazzy and Humble loads the mask. In
   a one-off Gazebo run on Humble, Nav2 planned around a zone but the robot
-  stuck at its edge; no CI test covers routing with it.
+  stuck at its edge. Two runs on Jazzy with Gazebo Harmonic did not get a robot
+  around a zone either (stuck at the edge once, route still crossing once); no
+  CI test covers routing with it.
 
 - `apyrobo mcp --audit-log PATH` appends one JSON line for each motion decision
   (time, tool, arguments, decision, enforced speed, policy), synced before the
