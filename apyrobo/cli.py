@@ -30,6 +30,7 @@ import urllib.parse
 import urllib.request
 from collections.abc import Iterator
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import yaml
@@ -568,6 +569,20 @@ def cmd_pkg_pack(args: argparse.Namespace) -> None:
 
 def cmd_pkg_install(args: argparse.Namespace) -> None:
     """Install a skill package from an archive or directory."""
+    source = Path(args.source)
+    if (
+        source.is_dir()
+        and not (source / "skill-package.json").exists()
+        and (source / "pyproject.toml").exists()
+    ):
+        # apyrobo init makes a pip package, not a skill-package.json one.
+        print(
+            f"Install failed: {args.source} is a Python package (pyproject.toml), "
+            "like the ones apyrobo init makes, not a skill-package.json package.\n"
+            f"Install it with pip instead: pip install -e {args.source}\n"
+            "Then apyrobo skills lists it under 'Installed skill packages'."
+        )
+        sys.exit(1)
     registry = _get_registry(args)
     try:
         pkg = registry.install(args.source, force=args.force)
@@ -607,6 +622,10 @@ def cmd_pkg_list(args: argparse.Namespace) -> None:
     if not packages:
         print("No packages installed.")
         print("Install with: apyrobo pkg install <path>")
+        print(
+            "Python packages made by apyrobo init are installed with pip and "
+            "listed by apyrobo skills, not here."
+        )
         return
 
     for pkg_info in packages:
