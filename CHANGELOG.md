@@ -585,6 +585,13 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- An LLM planner whose model the provider does not know (a retired or
+  misspelled name, which Anthropic and OpenAI answer with a 404) fell back to
+  the rule planner with only the provider's JSON as the reason. The reason now
+  reads "model <name> was not found by its provider: it may be retired or
+  misspelled; choose another with --model (apyrobo plan and execute) or
+  Agent(model=...)", for `apyrobo plan`, `apyrobo execute`, `Agent`,
+  `stream_plan()`, `ToolCallingProvider` and `ToolCallingAgent`.
 - `apyrobo pkg install ./my-robot` on a package made by `apyrobo init` failed
   with "No skill-package.json found". It now says the folder is a Python
   package and to install it with `pip install -e ./my-robot`, after which

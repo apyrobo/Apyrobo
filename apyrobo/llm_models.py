@@ -18,6 +18,31 @@ DEFAULT_OPENAI_MODEL = "gpt-6-luna"
 DEFAULT_MAX_TOKENS = 4096
 
 
+def model_not_found(exc: BaseException, model: str) -> str | None:
+    """The message for a provider that says ``model`` does not exist, else None.
+
+    Providers answer a retired or misspelled model name with a 404
+    (litellm's ``NotFoundError``), whose text is the provider's own JSON. The
+    first line returned names the model, says why it may be missing and how to
+    pick another; the provider's text follows on the next line, for the log.
+    """
+    text = str(exc)
+    lowered = text.lower()
+    if not (
+        type(exc).__name__ == "NotFoundError"
+        or getattr(exc, "status_code", None) == 404
+        or "model_not_found" in lowered
+        or ("not_found_error" in lowered and "model" in lowered)
+    ):
+        return None
+    first = (
+        f"model {model} was not found by its provider: it may be retired or "
+        "misspelled; choose another with --model (apyrobo plan and execute) "
+        "or Agent(model=...)"
+    )
+    return f"{first}\n{text}" if text else first
+
+
 def quiet_litellm(litellm: Any) -> Any:
     """Hide litellm's own help banner on a failed call; return the module.
 

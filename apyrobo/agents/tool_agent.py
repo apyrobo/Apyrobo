@@ -21,7 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from apyrobo.llm_models import DEFAULT_OPENAI_MODEL, quiet_litellm
+from apyrobo.llm_models import DEFAULT_OPENAI_MODEL, model_not_found, quiet_litellm
 
 logger = logging.getLogger(__name__)
 
@@ -113,8 +113,9 @@ class ToolCallingAgent:
         except Exception as exc:
             # Never fall back to the mock here: tools the model asked for
             # may already have run, and guessing another call is unsafe.
-            logger.warning("LLM call failed (%s); no further tools run", exc)
-            return f"LLM call failed: {exc}. No further tools were run."
+            reason = model_not_found(exc, self.model) or str(exc)
+            logger.warning("LLM call failed (%s); no further tools run", reason)
+            return f"LLM call failed: {reason.splitlines()[0]}. No further tools were run."
 
     def _run_with_litellm(self, task: str, litellm: Any) -> str:
         messages: list[dict[str, Any]] = [{"role": "user", "content": task}]
