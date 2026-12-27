@@ -81,6 +81,10 @@ _CAVEATS = [
     r"is in a PyPI release",
     r"gives 4\.0\.0",
     r"PyPI 4\.0\.0 has no",
+    r"not yet in a PyPI release",
+    r"after the next release",
+    r"[Tt]he next PyPI release",
+    r"[Uu]ntil a release with",
 ]
 CAVEAT = re.compile("|".join(p.replace(" ", r"[\s>]+") for p in _CAVEATS))
 CAVEAT_HEADING = "### Sentences that say the release is not out"
@@ -137,3 +141,13 @@ def test_caveat_pattern_catches_a_wrapped_sentence():
     text = "> **Availability:** newer than the latest PyPI\n> release (4.0.0)."
     assert CAVEAT.search(text)
     assert not CAVEAT.search("whose `4.0.0` release delivered the v4-v7 milestones")
+
+
+def test_caveat_pattern_catches_the_roadmap_and_bundle_wording():
+    for text in (
+        "On `main`, not yet in a PyPI release",
+        "`uvx apyrobo mcp` after the next release",
+        "- The next PyPI release, so `uvx apyrobo mcp` works",
+        "Until a release with `apyrobo mcp` is on PyPI it is\n  pinned",
+    ):
+        assert CAVEAT.search(text), text

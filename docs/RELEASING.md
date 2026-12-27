@@ -116,9 +116,9 @@ the sentence that explains why the page installs from GitHub:
 - `packaging/mcpb/pyproject.toml`
 
 In `packaging/mcpb/pyproject.toml` (the Claude Desktop bundle) the pinned git
-dependency becomes `"apyrobo>=4.2"` (the new release's version). Set the
-bundle's `version` in `packaging/mcpb/manifest.json` if it should match the
-release. Then build the bundle and attach `apyrobo.mcpb` to the GitHub Release
+dependency becomes `"apyrobo>=4.2"` (the new release's version) and the
+comment above it that explains the pin goes. Set the bundle's `version` in
+`packaging/mcpb/manifest.json` if it should match the release. Then build the bundle and attach `apyrobo.mcpb` to the GitHub Release
 by hand (nothing publishes it):
 
 ```bash
@@ -147,6 +147,8 @@ newcomer reads "not on PyPI yet" after it is:
 
 - `README.md` under "### Try it in 60 seconds (no robot, no ROS)": the line under the one-liner
 - `README.md` under "### Install": the note that the last release (4.0.0) is older
+- `README.md` under "## Roadmap": "The safety layer, released." (the next PyPI release item)
+- `ROADMAP.md` under "## Now — Agent safety / MCP (October 2026 →)": "not yet in a PyPI release" in the `apyrobo mcp` row, "after the next release" in the One-command try-out row, and "The next PyPI release" under **Next**
 - `llms.txt` under "## MCP server (start here)": the not-in-a-PyPI-release line
 - `demos/drone_survey/README.md` under "# Demo: 10-Drone Coordinated Survey": the "To run on real hardware" paragraph
 - `demos/ts_interop/README.md` under "## Run it (mock robot, laptop, seconds)": "Execute mode is newer than the 4.0.0 release"
@@ -156,9 +158,11 @@ newcomer reads "not on PyPI yet" after it is:
 - `docs/conformance_results.md` under "## Reproduce any row": why the line installs from GitHub
 - `docs/first-real-robot.md` under "## 3. Check it on `mock://`": the PyPI release (4.0.0) note
 - `docs/mcp.md` under "## Try it in a minute": the Availability note
+- `docs/mcp.md` under "## How APYROBO fits with other robot MCP servers": "`uvx apyrobo mcp` after the next release" in the APYROBO row
 - `docs/mcp.md` under "### Let apyrobo print the snippet": "until `apyrobo mcp` is in a PyPI release"
 - `docs/quickstart_5min.md` under "## What's Next": the MCP row's not-in-PyPI note
 - `docs/skill_packaging.md` under "## 5. Testing": the last PyPI release (4.0.0) paragraph
+- `packaging/mcpb/README.md` under "# Claude Desktop bundle (.mcpb)": "Until a release with `apyrobo mcp` is on PyPI" in the `pyproject.toml` bullet
 
 The tests that check this wording name 4.0.0 too
 (`git grep -l "4\.0\.0" tests/`); update them with the pages. The scaffold
