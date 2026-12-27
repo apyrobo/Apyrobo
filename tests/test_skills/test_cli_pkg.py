@@ -155,3 +155,41 @@ class TestPkgRemove:
         result = _run_cli("remove", "nonexistent-pkg", registry_dir=str(tmp_registry))
         assert result.returncode != 0
         assert "not installed" in result.stdout
+
+
+class TestPkgInstallPipPackage:
+    """apyrobo pkg install on a package made by apyrobo init."""
+
+    def test_init_package_points_to_pip(self, tmp_path: Path, tmp_registry: Path) -> None:
+        pkg_dir = tmp_path / "my-robot"
+        init = subprocess.run(
+            [sys.executable, "-m", "apyrobo.cli", "init", "my-robot",
+             "--directory", str(pkg_dir)],
+            capture_output=True, text=True, timeout=30,
+        )
+        assert init.returncode == 0, init.stderr
+        assert (pkg_dir / "pyproject.toml").exists()
+
+        result = _run_cli("install", str(pkg_dir), registry_dir=str(tmp_registry))
+        assert result.returncode == 1
+        assert f"pip install -e {pkg_dir}" in result.stdout
+        assert "apyrobo skills" in result.stdout
+        assert "skill-package.json found" not in result.stdout
+        assert not any(tmp_registry.iterdir())
+
+    def test_dir_with_both_manifests_uses_skill_package(
+        self, tmp_path: Path, tmp_registry: Path,
+    ) -> None:
+        import shutil
+
+        pkg_dir = tmp_path / "builtin"
+        shutil.copytree(SKILLS_DIR / "builtin-skills", pkg_dir)
+        (pkg_dir / "pyproject.toml").write_text("[project]\nname = 'x'\n")
+        result = _run_cli("install", str(pkg_dir), registry_dir=str(tmp_registry))
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert "Installed:" in result.stdout
+
+    def test_empty_list_mentions_pip_packages(self, tmp_registry: Path) -> None:
+        result = _run_cli("list", registry_dir=str(tmp_registry))
+        assert "No packages installed" in result.stdout
+        assert "apyrobo init are installed with pip" in result.stdout

@@ -585,6 +585,10 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo pkg install ./my-robot` on a package made by `apyrobo init` failed
+  with "No skill-package.json found". It now says the folder is a Python
+  package and to install it with `pip install -e ./my-robot`, after which
+  `apyrobo skills` lists it. An empty `apyrobo pkg list` says the same.
 - The error for `ros2://` without ROS 2 no longer offers `gazebo://` "for sim":
   `gazebo://` is a mock that does not connect to Gazebo. It now says so and
   points at the Simulated Nav2 in Gazebo Docker profile in
