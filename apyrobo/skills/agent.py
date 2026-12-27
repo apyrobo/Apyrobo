@@ -23,7 +23,12 @@ from typing import Any, Generator
 
 from apyrobo.core.robot import Robot
 from apyrobo.core.schemas import TaskResult, TaskStatus, RecoveryAction
-from apyrobo.llm_models import DEFAULT_MAX_TOKENS, DEFAULT_OPENAI_MODEL, quiet_litellm
+from apyrobo.llm_models import (
+    DEFAULT_MAX_TOKENS,
+    DEFAULT_OPENAI_MODEL,
+    model_not_found,
+    quiet_litellm,
+)
 from apyrobo.skills.skill import Skill, BUILTIN_SKILLS
 from apyrobo.skills.executor import SkillGraph, SkillExecutor, ExecutionEvent, ExecutionState, SkillStatus
 from apyrobo.skills.registry import SkillRegistry, DEFAULT_REGISTRY_DIR
@@ -1126,6 +1131,17 @@ def _empty_answer_error(model: str, finish_reason: str | None) -> RuntimeError:
     return RuntimeError(f"model {model} returned an empty answer{detail}")
 
 
+def _completion(litellm: Any, model: str, **kwargs: Any) -> Any:
+    """litellm.completion(), with a model the provider does not know named as such."""
+    try:
+        return litellm.completion(model=model, **kwargs)
+    except Exception as exc:
+        message = model_not_found(exc, model)
+        if message is None:
+            raise
+        raise RuntimeError(message) from exc
+
+
 class LLMProvider(AgentProvider):
     """
     LLM-backed planner using litellm for model-agnostic access.
@@ -1178,8 +1194,9 @@ Respond ONLY with a JSON array. No explanation, no markdown."""
             capabilities=json.dumps(capabilities),
         )
 
-        response = litellm.completion(
-            model=self._model,
+        response = _completion(
+            litellm,
+            self._model,
             messages=[
                 {"role": "system", "content": system},
                 {"role": "user", "content": task},
@@ -1225,8 +1242,9 @@ Respond ONLY with a JSON array. No explanation, no markdown."""
             capabilities=json.dumps(capabilities),
         )
 
-        response = litellm.completion(
-            model=self._model,
+        response = _completion(
+            litellm,
+            self._model,
             messages=[
                 {"role": "system", "content": system},
                 {"role": "user", "content": task},
@@ -1358,8 +1376,9 @@ class ToolCallingProvider(AgentProvider):
 
         # Try with tool_choice='auto'; fall back if model doesn't support it
         try:
-            response = litellm.completion(
-                model=self._model,
+            response = _completion(
+                litellm,
+                self._model,
                 messages=messages,
                 tools=tools,
                 tool_choice="auto",
@@ -1421,8 +1440,9 @@ class ToolCallingProvider(AgentProvider):
             ),
         }]
 
-        response = litellm.completion(
-            model=self._model,
+        response = _completion(
+            litellm,
+            self._model,
             messages=text_messages,
         )
         content = getattr(response.choices[0].message, "content", "") or ""
