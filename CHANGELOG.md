@@ -585,6 +585,11 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- The CPU install steps for `examples/08_lerobot_checkpoint.py` (its
+  docstring, its missing-LeRobot hint and `docs/policy_skills.md`) installed
+  the newest CPU torch, 2.16, which lerobot 0.7 does not accept, so the next
+  step swapped it for the CUDA build from PyPI (about 3 GB more on a machine
+  with no GPU). The first step now asks for `"torch<2.16" "torchvision<0.30"`.
 - An LLM planner whose model the provider does not know (a retired or
   misspelled name, which Anthropic and OpenAI answer with a 404) fell back to
   the rule planner with only the provider's JSON as the reason. The reason now
