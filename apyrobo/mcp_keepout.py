@@ -159,6 +159,11 @@ def nav2_config(mask_path: PurePath) -> str:
     )
     return (
         "# Servers: run these two with a lifecycle manager that lists both.\n"
+        "# Then check both are up: `ros2 lifecycle get <node>` must say active for\n"
+        "# /keepout_filter_mask_server and /keepout_costmap_filter_info_server.\n"
+        "# If either is not, or the costmaps log 'Filter mask was not received',\n"
+        "# Nav2 plans straight through the zones: bring each to active with\n"
+        "# `ros2 lifecycle set <node> configure`, then `ros2 lifecycle set <node> activate`.\n"
         "keepout_filter_mask_server:\n"
         "  ros__parameters:\n"
         '    frame_id: "map"\n'

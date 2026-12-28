@@ -104,3 +104,13 @@ def test_a_second_run_replaces_the_earlier_pair(tmp_path):
     assert sorted(p.name for p in tmp_path.iterdir()) == ["keepout_mask.pgm", "keepout_mask.yaml"]
     meta, width, height, pixels = _mask(tmp_path)
     assert _black(meta, width, height, pixels) == (10.0, 10.0, 11.0, 11.0)
+
+
+def test_section_says_to_check_both_servers_are_active():
+    section = _section()
+    for node in ("keepout_filter_mask_server", "keepout_costmap_filter_info_server"):
+        assert f"ros2 lifecycle get /{node}" in section
+    assert "`active`" in section
+    assert "Filter mask was not received" in section
+    assert "ros2 lifecycle set <node> configure" in section
+    assert "ros2 lifecycle set <node> activate" in section
