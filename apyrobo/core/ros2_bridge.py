@@ -1023,6 +1023,24 @@ if _HAS_ROS2:
                 self._nav_state,
             )
 
+        def _nav2_goal_yaw(self, x: float, y: float) -> float:
+            """The heading sent with a Nav2 goal at (x, y).
+
+            Normally the direction from the robot to the goal. A goal within
+            GOAL_TOLERANCE_M already counts as reached for Nav2's goal checker,
+            so all Nav2 would do is turn the robot to that direction, which
+            from a few centimetres away can be straight back the way it came.
+            The robot then faces away from wherever it drove from, and the
+            next goal ahead of it starts with a half turn. For such a goal the
+            robot keeps its current heading.
+            """
+            dx = x - self._position[0]
+            dy = y - self._position[1]
+            heading = self._orientation
+            if math.hypot(dx, dy) <= self.GOAL_TOLERANCE_M and math.isfinite(heading):
+                return float(heading)
+            return math.atan2(dy, dx)
+
         def _move_nav2(self, x: float, y: float, speed: float | None = None) -> None:
             """Send a NavigateToPose goal to Nav2."""
             goal_msg = NavigateToPose.Goal()
@@ -1033,10 +1051,7 @@ if _HAS_ROS2:
             goal_msg.pose.pose.position.y = y
             goal_msg.pose.pose.position.z = 0.0
 
-            # Point toward the goal
-            target_yaw = math.atan2(
-                y - self._position[1], x - self._position[0]
-            )
+            target_yaw = self._nav2_goal_yaw(x, y)
             goal_msg.pose.pose.orientation = self._yaw_to_quat(target_yaw)
 
             # A NavigateToPose goal has no speed: cap the drive through

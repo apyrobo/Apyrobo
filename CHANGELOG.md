@@ -594,6 +594,11 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- On `ros2://` with Nav2, a move to a point within 0.25 m of the robot
+  (which Nav2 counts as reached at once) sent a heading pointing at that
+  point, so the robot turned on the spot, often straight back the way it
+  came. In the Nav2 sim the next move ahead then never got going ("Failed to
+  make progress"). Such a goal now keeps the robot's current heading.
 - `apyrobo mcp keepout` printed its two mask servers with no way to tell if
   they came up. On Jazzy the lifecycle manager timed out configuring them, the
   costmaps never got the mask, and Nav2 planned straight through the zone with
