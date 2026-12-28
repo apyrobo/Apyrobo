@@ -21,6 +21,8 @@ CLIENT_NAMES = {
     "cline": "Cline",
     "windsurf": "Windsurf (Cascade)",
     "zed": "Zed",
+    "lmstudio": "LM Studio",
+    "goose": "Goose",
 }
 
 

@@ -39,6 +39,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TextIO
 
+import yaml
+
 from apyrobo.__version__ import __version__
 
 #: Source used with ``uvx --from`` for versions PyPI has no ``apyrobo mcp`` in.
@@ -56,7 +58,7 @@ ROBOT_EXTRAS = {
 }
 
 CLIENTS = ("claude-desktop", "cursor", "claude-code", "vscode", "codex", "gemini", "antigravity",
-           "cline", "windsurf", "zed")
+           "cline", "windsurf", "zed", "lmstudio", "goose")
 #: Clients whose docs say they do not support MCP elicitation, which
 #: ``--confirm-moves`` needs: with it every motion command would be refused.
 NO_ELICITATION = {
@@ -517,6 +519,18 @@ def config_location(client: str, platform: str | None = None) -> str:
     if client == "zed":
         # Zed's MCP docs name no path, only the command that opens the file.
         return "your Zed settings file (in Zed, run 'zed: open settings file')"
+    if client == "lmstudio":
+        # LM Studio's MCP docs (lmstudio.ai/docs/app/mcp) and its 0.3.17 post
+        # name this file, opened in the app from Program > Install > Edit mcp.json.
+        where = "(in LM Studio: Program > Install > Edit mcp.json)"
+        if platform.startswith("win"):
+            return r"%USERPROFILE%\.lmstudio\mcp.json " + where
+        return "~/.lmstudio/mcp.json " + where
+    if client == "goose":
+        # Goose's config-files guide names these two files.
+        if platform.startswith("win"):
+            return r"%APPDATA%\Block\goose\config\config.yaml"
+        return "~/.config/goose/config.yaml"
     if client == "vscode":
         # VS Code's MCP configuration reference names this user file, under
         # $COPILOT_HOME when that is set, as the place for new setups.
@@ -527,12 +541,13 @@ def config_location(client: str, platform: str | None = None) -> str:
 
 def render(client: str, launch: Launch, name: str = "apyrobo",
            platform: str | None = None) -> str:
-    """The text to paste: JSON for desktop clients, Gemini, Cline, Windsurf, Zed; a command for
-    Claude Code or Codex."""
+    """The text to paste: JSON for desktop clients, Gemini, Cline, Windsurf, Zed, LM Studio;
+    YAML for Goose; a command for Claude Code or Codex."""
     platform = platform or sys.platform
-    if client in ("claude-desktop", "cursor", "gemini", "antigravity", "windsurf"):
-        # Gemini CLI's settings.json, Antigravity CLI's mcp_config.json and
-        # Windsurf Cascade's mcp_config.json take the same command/args entry
+    if client in ("claude-desktop", "cursor", "gemini", "antigravity", "windsurf", "lmstudio"):
+        # Gemini CLI's settings.json, Antigravity CLI's mcp_config.json,
+        # Windsurf Cascade's mcp_config.json and LM Studio's mcp.json (which
+        # "follows Cursor's mcp.json notation") take the same command/args entry
         # under "mcpServers" (env is optional). Never
         # "trust": true, which skips Gemini's confirmation before every tool call.
         block = {"mcpServers": {name: {"command": launch.command, "args": launch.args}}}
@@ -547,6 +562,13 @@ def render(client: str, launch: Launch, name: str = "apyrobo",
         # Zed's settings take {"context_servers": {name: {command, args, env}}}.
         entry = {"command": launch.command, "args": launch.args, "env": {}}
         return json.dumps({"context_servers": {name: entry}}, indent=2)
+    if client == "goose":
+        # Goose's config.yaml lists servers under "extensions"; a stdio one
+        # takes name, type, cmd, args, enabled, timeout (seconds) and envs.
+        entry = {"name": name, "type": "stdio", "cmd": launch.command,
+                 "args": list(launch.args), "enabled": True, "timeout": 300, "envs": {}}
+        return yaml.safe_dump({"extensions": {name: entry}}, sort_keys=False,
+                              default_flow_style=False).rstrip("\n")
     if client == "vscode":
         entry = {"type": "stdio", "command": launch.command, "args": launch.args,
                  "tools": ["*"]}
@@ -591,6 +613,20 @@ def cline_add_command(launch: Launch, name: str = "apyrobo",
     return shlex.join(argv)
 
 
+def goose_session_command(launch: Launch, platform: str | None = None) -> str:
+    """The one-off ``goose session --with-extension`` line for the same server.
+
+    Goose takes the whole server command as one string after
+    ``--with-extension`` and keeps it for that session only.
+    """
+    platform = platform or sys.platform
+    if platform.startswith("win"):
+        server = subprocess.list2cmdline([launch.command, *launch.args])
+        return subprocess.list2cmdline(["goose", "session", "--with-extension", server])
+    server = shlex.join([launch.command, *launch.args])
+    return shlex.join(["goose", "session", "--with-extension", server])
+
+
 def hints(client: str, launch: Launch, platform: str | None = None,
           name: str = "apyrobo") -> list[str]:
     """Short lines for stderr: where it goes and what to do next."""
@@ -604,7 +640,7 @@ def hints(client: str, launch: Launch, platform: str | None = None,
                      "its config.toml; 'codex mcp list' shows it.")
     else:
         lines.append(f"Merge this into: {config_location(client, platform)}")
-        key = "context_servers" if client == "zed" else "mcpServers"
+        key = {"zed": "context_servers", "goose": "extensions"}.get(client, "mcpServers")
         lines.append(f"Keep any other servers already under \"{key}\".")
     if client == "zed":
         lines.append("Zed 0.224 and later asks before each tool call, move_to included, "
@@ -629,6 +665,11 @@ def hints(client: str, launch: Launch, platform: str | None = None,
     if client == "windsurf":
         lines.append("This entry is for Windsurf's Cascade agent; Devin Local reads a "
                      "different file, which this command does not print.")
+    if client == "lmstudio":
+        lines.append("Built from LM Studio's docs, not tried in LM Studio itself.")
+    if client == "goose":
+        lines.append("Or, for one session only, run: " + goose_session_command(launch, platform))
+        lines.append("Built from Goose's docs, not tried in Goose itself.")
     if client == "vscode":
         lines.append("An older VS Code setup with .vscode/mcp.json: paste the same "
                      "entry under its top-level \"servers\" key instead, without "
@@ -692,6 +733,13 @@ def ros2_hints(robot: str | None, launch: Launch, ssh: str | None = None,
             "ros2:// needs a sourced ROS 2 environment, and a client starts the "
             "server with its own, not your shell's: run this instead, with "
             f"<distro> set to yours (jazzy, humble, ...): {wrapped}"
+        )
+    elif not ssh and client == "goose":
+        lines.append(
+            "ros2:// needs a sourced ROS 2 environment, and a client starts the "
+            "server with its own, not your shell's: wrap the command as "
+            "cmd: bash with args: [-c, \"source /opt/ros/<distro>/setup.bash && "
+            "exec <the command above>\"]."
         )
     elif not ssh:
         lines.append(
