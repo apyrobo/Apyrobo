@@ -530,16 +530,18 @@ def _wait_until_driving(adapter: Any, start: tuple[float, float]) -> None:
         time.sleep(0.05)
 
 
-def _assert_stopped_short(adapter: Any, action: str) -> tuple[float, float]:
-    """The robot settles, stays put and has not reached GOAL."""
+def _assert_stopped_short(
+    adapter: Any, action: str, goal: tuple[float, float] = GOAL,
+) -> tuple[float, float]:
+    """The robot settles, stays put and has not reached the goal it was sent to."""
     time.sleep(1.5)  # Nav2's last velocity command and a little coasting
     settled = adapter.position
     time.sleep(2.0)
     assert _dist(settled, adapter.position) < 0.05, (
         f"robot still moving 1.5 s after {action}: {settled} then {adapter.position}"
     )
-    assert _dist(settled, GOAL) > STOP_SHORT_OF_GOAL_M, (
-        f"robot reached the goal region despite {action}: {settled}, goal={GOAL}"
+    assert _dist(settled, goal) > STOP_SHORT_OF_GOAL_M, (
+        f"robot reached the goal region despite {action}: {settled}, goal={goal}"
     )
     return settled
 
@@ -769,11 +771,18 @@ def test_driving_into_a_zone_stops_a_running_nav2_goal(robot):
     _wait_until_nav2_ready(adapter, timeout_s=30.0)
 
     start = adapter.position
+    # Nav2 reports arrival anywhere inside its 0.25 m goal tolerance, so the
+    # return to START can end up to ~0.25 m nearer GOAL (seen: x -1.77). From
+    # there, STOP_AFTER_M + ZONE_AHEAD_M + the deepest allowed stop leave too
+    # little of the 0.8 m hop for the 0.25 m goal-region check. Drive the same
+    # 0.8 m along the corridor from wherever the robot actually is; from START
+    # itself this is GOAL.
+    target = (start[0] + GOAL[0] - START[0], GOAL[1])
     ended: list[BaseException | None] = []
 
     def drive() -> None:
         try:
-            enforcer.move(*GOAL)
+            enforcer.move(*target)
             ended.append(None)
         except Exception as exc:
             ended.append(exc)
@@ -802,7 +811,7 @@ def test_driving_into_a_zone_stops_a_running_nav2_goal(robot):
     assert trip["position"][0] >= edge
     assert ended and ended[0] is not None, "a move stopped by the zone check reported success"
 
-    settled = _assert_stopped_short(adapter, "the drive-time zone check")
+    settled = _assert_stopped_short(adapter, "the drive-time zone check", target)
     deepest = STOP_MAX_SPEED * ZONE_CHECK_INTERVAL_S + ZONE_RUN_ON_M
     assert settled[0] - edge < deepest, (
         f"robot stopped {settled[0] - edge:.2f} m into the zone, more than {deepest:.2f} m"
