@@ -962,6 +962,51 @@ class TestMoveNav2:
         adapter._move_nav2(5.0, 5.0)
         assert adapter._nav_state in (NavState.TIMED_OUT, NavState.NAVIGATING)
 
+    def _sent_goal_yaw(self, adapter, x, y):
+        """Run _move_nav2 to (x, y) and return the yaw of the goal it sent."""
+        adapter._goal_accept_timeout_sec = 0.05
+        sent = []
+
+        def fake_send(msg, feedback_callback=None):
+            sent.append(msg)
+            return MagicMock()
+
+        adapter._nav2_client.send_goal_async.side_effect = fake_send
+        adapter._move_nav2(x, y)
+        assert sent, "no goal was sent"
+        return ROS2Adapter._quat_to_yaw(sent[0].pose.pose.orientation)
+
+    def test_goal_heading_points_from_the_robot_to_a_far_goal(self):
+        adapter, _ = _build_adapter(has_nav2=True)
+        adapter._position = (-1.2, -0.5)
+        adapter._orientation = 0.0
+        yaw = self._sent_goal_yaw(adapter, -2.0, -0.5)
+        assert abs(abs(yaw) - math.pi) < 1e-6
+
+    def test_goal_within_tolerance_keeps_the_robots_heading(self):
+        # Seen in the Nav2 sim: a move back to START ended 0.25 m short, so
+        # the next move_to(START) from there turned the robot to face START,
+        # and the drive ahead to GOAL then never got going.
+        adapter, _ = _build_adapter(has_nav2=True)
+        adapter._position = (-1.752, -0.515)
+        adapter._orientation = 0.05
+        yaw = self._sent_goal_yaw(adapter, -2.0, -0.5)
+        assert abs(yaw - 0.05) < 1e-6
+
+    def test_goal_just_past_tolerance_points_at_the_goal(self):
+        adapter, _ = _build_adapter(has_nav2=True)
+        adapter._position = (0.0, 0.0)
+        adapter._orientation = 0.0
+        yaw = self._sent_goal_yaw(adapter, -(ROS2Adapter.GOAL_TOLERANCE_M + 0.01), 0.0)
+        assert abs(abs(yaw) - math.pi) < 1e-6
+
+    def test_goal_within_tolerance_with_no_heading_points_at_the_goal(self):
+        adapter, _ = _build_adapter(has_nav2=True)
+        adapter._position = (0.0, 0.0)
+        adapter._orientation = float("nan")
+        yaw = self._sent_goal_yaw(adapter, 0.0, 0.1)
+        assert abs(yaw - math.pi / 2) < 1e-6
+
     def test_move_nav2_resends_an_unanswered_goal(self):
         """A goal whose answer is lost is sent again; the resend's answer counts."""
         adapter, _ = _build_adapter(has_nav2=True)

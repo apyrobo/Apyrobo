@@ -177,7 +177,7 @@ Status: completed  (1/1 steps)
 
 When you call `agent.execute("navigate to (2.5, 3.0)", robot=robot)`, the ROS 2 adapter:
 
-1. **Tries Nav2 first** — sends a `NavigateToPose` action goal with the target pose in the `map` frame, pointing toward the goal.
+1. **Tries Nav2 first** — sends a `NavigateToPose` action goal with the target pose in the `map` frame, pointing toward the goal (a goal within 0.25 m, which Nav2 already counts as reached, keeps the robot's current heading instead of turning it round).
 2. **Falls back to cmd_vel** if Nav2 is not available — runs a proportional controller loop at 10 Hz until within 0.25 m of the target.
 3. **Waits up to `nav_timeout_sec`** (default 120 s) for completion.
 4. **Reports pose** via the `/odom` subscription using best-effort QoS (configurable).
