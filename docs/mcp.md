@@ -253,6 +253,53 @@ elicitation, so `--confirm-moves` cannot work there (every move would be
 refused); `apyrobo mcp config zed --confirm-moves` refuses with a one-line
 error instead of printing a config that cannot move.
 
+### LM Studio
+
+Add the same `mcpServers` block as Claude Desktop's below to LM Studio's
+`mcp.json`: `~/.lmstudio/mcp.json` on macOS and Linux,
+`%USERPROFILE%\.lmstudio\mcp.json` on Windows, or open it in the app under
+Program → Install → Edit mcp.json. Keep any other servers under
+`"mcpServers"`. `apyrobo mcp config lmstudio` prints it with the absolute
+path of `uvx`. With a local model loaded, this runs `mock://` without an API
+key; whether the model picks the right tool is up to the model. LM Studio's
+docs don't say whether it supports MCP elicitation, so `--confirm-moves` is
+not confirmed there. This follows
+[LM Studio's MCP docs](https://lmstudio.ai/docs/app/mcp) as read in December
+2026 (MCP since LM Studio 0.3.17); we have not tried it with LM Studio
+itself.
+
+### Goose
+
+Add to Goose's `config.yaml` (`~/.config/goose/config.yaml` on macOS and
+Linux, `%APPDATA%\Block\goose\config\config.yaml` on Windows), keeping any
+other entries under `extensions:`:
+
+```yaml
+extensions:
+  apyrobo:
+    name: apyrobo
+    type: stdio
+    cmd: uvx
+    args:
+    - --from
+    - git+https://github.com/apyrobo/Apyrobo
+    - apyrobo
+    - mcp
+    - --max-speed
+    - '0.5'
+    enabled: true
+    timeout: 300
+    envs: {}
+```
+
+`apyrobo mcp config goose` prints this entry with the absolute path of `uvx`,
+and a `goose session --with-extension "<command>"` line that adds the server
+for one session only. Goose can run a local model, so this works without an
+API key too. Goose's docs don't say whether it supports MCP elicitation, so
+`--confirm-moves` is not confirmed there. This follows
+[Goose's config files guide](https://block.github.io/goose/docs/guides/config-files)
+as read in December 2026; we have not tried it with Goose itself.
+
 ### Claude Desktop
 
 Add to `claude_desktop_config.json` (Settings → Developer → Edit Config):
@@ -324,7 +371,7 @@ apyrobo mcp config claude-desktop --max-speed 0.5 --no-go 2,2,4,4
 
 prints the block above with the absolute path of `uvx` on this machine (GUI
 clients don't read your shell's `PATH`) and says where the config file is on
-your OS. Use `cursor`, `vscode`, `claude-code`, `codex`, `gemini`, `antigravity`, `cline`, `windsurf` or `zed` instead of
+your OS. Use `cursor`, `vscode`, `claude-code`, `codex`, `gemini`, `antigravity`, `cline`, `windsurf`, `zed`, `lmstudio` or `goose` instead of
 `claude-desktop` for those clients, and `--launcher apyrobo` to start the installed `apyrobo` rather
 than `uvx` (the same install you ran it from, so a venv works without
 activating it; without uvx on `PATH` that is the default). It takes the same `--robot`, `--policy`, `--policy-file`,
@@ -900,6 +947,8 @@ try one move on `mock://` before you rely on it.
 | Cline | Not confirmed; its MCP docs don't mention it | Not stated; its docs say to keep `autoApprove` to safe tools (see [Cline](#cline)) | [Cline MCP server docs](https://docs.cline.bot/mcp/configuring-mcp-servers) |
 | Windsurf (Cascade) | Not confirmed; its docs don't mention it | Not checked | [Windsurf docs](https://docs.windsurf.com/llms-full.txt) |
 | Zed | No | Yes, by default (see [Zed](#zed)) | [Zed MCP docs](https://zed.dev/docs/ai/mcp) |
+| LM Studio | Not confirmed; its MCP docs don't mention it | Not checked | [LM Studio MCP docs](https://lmstudio.ai/docs/app/mcp) |
+| Goose | Not confirmed; its config docs don't mention it | Not checked | [Goose config files guide](https://block.github.io/goose/docs/guides/config-files) |
 
 Cursor staff note that a tool call waiting on a question can time out if
 nobody answers for a while; when it does, the robot does not move. If the

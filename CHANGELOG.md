@@ -24,9 +24,9 @@ Each line links the docs that back it.
   unknown name is refused. `move_to(place="kitchen")` drives to a named
   place, so the model no longer copies the numbers.
   [Name the places](docs/mcp.md#name-the-places).
-- `apyrobo mcp config <client>` prints the setup for ten clients: Claude
+- `apyrobo mcp config <client>` prints the setup for twelve clients: Claude
   Desktop, Claude Code, Cursor, VS Code, Codex CLI, Gemini CLI, Antigravity
-  CLI, Cline, Windsurf (Cascade) and Zed. [Let apyrobo print the snippet](docs/mcp.md#let-apyrobo-print-the-snippet).
+  CLI, Cline, Windsurf (Cascade), Zed, LM Studio and Goose. [Let apyrobo print the snippet](docs/mcp.md#let-apyrobo-print-the-snippet).
   For Claude Desktop there is also a one-click bundle you can build from the
   repo. [Build and check](packaging/mcpb/README.md#build-and-check).
   `apyrobo mcp selftest` shows what your limits do on `mock://` before you
@@ -83,6 +83,13 @@ Each line links the docs that back it.
   on 127.0.0.1 by default. Details under Fixed and Changed below.
 
 ### Added
+- `apyrobo mcp config lmstudio` and `apyrobo mcp config goose` print the
+  entry for LM Studio's `mcp.json` and Goose's `config.yaml` and say where
+  each file is on your OS; for Goose also a one-session
+  `goose session --with-extension` line. Both clients run local models, so
+  `mock://` can be driven without an API key. Built from each client's docs,
+  not tried in the clients; docs/mcp.md has a section for each and a row in
+  the "Where `--confirm-moves` works" table.
 - `docs/mcp.md` says how to run mcp-ros2 beside `apyrobo mcp`: start it
   with `--read-only`, or deny the velocity topic and the Nav2 actions that
   move a base, so every move still goes through `apyrobo mcp`'s limits.
