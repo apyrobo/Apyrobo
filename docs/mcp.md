@@ -1179,6 +1179,17 @@ parameters to paste: two servers, which need a lifecycle manager listing both,
 and the filter for both costmaps. Run it again whenever the zones change, and
 restart those servers.
 
+Check that both servers came up before you trust the mask: `ros2 lifecycle get
+/keepout_filter_mask_server` and `ros2 lifecycle get
+/keepout_costmap_filter_info_server` must both say `active`. On Jazzy (commit
+6cc86d6) the lifecycle manager timed out configuring them ("failed to send
+response to change_state (timeout)"), the costmaps logged "Filter mask was not
+received", and every route Nav2 planned went straight through the zone. Bringing
+each server up by hand with `ros2 lifecycle set <node> configure` and then
+`ros2 lifecycle set <node> activate` fixed it: both costmaps logged "Received
+filter mask" and Nav2 stopped planning through the zone. The printed
+parameters carry the same check as a comment.
+
 A pixel goes black if any part of it touches a zone, rectangle or polygon, so a
 zone can grow by up to a pixel on each side but not shrink. The mask is in the map frame, covering the
 zones plus 1 m. Allowed areas are not drawn.
@@ -1194,7 +1205,9 @@ printed parameters and the mask. In the first run Nav2's planned route went
 around the zone, and the robot drove until its centre was 0.08 m short of the
 zone, stopped there ("Failed to make progress") and never arrived. In the
 second, Nav2's route still crossed the zone for the 90 s after the mask servers
-started, so the server refused every move and the robot stayed put. In neither run did the robot enter the zone. Nav2 does not inflate a
+started, so the server refused every move and the robot stayed put; the
+lifecycle timeout above produces exactly that, though that run did not check the
+servers' state. In neither run did the robot enter the zone. Nav2 does not inflate a
 keepout mask, so the route hugs the zone's edge. No test in CI covers this. The
 feature stays experimental until a robot gets around a zone with this mask, so
 check it in simulation first.

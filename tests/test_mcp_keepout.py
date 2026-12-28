@@ -102,6 +102,26 @@ def test_the_config_covers_both_costmaps_and_names_the_mask():
         assert params["keepout_filter"]["filter_info_topic"] == info["filter_info_topic"]
 
 
+def test_the_config_says_how_to_check_both_servers_came_up():
+    # On Jazzy the lifecycle manager timed out configuring these servers, the
+    # costmaps never got the mask, and Nav2 planned through the zone with no
+    # error a user would see. The printed config names the check and the fix.
+    config = nav2_config(Path("/maps/keepout_mask.yaml"))
+    parsed = yaml.safe_load(config)
+    comments = [line for line in config.splitlines() if line.startswith("#")]
+    text = " ".join(comments)
+    for node in ("keepout_filter_mask_server", "keepout_costmap_filter_info_server"):
+        assert node in parsed
+        assert f"/{node}" in text
+    assert "ros2 lifecycle get <node>" in text
+    assert "must say active" in text
+    assert "Filter mask was not received" in text
+    assert "ros2 lifecycle set <node> configure" in text
+    assert "ros2 lifecycle set <node> activate" in text
+    # The check sits with the servers, before the costmap block.
+    assert config.index("ros2 lifecycle get") < config.index("keepout_filter_mask_server:")
+
+
 @pytest.mark.parametrize("mask", [
     PureWindowsPath(r"C:\Users\robot\maps\keepout_mask.yaml"),
     PurePosixPath('/maps/a "quoted" name/keepout_mask.yaml'),

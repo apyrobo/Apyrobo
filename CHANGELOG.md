@@ -594,6 +594,11 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo mcp keepout` printed its two mask servers with no way to tell if
+  they came up. On Jazzy the lifecycle manager timed out configuring them, the
+  costmaps never got the mask, and Nav2 planned straight through the zone with
+  nothing a user would notice. The printed parameters and `docs/mcp.md` now
+  say to check both with `ros2 lifecycle get`, and how to bring them up by hand.
 - The CPU install steps for `examples/08_lerobot_checkpoint.py` (its
   docstring, its missing-LeRobot hint and `docs/policy_skills.md`) installed
   the newest CPU torch, 2.16, which lerobot 0.7 does not accept, so the next
