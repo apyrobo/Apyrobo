@@ -594,6 +594,13 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo mcp` could not plan with Claude: `--provider llm` always used
+  OpenAI's default model, there was no `--model`, and `--provider claude`
+  was refused as unknown. It now takes the aliases `apyrobo plan` takes
+  (`claude` or `anthropic` plans with the Anthropic default model) and
+  `--model`, which `apyrobo mcp config` carries into the server line;
+  `--model` with the rule planner stops the start and says to add
+  `--provider llm`. The model-not-found message now names `apyrobo mcp`.
 - On `ros2://` with Nav2, a move to a point within 0.25 m of the robot
   (which Nav2 counts as reached at once) sent a heading pointing at that
   point, so the robot turned on the spot, often straight back the way it

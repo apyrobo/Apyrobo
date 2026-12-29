@@ -135,6 +135,7 @@ def server_args(
     max_move_seconds: float | None = None,
     check_zones_during_move: bool = False,
     watchdog_interval: float | None = None,
+    model: str | None = None,
 ) -> list[str]:
     """The ``apyrobo mcp`` flags to pass through, in a stable order.
 
@@ -152,6 +153,7 @@ def server_args(
     _refuse_blank("--policy-file", policy_file, "the path of a JSON or YAML policy file")
     _refuse_blank("--audit-log", audit_log, "the path of the file to append to")
     _refuse_blank("--provider", provider, "a planner name such as rule")
+    _refuse_blank("--model", model, "a LiteLLM model name")
 
     out: list[str] = []
     if robot:
@@ -208,6 +210,11 @@ def server_args(
             raise ValueError(f"unknown --provider {provider!r}; choose one of "
                              f"{', '.join(known)}")
         out += ["--provider", provider]
+    if model:
+        from apyrobo.mcp_server import resolve_planner
+
+        resolve_planner(provider or "rule", model)  # the server's own refusal
+        out += ["--model", model]
     return out
 
 
@@ -249,16 +256,19 @@ def _check_robot(robot: str, remote: bool) -> None:
 
 def _known_providers() -> list[str]:
     """The ``--provider`` names the server can start with, as ``Agent`` reads them."""
+    from apyrobo.llm_models import PROVIDER_ALIASES
     from apyrobo.skills.agent import _PROVIDERS
 
-    return ["rule", "auto", *(name for name in _PROVIDERS if name != "rule")]
+    return ["rule", "auto", *(name for name in _PROVIDERS if name != "rule"), *PROVIDER_ALIASES]
 
 
 def _provider(flags: Sequence[str]) -> str | None:
-    """The ``--provider`` value in ``flags``, if any."""
+    """The planner ``--provider`` in ``flags`` names, if any (``claude`` is ``llm``)."""
+    from apyrobo.llm_models import resolve_provider
+
     for i, flag in enumerate(flags[:-1]):
         if flag == "--provider":
-            return flags[i + 1]
+            return resolve_provider(flags[i + 1])[0]
     return None
 
 
@@ -799,6 +809,7 @@ def _merged_flags(args: argparse.Namespace) -> dict:
         ),
         "audit_log": pick("audit_log"),
         "provider": pick("provider"),
+        "model": pick("model"),
         "max_move_seconds": pick("max_move_seconds"),
         "check_zones_during_move": bool(
             getattr(args, "check_zones_during_move", False)

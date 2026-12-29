@@ -100,7 +100,7 @@ SAFETY_FLAGS = (
 )
 
 # Options of ``apyrobo mcp`` that are not safety settings.
-NOT_SAFETY_FLAGS = {"--help", "--robot", "--provider"}
+NOT_SAFETY_FLAGS = {"--help", "--robot", "--provider", "--model"}
 
 # Flags server.json cannot describe, with the reason. A named argument in the
 # registry schema is rendered as ``--flag=<value>``; it has no form for a flag

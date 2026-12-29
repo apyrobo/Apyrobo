@@ -17,6 +17,30 @@ DEFAULT_OPENAI_MODEL = "gpt-6-luna"
 # Reasoning models spend part of this before they write the answer.
 DEFAULT_MAX_TOKENS = 4096
 
+#: Short ``--provider`` names: the planner each stands for and its model.
+PROVIDER_ALIASES: dict[str, tuple[str, str]] = {
+    "anthropic": ("llm", DEFAULT_ANTHROPIC_MODEL),
+    "claude": ("llm", DEFAULT_ANTHROPIC_MODEL),
+    "openai": ("llm", DEFAULT_OPENAI_MODEL),
+    "gpt": ("llm", DEFAULT_OPENAI_MODEL),
+    "gpt4": ("llm", DEFAULT_OPENAI_MODEL),
+    "gpt-4": ("llm", DEFAULT_OPENAI_MODEL),
+    "ollama": ("llm", "ollama/llama3"),
+}
+
+
+def resolve_provider(provider: str, model: str | None = None) -> tuple[str, str | None]:
+    """``(planner, model)`` for a ``--provider`` name such as ``claude``.
+
+    An alias gives its planner and default model; a ``model`` that is given
+    wins over that default. Any other name comes back unchanged.
+    """
+    alias = PROVIDER_ALIASES.get(provider.lower())
+    if alias:
+        planner, default_model = alias
+        return planner, model or default_model
+    return provider, model
+
 
 def model_not_found(exc: BaseException, model: str) -> str | None:
     """The message for a provider that says ``model`` does not exist, else None.
@@ -37,8 +61,8 @@ def model_not_found(exc: BaseException, model: str) -> str | None:
         return None
     first = (
         f"model {model} was not found by its provider: it may be retired or "
-        "misspelled; choose another with --model (apyrobo plan and execute) "
-        "or Agent(model=...)"
+        "misspelled; choose another with --model (apyrobo plan, execute "
+        "and mcp) or Agent(model=...)"
     )
     return f"{first}\n{text}" if text else first
 
