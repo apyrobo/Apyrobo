@@ -102,8 +102,18 @@ for topic in /odom /scan; do
     done
 done
 
+# collision_monitor's scan source: burger.yaml gives it source_timeout 0.2 s,
+# exactly the period of the burger's 5 Hz lidar (its model.sdf), so every
+# scan goes stale just before the next one lands and collision_monitor stops
+# the robot ~100 times per START -> GOAL -> START trip. 1.0 s is Nav2's own
+# default (nav2_bringup nav2_params.yaml); the node-level 5.0 s is unchanged.
+SCAN_SOURCE_TIMEOUT=1.0
 PARAMS=$(mktemp --suffix=.yaml)
-sed 's/enable_stamped_cmd_vel: true/enable_stamped_cmd_vel: false/' "$PARAMS_SRC" > "$PARAMS"
+sed -e 's/enable_stamped_cmd_vel: true/enable_stamped_cmd_vel: false/' \
+    -e "s/^\(      source_timeout:\) 0\.2$/\1 $SCAN_SOURCE_TIMEOUT/" \
+    "$PARAMS_SRC" > "$PARAMS"
+grep -q "^      source_timeout: $SCAN_SOURCE_TIMEOUT$" "$PARAMS" \
+    || echo "[gz_nav_boot] WARN: scan source_timeout not found in $PARAMS_SRC; collision_monitor may stop the robot on stale scans" >&2
 
 echo "[gz_nav_boot] launching Nav2 (SLAM mode)…"
 ros2 launch nav2_bringup bringup_launch.py \

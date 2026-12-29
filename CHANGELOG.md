@@ -594,6 +594,11 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- On the Jazzy Gazebo profile (`gz-jazzy-nav`), Nav2's collision_monitor
+  stopped the robot about 100 times on one short round trip: TurtleBot3's
+  `burger.yaml` gives the scan a 0.2 s timeout, the period of its 5 Hz lidar.
+  `tests/integration/gz_nav_boot.sh` now sets it to 1.0 s (Nav2's default);
+  in three runs the robot was stopped none and arrived each time.
 - docs/mcp.md no longer says a keepout mask from `apyrobo mcp keepout` makes
   Nav2 drive around a zone. In ten simulated runs it kept the robot out but got
   it around only once, so the section now presents it as a second fence and
