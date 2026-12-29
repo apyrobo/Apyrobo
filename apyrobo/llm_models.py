@@ -1,7 +1,9 @@
 """The models apyrobo picks when nobody names one.
 
 Vendors switch models off, so each name stands here once. A model that a user
-sets, in code, with ``--model`` or in apyrobo.yaml, is passed on unchanged.
+sets with ``--model`` or ``Agent(model=...)`` is passed on unchanged.
+``agent.model`` in apyrobo.yaml is read only by scripts/preflight.py today;
+plan, execute and mcp do not read it.
 """
 
 import logging
