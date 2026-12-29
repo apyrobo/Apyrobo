@@ -594,6 +594,10 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- docs/mcp.md no longer says a keepout mask from `apyrobo mcp keepout` makes
+  Nav2 drive around a zone. In ten simulated runs it kept the robot out but got
+  it around only once, so the section now presents it as a second fence and
+  says to rely on APYROBO's own zone checks for the limit.
 - `apyrobo mcp`'s `robot_status` said `"state": "disconnected"` for a
   `ros2://` robot whose odometry was live and that `move_to` drove. The
   ROS 2 adapter now reports connected once its node is on the ROS graph,
