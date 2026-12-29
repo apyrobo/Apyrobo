@@ -47,7 +47,12 @@ from apyrobo.skills.registry import SkillRegistry, PackageConflict
 from apyrobo.safety.enforcer import SafetyEnforcer, SafetyPolicy
 from apyrobo.safety.confidence import ConfidenceEstimator
 from apyrobo.config import ApyroboConfig
-from apyrobo.llm_models import DEFAULT_ANTHROPIC_MODEL, DEFAULT_OPENAI_MODEL
+from apyrobo.llm_models import (
+    DEFAULT_ANTHROPIC_MODEL,
+    DEFAULT_OPENAI_MODEL,
+    PROVIDER_ALIASES,
+    resolve_provider,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -55,15 +60,7 @@ from apyrobo.llm_models import DEFAULT_ANTHROPIC_MODEL, DEFAULT_OPENAI_MODEL
 # ---------------------------------------------------------------------------
 
 # Friendly short-names and their (provider, model) translations.
-_PROVIDER_ALIASES: dict[str, tuple[str, str]] = {
-    "anthropic": ("llm", DEFAULT_ANTHROPIC_MODEL),
-    "claude": ("llm", DEFAULT_ANTHROPIC_MODEL),
-    "openai": ("llm", DEFAULT_OPENAI_MODEL),
-    "gpt": ("llm", DEFAULT_OPENAI_MODEL),
-    "gpt4": ("llm", DEFAULT_OPENAI_MODEL),
-    "gpt-4": ("llm", DEFAULT_OPENAI_MODEL),
-    "ollama": ("llm", "ollama/llama3"),
-}
+_PROVIDER_ALIASES = PROVIDER_ALIASES
 
 _PROVIDER_TABLE = f"""\
   Provider name       Equivalent to
@@ -89,13 +86,7 @@ def _count(n: int, word: str) -> str:
     return f"{n} {word}" if n == 1 else f"{n} {word}s"
 
 
-def _resolve_provider(provider: str, model: str | None = None) -> tuple[str, str | None]:
-    """Expand friendly aliases to (provider, model). Returns (provider, model)."""
-    alias = _PROVIDER_ALIASES.get(provider.lower())
-    if alias:
-        resolved_provider, default_model = alias
-        return resolved_provider, model or default_model
-    return provider, model
+_resolve_provider = resolve_provider
 
 
 _MODEL_HELP = (
@@ -2174,6 +2165,7 @@ def cmd_mcp(args: argparse.Namespace) -> None:
             no_go_zones=zones,
             allowed_areas=areas,
             provider=args.provider,
+            model=getattr(args, "model", None),
             policy_file=getattr(args, "policy_file", None),
             confirm_moves=getattr(args, "confirm_moves", False),
             audit_log=getattr(args, "audit_log", None),
@@ -3956,7 +3948,11 @@ def main() -> None:
                        help="How often the watchdog and the drive-time zone check look at "
                             "the robot's position during a move, 0.2 to 10 (default: 2)")
     p_mcp.add_argument("--provider", default="rule",
-                       help="Planner for plan_task/execute_task (default: rule, no API key)")
+                       help="Planner for plan_task/execute_task (default: rule, no API key); "
+                            "llm, or claude or openai for that vendor's default model")
+    p_mcp.add_argument("--model", default=None, metavar="MODEL",
+                       help="LiteLLM model for an LLM --provider, e.g. "
+                            f"{DEFAULT_ANTHROPIC_MODEL} or {DEFAULT_OPENAI_MODEL}")
     mcp_sub = p_mcp.add_subparsers(dest="mcp_command")
     p_mcp_config = mcp_sub.add_parser(
         "config",
@@ -4006,6 +4002,8 @@ def main() -> None:
     p_mcp_config.add_argument("--provider", dest="cfg_provider", default=None,
                               metavar="PROVIDER",
                               help="Planner for plan_task/execute_task (default: rule)")
+    p_mcp_config.add_argument("--model", dest="cfg_model", default=None, metavar="MODEL",
+                              help="LiteLLM model for an LLM --provider")
     p_mcp_config.add_argument("--ssh", dest="cfg_ssh", default=None, metavar="USER@HOST",
                               help="Start the server on this machine over ssh "
                                    "(key-based login required)")

@@ -3262,6 +3262,27 @@ def watchdog_interval_seconds(value: Any, where: str = "--watchdog-interval") ->
 # Providers that plan through litellm. Without it they would fall back to
 # the rule planner on every call, and only a stderr line would say so.
 _LITELLM_PROVIDERS = ("llm", "tool_calling")
+# Providers that plan without a model: --model means nothing to them.
+_MODELLESS_PROVIDERS = ("rule", "multi_turn")
+
+
+def resolve_planner(provider: str, model: str | None = None) -> tuple[str, str | None]:
+    """``(planner, model)`` the server plans with, for ``--provider`` and ``--model``.
+
+    ``claude`` or ``anthropic`` plans with the Anthropic default model, as in
+    ``apyrobo plan``; ``--model`` overrides it. ``--model`` with a planner
+    that takes no model is refused rather than ignored, so nobody believes a
+    model planned when the rule planner did.
+    """
+    from apyrobo.llm_models import resolve_provider
+
+    planner, model = resolve_provider(provider, model)
+    if model and planner in _MODELLESS_PROVIDERS:
+        raise ValueError(
+            f"--model needs an LLM provider; --provider {provider} plans without a "
+            f"model. Use --provider llm --model {model}"
+        )
+    return planner, model
 
 
 def _check_provider_installed(provider: str) -> None:
@@ -3270,14 +3291,17 @@ def _check_provider_installed(provider: str) -> None:
     ``apyrobo mcp selftest`` calls this too: it plans with the rule planner,
     so without the check it would pass a config whose server never starts.
     """
+    from apyrobo.llm_models import PROVIDER_ALIASES, resolve_provider
     from apyrobo.skills.agent import _PROVIDERS
 
     known = ["rule", "auto", *(name for name in _PROVIDERS if name != "rule")]
-    if provider not in known:
+    planner = resolve_provider(provider)[0]
+    if planner not in known:
         raise ValueError(
-            f"unknown --provider {provider!r}; choose one of {', '.join(known)}"
+            f"unknown --provider {provider!r}; choose one of "
+            f"{', '.join([*known, *PROVIDER_ALIASES])}"
         )
-    if provider in _LITELLM_PROVIDERS and importlib.util.find_spec("litellm") is None:
+    if planner in _LITELLM_PROVIDERS and importlib.util.find_spec("litellm") is None:
         raise ImportError(
             f"--provider {provider} needs litellm, which is not installed. "
             "Install it with: pip install 'apyrobo[llm]', "
@@ -3316,6 +3340,7 @@ def build_server(
     max_move_seconds: float | None = None,
     check_zones_during_move: bool = False,
     watchdog_interval: float | None = None,
+    model: str | None = None,
 ) -> MCPServer:
     """Discover the robot, wrap it in a safety enforcer and return the server.
 
@@ -3329,7 +3354,9 @@ def build_server(
     drive-time zone check on; the file's key can turn it on too, and
     neither can turn the other off. ``watchdog_interval``
     (``--watchdog-interval``) overrides the file's ``watchdog_interval``;
-    with neither, the policy's default (2 s) stays.
+    with neither, the policy's default (2 s) stays. ``provider`` takes the
+    aliases ``apyrobo plan`` takes (``claude``, ``openai``, …) and ``model``
+    (``--model``) names the LLM; see :func:`resolve_planner`.
     """
     from apyrobo.core.robot import Robot
     from apyrobo.safety.enforcer import POLICY_REGISTRY, SafetyEnforcer, SafetyPolicy
@@ -3342,6 +3369,7 @@ def build_server(
         watchdog_interval = watchdog_interval_seconds(watchdog_interval)
     if agent is None:
         _check_provider_installed(provider)
+        provider, model = resolve_planner(provider, model)
     log = AuditLog(audit_log) if audit_log is not None else None
     file_cfg = load_policy_file(policy_file) if policy_file is not None else {}
     base_name = policy or file_cfg.get("base") or "default"
@@ -3384,7 +3412,7 @@ def build_server(
         if agent is None:
             from apyrobo.skills.agent import Agent
 
-            agent = Agent(provider=provider)
+            agent = Agent(provider=provider, **({"model": model} if model else {}))
         _connect_robot(robot, robot_uri)
     enforcer = SafetyEnforcer(robot, policy=safety)
     toolbox = RobotToolbox(robot, enforcer, agent, robot_uri)
