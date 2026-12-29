@@ -594,6 +594,11 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo mcp`'s `robot_status` said `"state": "disconnected"` for a
+  `ros2://` robot whose odometry was live and that `move_to` drove. The
+  ROS 2 adapter now reports connected once its node is on the ROS graph,
+  and disconnected after `disconnect()`. `connect()` still starts the
+  odometry health monitor, which `apyrobo mcp` does not start.
 - `apyrobo mcp` could not plan with Claude: `--provider llm` always used
   OpenAI's default model, there was no `--model`, and `--provider claude`
   was refused as unknown. It now takes the aliases `apyrobo plan` takes
