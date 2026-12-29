@@ -312,7 +312,11 @@ collision_monitor:
 ```
 
 Size the box to your robot's footprint and speed, and check the topic names
-against your own launch files. Test it in simulation and then at low speed with
+against your own launch files. A `source_timeout` under a source (here
+`scan:`) overrides the node's; keep it at least two scan periods. TurtleBot3's
+Jazzy `burger.yaml` sets 0.2 s for its 5 Hz lidar, and in our Gazebo runs that
+stopped the robot about 100 times on one short round trip; 1.0 s stopped it
+none. Test it in simulation and then at low speed with
 a person at the e-stop: put an object in front of the robot and see that it
 stops.
 
