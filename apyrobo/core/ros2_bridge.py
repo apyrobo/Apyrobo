@@ -50,6 +50,7 @@ from enum import Enum
 from typing import Any
 
 from apyrobo.core.adapters import (  # noqa: F401  (check_move_speed re-exported)
+    AdapterState,
     CapabilityAdapter,
     check_move_speed,
     register_adapter,
@@ -672,6 +673,12 @@ if _HAS_ROS2:
                 t0 = time.time()
                 while self._position_frame != "map" and (time.time() - t0) < self._map_tf_wait_sec:
                     time.sleep(0.1)
+
+            # The node is on the ROS graph, so the adapter is connected now:
+            # get_health()["state"] and is_connected said "disconnected" on a
+            # working robot until connect() ran, and apyrobo mcp never calls
+            # it for ros2://. connect() still starts the odometry monitor.
+            self._state = AdapterState.CONNECTED
 
             logger.info(
                 "ROS2Adapter ready for %s [nav2=%s, odom=%s, pos=(%.1f, %.1f)]",

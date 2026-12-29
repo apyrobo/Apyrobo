@@ -2234,3 +2234,41 @@ class TestArrivalAfterNav2Success:
         with patch.object(adapter, "_move_cmd_vel"):
             adapter.move(1.0, 1.0)
         assert adapter.last_arrival is None
+
+
+# ===========================================================================
+# Connection state once the node is on the ROS graph
+# ===========================================================================
+
+class TestConnectedOnceCreated:
+    """apyrobo mcp never calls connect() for ros2://, so the state must be
+    true from creation: robot_status said "disconnected" on a working robot."""
+
+    def test_a_new_adapter_reports_connected(self):
+        adapter, _ = _build_adapter(has_nav2=True)
+        assert adapter.is_connected is True
+        assert adapter.state == bridge_module.AdapterState.CONNECTED
+        assert adapter.get_health()["state"] == "connected"
+
+    def test_creating_it_starts_no_health_monitor(self):
+        adapter, _ = _build_adapter(has_nav2=False)
+        assert adapter.health is None
+
+    def test_disconnect_reports_disconnected_and_fires_callbacks(self):
+        monitor = MagicMock()
+        adapter, _ = _build_adapter(has_nav2=False, health_monitor=monitor)
+        lost = []
+        adapter.on_disconnect(lambda: lost.append(True))
+        adapter.disconnect()
+        assert adapter.is_connected is False
+        assert adapter.get_health()["state"] == "disconnected"
+        assert lost == [True]
+        monitor.stop.assert_called_once()
+
+    def test_connect_after_disconnect_reconnects_and_starts_the_monitor(self):
+        monitor = MagicMock()
+        adapter, _ = _build_adapter(has_nav2=False, health_monitor=monitor)
+        adapter.disconnect()
+        adapter.connect()
+        assert adapter.get_health()["state"] == "connected"
+        monitor.start.assert_called_once()
