@@ -1166,8 +1166,16 @@ and nothing is sent to the robot. Nav2 turns the robot as part of a `move_to`.
 
 ### Write a Nav2 keepout mask
 
-Experimental. This turns the zones the server refuses into a mask for Nav2's
-keepout filter, so that Nav2 plans and drives around them:
+Experimental, and a second fence, not a way around a zone. This turns the
+zones the server refuses into a mask for Nav2's keepout filter. In every
+simulated run so far (nine on Jazzy, one on Humble) the mask kept the robot's
+centre out of the zone, but the robot got around the zone only once, on one leg
+of one run. Every other time it stopped at the zone's edge, wedged against it,
+or every move was refused because Nav2's route still crossed the zone. So rely
+on APYROBO's own zone checks for the limit: they refuse a move whose target or
+route enters a zone and, with `--check-zones-during-move`, stop a move that
+drives into one. The mask is an extra layer that Nav2 enforces on its own plans
+and replans. Write one with:
 
 ```bash
 apyrobo mcp keepout --policy-file your_policy.yaml --out ~/maps
@@ -1208,10 +1216,17 @@ zone, stopped there ("Failed to make progress") and never arrived. In the
 second, Nav2's route still crossed the zone for the 90 s after the mask servers
 started, so the server refused every move and the robot stayed put; the
 lifecycle timeout above produces exactly that, though that run did not check the
-servers' state. In neither run did the robot enter the zone. Nav2 does not inflate a
-keepout mask, so the route hugs the zone's edge. No test in CI covers this. The
-feature stays experimental until a robot gets around a zone with this mask, so
-check it in simulation first.
+servers' state. In neither run did the robot enter the zone. Seven more Jazzy
+runs (commits 6cc86d6 and 511a2b3) tried the plain mask, a gray fade around the
+zone, a black border of the robot's radius, that border with the fade outside
+it, and a gray band at the zone's edge. The plain mask got the robot to the goal
+once (it timed out on the way back); in the other six the robot stopped at the
+edge of the black cells or wedged against it. Nav2 applies costmap filters after
+the inflation layer, so the route hugs the zone's edge, and once the robot's
+footprint touches black cells the controller finds "No valid trajectories" and
+the recoveries cannot move it. Those runs also had `collision_monitor` stopping
+the robot on stale scans, so they are not a clean test of the controller alone.
+No test in CI covers this. Check it in simulation first.
 
 ## Troubleshooting
 

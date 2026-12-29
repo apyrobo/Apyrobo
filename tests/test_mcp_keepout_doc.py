@@ -114,3 +114,20 @@ def test_section_says_to_check_both_servers_are_active():
     assert "Filter mask was not received" in section
     assert "ros2 lifecycle set <node> configure" in section
     assert "ros2 lifecycle set <node> activate" in section
+
+
+def test_section_leads_with_keepout_as_a_second_fence():
+    section = _section()
+    lead = section[: section.index("```bash")]
+    assert "second fence, not a way around a zone" in lead
+    assert "rely on APYROBO's own zone checks" in lead
+    # The flag the lead names for the drive-time check is one apyrobo mcp takes.
+    assert "`--check-zones-during-move`" in lead
+    result = subprocess.run(
+        [sys.executable, "-m", "apyrobo", "mcp", "--help"],
+        capture_output=True, text=True, timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "--check-zones-during-move" in result.stdout
+    # The old promise that Nav2 drives around the zones is gone.
+    assert "plans and drives around them" not in section
