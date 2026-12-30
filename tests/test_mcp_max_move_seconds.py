@@ -28,8 +28,14 @@ def make_client():
         client.close()
 
 
+# A limit long enough for the safety check before the move reaches the robot
+# on a loaded CI runner: at 0.3 s it sometimes ran out first, the move was
+# never sent, and the robot's list of moves came back short.
+LIMIT = 2
+
+
 def test_a_move_past_the_limit_is_stopped_and_reported(make_client):
-    server, robot, client = make_client(max_move_seconds=0.3)
+    server, robot, client = make_client(max_move_seconds=LIMIT)
     started = time.monotonic()
     client.send(move())
     assert robot.moving.wait(10)
@@ -39,15 +45,16 @@ def test_a_move_past_the_limit_is_stopped_and_reported(make_client):
     assert reply["result"]["isError"] is True
     text = text_of(reply)
     assert text.startswith(
-        "STOPPED: move_to was still running after --max-move-seconds (0.3 s)"
+        "STOPPED: move_to was still running after --max-move-seconds (2 s)"
     )
     assert "Last known position: (" in text
     assert elapsed < 5
 
 
 def test_the_next_move_gets_its_own_limit(make_client):
-    server, robot, client = make_client(max_move_seconds=0.3)
+    server, robot, client = make_client(max_move_seconds=LIMIT)
     client.send(move())
+    assert robot.moving.wait(10), "the first move never reached the robot"
     assert text_of(client.reply(2)).startswith("STOPPED:")
     robot.moving.clear()
     client.send(move(5, 3.0))
