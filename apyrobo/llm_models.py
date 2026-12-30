@@ -16,6 +16,11 @@ from typing import Any
 DEFAULT_ANTHROPIC_MODEL = "claude-sonnet-5-5"
 DEFAULT_OPENAI_MODEL = "gpt-6-luna"
 
+# The compute profiles in apyrobo/profiles/schema.py.
+DEFAULT_ANTHROPIC_FAST_MODEL = "claude-haiku-4-5-20251001"  # base and cpu-only
+WORKSTATION_GPU_PROFILE_MODEL = "claude-sonnet-4-6"
+CLOUD_PROFILE_MODEL = "claude-opus-4-7"
+
 # Reasoning models spend part of this before they write the answer.
 DEFAULT_MAX_TOKENS = 4096
 
