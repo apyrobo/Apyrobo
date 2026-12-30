@@ -106,6 +106,12 @@ prints `LLM provider failed (...)` with the error and plans with the rule
 planner instead. A task the rule planner reads, like the one above, still
 runs; any other task is refused with a reason that names the LLM's error.
 
+That is the repo install. On PyPI 4.0.0 (`pip install apyrobo`), litellm
+refuses both default models above because 4.0.0 sends them a temperature they
+do not accept, so every plan falls back to the rule planner; and a task the
+rule planner does not read is reported `completed` after a status report and
+nothing else. To plan with Claude or GPT today, install from the repo.
+
 ---
 
 ## Step 4: Add Safety Enforcement

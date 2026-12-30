@@ -594,6 +594,11 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `docs/quickstart_5min.md` says what Step 3 does on PyPI 4.0.0: litellm
+  refuses `claude-sonnet-5-5` and `gpt-6-luna` there (4.0.0 sends a
+  temperature they do not accept), and a task the rule planner does not read
+  is reported `completed`. The page's failure paragraph is about the repo
+  install.
 - On the Jazzy Gazebo profile (`gz-jazzy-nav`), Nav2's collision_monitor
   stopped the robot about 100 times on one short round trip: TurtleBot3's
   `burger.yaml` gives the scan a 0.2 s timeout, the period of its 5 Hz lidar.
