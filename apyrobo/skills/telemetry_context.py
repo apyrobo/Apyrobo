@@ -21,11 +21,12 @@ Usage::
     from apyrobo.skills.telemetry_context import TelemetryContextProvider
     from apyrobo.skills.agent import Agent
     from apyrobo.core.robot import Robot
+    from apyrobo.llm_models import DEFAULT_ANTHROPIC_FAST_MODEL
 
     robot = Robot.discover("mock://turtlebot4")
     telemetry = TelemetryContextProvider(robot, refresh_interval=5.0)
 
-    agent = Agent(provider="llm", model="claude-haiku-4-5-20251001",
+    agent = Agent(provider="llm", model=DEFAULT_ANTHROPIC_FAST_MODEL,
                   telemetry_provider=telemetry)
 
     graph = agent.plan("navigate to the charging dock", robot)
