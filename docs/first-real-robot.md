@@ -316,7 +316,12 @@ against your own launch files. A `source_timeout` under a source (here
 `scan:`) overrides the node's; keep it at least two scan periods. TurtleBot3's
 Jazzy `burger.yaml` sets 0.2 s for its 5 Hz lidar, and in our Gazebo runs that
 stopped the robot about 100 times on one short round trip; 1.0 s stopped it
-none. Test it in simulation and then at low speed with
+none. collision_monitor judges a scan stale by comparing its time stamp with
+collision_monitor's own clock, so a clock mismatch makes every scan stale: if
+the warning `Robot to stop due to invalid source` repeats and the robot never
+moves, check that every Nav2 node and the sensor driver use the same clock
+(`use_sim_time` on all of them in simulation; time sync such as chrony between
+computers on a real robot). Test it in simulation and then at low speed with
 a person at the e-stop: put an object in front of the robot and see that it
 stops.
 

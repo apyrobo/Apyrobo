@@ -599,6 +599,10 @@ Each line links the docs that back it.
   `burger.yaml` gives the scan a 0.2 s timeout, the period of its 5 Hz lidar.
   `tests/integration/gz_nav_boot.sh` now sets it to 1.0 s (Nav2's default);
   in three runs the robot was stopped none and arrived each time.
+- `docs/first-real-robot.md` step 7 now says what a clock mismatch looks like:
+  collision_monitor compares each scan's stamp with its own clock, so a node off
+  sim time, or a lidar computer out of sync, makes every scan stale and the
+  robot stops on every command.
 - docs/mcp.md no longer says a keepout mask from `apyrobo mcp keepout` makes
   Nav2 drive around a zone. In ten simulated runs it kept the robot out but got
   it around only once, so the section now presents it as a second fence and

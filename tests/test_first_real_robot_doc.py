@@ -291,3 +291,10 @@ def test_measure_your_stop_command_uses_real_flags(monkeypatch, capsys):
     assert flags
     for flag in flags + ["--check-zones-during-move", "--watchdog-interval"]:
         assert flag in help_text, flag
+
+
+def test_collision_monitor_step_names_the_clock_mismatch_stop():
+    text = " ".join(TEXT.split())
+    assert "Robot to stop due to invalid source" in text
+    assert "use the same clock" in text
+    assert "`use_sim_time` on all of them in simulation" in text
