@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 from apyrobo import mcp_server
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -25,6 +27,24 @@ def test_it_gives_the_try_out_the_config_command_and_the_guide():
     assert "apyrobo mcp --max-speed 0.5 --no-go 2,2,4,4" in text
     assert "apyrobo mcp config claude-desktop" in text
     assert "(docs/mcp.md)" in text
+
+
+def test_the_llm_planner_flags_it_names_are_real(monkeypatch, capsys):
+    from apyrobo.cli import main
+    from apyrobo.llm_models import DEFAULT_ANTHROPIC_MODEL, DEFAULT_OPENAI_MODEL
+
+    text = " ".join(_text().split())
+    for flag in ("--provider claude", "--provider llm", "--model"):
+        assert flag in text, flag
+    assert f"`{DEFAULT_ANTHROPIC_MODEL}`" in text
+    assert f"`{DEFAULT_OPENAI_MODEL}`" in text
+    assert "apyrobo mcp --provider llm config <client>" in text
+    monkeypatch.setattr("sys.argv", ["apyrobo", "mcp", "--help"])
+    with pytest.raises(SystemExit):
+        main()
+    help_text = capsys.readouterr().out
+    assert "--provider" in help_text
+    assert "--model" in help_text
 
 
 def test_it_names_every_tool_the_server_has():

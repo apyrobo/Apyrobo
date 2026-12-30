@@ -23,6 +23,12 @@ can be `claude-desktop`, `cursor`, `claude-code`, `vscode`, `codex`, `gemini`, `
 uvx --from git+https://github.com/apyrobo/Apyrobo apyrobo mcp config claude-desktop --max-speed 0.5 --no-go 2,2,4,4
 ```
 
+`plan_task` and `execute_task` plan with a rule planner by default, with no API key. To plan
+with an LLM, add `--provider claude` (Anthropic's `claude-sonnet-5-5`, reads `ANTHROPIC_API_KEY`)
+or `--provider llm` (OpenAI's `gpt-6-luna`, reads `OPENAI_API_KEY`), and `--model` for another
+LiteLLM model. It needs `pip install 'apyrobo[llm]'`; `apyrobo mcp --provider llm config <client>`
+adds that extra to the uvx command. Details: [docs/mcp.md](docs/mcp.md).
+
 What it does:
 
 - A speed above the limit is clamped, and the result says so. On `ros2://` the limit
