@@ -603,6 +603,8 @@ Each line links the docs that back it.
   collision_monitor compares each scan's stamp with its own clock, so a node off
   sim time, or a lidar computer out of sync, makes every scan stale and the
   robot stops on every command.
+- `llms.txt` now says `apyrobo mcp` can plan with an LLM: `--provider claude`
+  or `--provider llm`, `--model`, and the `apyrobo[llm]` extra it needs.
 - docs/mcp.md no longer says a keepout mask from `apyrobo mcp keepout` makes
   Nav2 drive around a zone. In ten simulated runs it kept the robot out but got
   it around only once, so the section now presents it as a second fence and
