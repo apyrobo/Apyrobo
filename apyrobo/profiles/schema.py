@@ -21,6 +21,12 @@ import os
 from dataclasses import dataclass, field
 from typing import Any
 
+from apyrobo.llm_models import (
+    CLOUD_PROFILE_MODEL,
+    DEFAULT_ANTHROPIC_FAST_MODEL,
+    WORKSTATION_GPU_PROFILE_MODEL,
+)
+
 
 @dataclass
 class ComputeProfile:
@@ -31,7 +37,7 @@ class ComputeProfile:
 
     # LLM settings
     llm_provider: str = "anthropic"          # "anthropic" | "ollama" | "openai" | ...
-    llm_model: str = "claude-haiku-4-5-20251001"   # default model for this tier
+    llm_model: str = DEFAULT_ANTHROPIC_FAST_MODEL   # default model for this tier
     llm_api_base: str = ""                   # override base URL (e.g. local Ollama endpoint)
 
     # Context / throughput limits
@@ -113,7 +119,7 @@ _BUILTIN_PROFILES: list[ComputeProfile] = [
         name="workstation-gpu",
         description="Linux workstation with discrete GPU (≥ 8 GB VRAM)",
         llm_provider="anthropic",
-        llm_model="claude-sonnet-4-6",
+        llm_model=WORKSTATION_GPU_PROFILE_MODEL,
         max_context_tokens=32_768,
         max_output_tokens=4_096,
         gpu_available=True,
@@ -127,7 +133,7 @@ _BUILTIN_PROFILES: list[ComputeProfile] = [
         name="cloud",
         description="Cloud VM or container — no GPU constraints, best model available",
         llm_provider="anthropic",
-        llm_model="claude-opus-4-7",
+        llm_model=CLOUD_PROFILE_MODEL,
         max_context_tokens=200_000,
         max_output_tokens=8_192,
         gpu_available=False,
@@ -140,7 +146,7 @@ _BUILTIN_PROFILES: list[ComputeProfile] = [
         name="cpu-only",
         description="CPU-only x86 machine — server, CI, or developer laptop without GPU",
         llm_provider="anthropic",
-        llm_model="claude-haiku-4-5-20251001",
+        llm_model=DEFAULT_ANTHROPIC_FAST_MODEL,
         max_context_tokens=8_192,
         max_output_tokens=1_024,
         gpu_available=False,
