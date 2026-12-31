@@ -601,6 +601,13 @@ Each line links the docs that back it.
   stayed put. It now raises `ConnectionError` with the reason and what to
   check, and `navigate_to()` returns `success=False` with that reason. The
   stub when rclpy is not installed is unchanged.
+- `apyrobo.moveit.MoveItAdapter` no longer pretends after a failed connect
+  either. With rclpy installed, a `connect()` that fails (no node, wrong
+  `ROS_DOMAIN_ID`, `move_group` not running) used to switch to stub mode, so
+  planning, motion and gripper calls answered `success=True` while the arm
+  stayed put. It now raises `ConnectionError` with the reason and what to
+  check, and those calls return `success=False` with that reason. The stub
+  when rclpy is not installed is unchanged.
 - `docs/quickstart_5min.md` says what Step 3 does on PyPI 4.0.0: litellm
   refuses `claude-sonnet-5-5` and `gpt-6-luna` there (4.0.0 sends a
   temperature they do not accept), and a task the rule planner does not read

@@ -8,6 +8,7 @@ offline development.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import threading
 import time
@@ -92,6 +93,8 @@ class MoveItAdapter:
 
     Without rclpy the adapter stubs every call, resolving immediately with
     ``success=True`` and plausible state updates.
+    With rclpy installed, a failed ``connect()`` raises ``ConnectionError``
+    and leaves the adapter disconnected; it never falls back to the stub.
     """
 
     def __init__(self, config: MoveItConfig | None = None) -> None:
@@ -110,6 +113,7 @@ class MoveItAdapter:
         }
         # Last planned trajectory — stored so execute_motion() can act on it
         self._pending_trajectory: Optional[Any] = None
+        self._connect_error: str = ""
 
     # ------------------------------------------------------------------
     # Lifecycle
@@ -147,9 +151,36 @@ class MoveItAdapter:
                 "MoveItAdapter connected (group=%s)", self.config.planning_group
             )
         except Exception as exc:
-            logger.warning("MoveIt connect failed (%s) — stub mode", exc)
-            self._stub_mode = True
-            self._connected = True
+            # Fail closed: rclpy is installed, so the caller means a real arm.
+            # Falling back to the stub here would report motions as done while
+            # nothing moves.
+            self._teardown_partial_connect()
+            self._connected = False
+            self._connect_error = (
+                f"MoveIt connect failed: {exc}. Check that ROS 2 is sourced, "
+                "ROS_DOMAIN_ID matches the robot, and move_group is running."
+            )
+            logger.error("%s", self._connect_error)
+            raise ConnectionError(self._connect_error) from exc
+
+    def _teardown_partial_connect(self) -> None:
+        """Release whatever a failed connect() created before it raised."""
+        if self._executor is not None:
+            with contextlib.suppress(Exception):
+                self._executor.shutdown(timeout_sec=2)
+            self._executor = None
+        if self._node is not None:
+            with contextlib.suppress(Exception):
+                self._node.destroy_node()
+            self._node = None
+        self._joint_sub = None
+        self._spin_thread = None
+
+    def _not_connected(self) -> MotionResult:
+        """The result every motion call returns before a successful connect()."""
+        return MotionResult(
+            success=False, message=self._connect_error or "not connected"
+        )
 
     async def disconnect(self) -> None:
         self._moving = False
@@ -223,7 +254,7 @@ class MoveItAdapter:
         Returns a ``MotionResult`` indicating whether planning succeeded.
         """
         if not self._connected:
-            return MotionResult(success=False, message="not connected")
+            return self._not_connected()
 
         start = time.monotonic()
         await asyncio.sleep(0.05)  # simulate planning time
@@ -294,7 +325,7 @@ class MoveItAdapter:
     async def move_to_joint_target(self, target: JointTarget) -> MotionResult:
         """Plan and execute a joint-space motion in one call."""
         if not self._connected:
-            return MotionResult(success=False, message="not connected")
+            return self._not_connected()
         plan = await self.plan_motion(target)
         if not plan.success:
             return plan
@@ -303,7 +334,7 @@ class MoveItAdapter:
     async def move_to_pose_target(self, target: PoseTarget) -> MotionResult:
         """Plan and execute a Cartesian-space motion in one call."""
         if not self._connected:
-            return MotionResult(success=False, message="not connected")
+            return self._not_connected()
         plan = await self.plan_motion(target)
         if not plan.success:
             return plan
@@ -378,7 +409,7 @@ class MoveItAdapter:
         if not waypoints:
             return MotionResult(success=True, trajectory_length=0, message="no waypoints")
         if not self._connected:
-            return MotionResult(success=False, message="not connected")
+            return self._not_connected()
 
         results: list[MotionResult] = []
         for wp in waypoints:
@@ -408,7 +439,7 @@ class MoveItAdapter:
         In stub mode succeeds immediately.  With rclpy, sends a gripper action.
         """
         if not self._connected:
-            return MotionResult(success=False, message="not connected")
+            return self._not_connected()
         self._moving = True
         try:
             await asyncio.sleep(0.05)
@@ -424,7 +455,7 @@ class MoveItAdapter:
         In stub mode succeeds immediately.  With rclpy, sends a gripper action.
         """
         if not self._connected:
-            return MotionResult(success=False, message="not connected")
+            return self._not_connected()
         self._moving = True
         try:
             await asyncio.sleep(0.05)
