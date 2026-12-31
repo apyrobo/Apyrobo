@@ -88,7 +88,6 @@ class SimToRealTransfer:
             sim_robot = _through_enforcer(Robot.discover(self._sim_uri), self._safety_policy)
 
             if agent is not None:
-                task = str(plan) if not hasattr(plan, "get_execution_order") else "sim_task"
                 if hasattr(plan, "get_execution_order"):
                     from apyrobo.skills.executor import SkillExecutor
                     executor = SkillExecutor(sim_robot)
@@ -112,7 +111,6 @@ class SimToRealTransfer:
                 )
             else:
                 # Basic stub: execute plan steps against sim robot
-                order = plan.get_execution_order() if hasattr(plan, "get_execution_order") else []
                 from apyrobo.skills.executor import SkillExecutor
                 executor = SkillExecutor(sim_robot)
                 result = executor.execute_graph(plan)

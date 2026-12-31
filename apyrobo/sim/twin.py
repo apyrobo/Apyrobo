@@ -87,7 +87,6 @@ class DigitalTwinSync:
         fields = self.config.state_fields
 
         physical_state = self._physical.read_state(fields)
-        sim_state = self._sim.get_state(fields)
 
         self._apply_physical_to_sim(physical_state)
         updated_sim_state = self._sim.get_state(fields)

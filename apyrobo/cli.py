@@ -3096,7 +3096,7 @@ def cmd_init(args: argparse.Namespace) -> None:
     # .github/workflows/ci.yml
     gh_dir = out_dir / ".github" / "workflows"
     gh_dir.mkdir(parents=True, exist_ok=True)
-    (gh_dir / "ci.yml").write_text(textwrap.dedent(f"""\
+    (gh_dir / "ci.yml").write_text(textwrap.dedent("""\
         name: CI
 
         on: [push, pull_request]
@@ -3340,10 +3340,10 @@ def cmd_tutorial(args: argparse.Namespace) -> None:
     for i, step in enumerate(_TUTORIAL_STEPS, 1):
         total = len(_TUTORIAL_STEPS)
         print(f"  ┌─ {step['title']} ({i}/{total})")
-        print(f"  │")
+        print("  │")
         for line in step["description"].splitlines():
             print(f"  │  {line}")
-        print(f"  │")
+        print("  │")
 
         if step.get("cli"):
             print(f"  │  $ {step['cli']}")
@@ -3351,7 +3351,7 @@ def cmd_tutorial(args: argparse.Namespace) -> None:
             for line in step["code"].splitlines():
                 print(f"  │  >>> {line}" if not line.startswith(" ") else f"  │  ... {line}")
 
-        print(f"  │")
+        print("  │")
 
         if interactive and i < total:
             try:
@@ -3377,7 +3377,7 @@ def cmd_tutorial(args: argparse.Namespace) -> None:
                 finished = False
                 break
         else:
-            print(f"  └─")
+            print("  └─")
 
         if step.get("code") and not step.get("cli"):
             try:
