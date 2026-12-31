@@ -235,3 +235,60 @@ class TestGetNavigationStatus:
             adapter.navigate_to(NavigationGoal(x=1.0, y=0.0))
         )
         assert adapter.get_navigation_status() == "idle"
+
+
+# ---------------------------------------------------------------------------
+# Nav2Adapter with rclpy installed but the connect failing: fail closed
+# ---------------------------------------------------------------------------
+
+class _FailingRclpy:
+    """rclpy stand-in: imports fine, node creation raises."""
+
+    def ok(self):
+        return True
+
+    def init(self):
+        pass
+
+    def create_node(self, name):
+        raise RuntimeError("no ROS 2 graph reachable")
+
+    def shutdown(self):
+        pass
+
+
+class TestNav2AdapterConnectFailure:
+    @pytest.fixture
+    def adapter(self, monkeypatch):
+        import apyrobo.nav2 as nav2_mod
+        monkeypatch.setattr(nav2_mod, "_RCLPY_AVAILABLE", True)
+        monkeypatch.setattr(nav2_mod, "rclpy", _FailingRclpy())
+        return Nav2Adapter()
+
+    def test_connect_raises_with_reason(self, adapter):
+        with pytest.raises(ConnectionError) as info:
+            asyncio.run(adapter.connect())
+        msg = str(info.value)
+        assert "no ROS 2 graph reachable" in msg
+        assert "ROS_DOMAIN_ID" in msg
+        assert "Nav2 is running" in msg
+
+    def test_failed_connect_does_not_fall_back_to_stub(self, adapter):
+        with pytest.raises(ConnectionError):
+            asyncio.run(adapter.connect())
+        assert adapter._connected is False
+        assert adapter._stub_mode is False
+
+    def test_navigate_after_failed_connect_reports_failure(self, adapter):
+        with pytest.raises(ConnectionError):
+            asyncio.run(adapter.connect())
+        result = asyncio.run(adapter.navigate_to(NavigationGoal(x=1.0, y=2.0)))
+        assert result.success is False
+        assert "Nav2 connect failed" in result.message
+        assert "no ROS 2 graph reachable" in result.message
+        assert adapter.get_current_pose() == {"x": 0.0, "y": 0.0, "yaw": 0.0}
+
+    def test_navigate_without_connect_still_says_not_connected(self, adapter):
+        result = asyncio.run(adapter.navigate_to(NavigationGoal(x=1.0, y=2.0)))
+        assert result.success is False
+        assert result.message == "not connected"
