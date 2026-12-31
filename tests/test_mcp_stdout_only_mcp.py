@@ -11,6 +11,7 @@ and says why on stderr.
 
 from __future__ import annotations
 
+import importlib.machinery
 import importlib.util
 import json
 import subprocess
@@ -107,7 +108,9 @@ def _start_errors() -> list[list[str]]:
              ["--robot", "nosuchscheme://bot"]]
     if importlib.util.find_spec("litellm") is None:
         cases.append(["--provider", "llm"])
-    if importlib.util.find_spec("rclpy") is None:
+    # The import path, not sys.modules: the *_mocked tests leave a MagicMock
+    # rclpy there (no __spec__), and the server runs in a child process.
+    if importlib.machinery.PathFinder.find_spec("rclpy") is None:
         cases.append(["--robot", "ros2://burger"])
     return cases
 

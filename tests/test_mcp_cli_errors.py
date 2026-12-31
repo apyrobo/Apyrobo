@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-import importlib.util
+import importlib.machinery
 import subprocess
 import sys
 
@@ -38,7 +38,10 @@ def test_adapter_start_failure_is_a_readable_error(monkeypatch, capsys, exc):
     assert "Traceback" not in err
 
 
-@pytest.mark.skipif(importlib.util.find_spec("rclpy") is not None,
+# Ask the import path, not sys.modules: the *_mocked tests leave a MagicMock
+# rclpy there, which makes importlib.util.find_spec raise ValueError when this
+# file is collected after them. The child process only sees what is installed.
+@pytest.mark.skipif(importlib.machinery.PathFinder.find_spec("rclpy") is not None,
                     reason="rclpy is installed, ros2:// would start")
 def test_ros2_without_rclpy_exits_cleanly():
     proc = subprocess.run(
