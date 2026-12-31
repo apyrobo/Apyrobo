@@ -367,11 +367,11 @@ class RobotDashboard:
         try:
             from fastapi import FastAPI
             from fastapi.responses import HTMLResponse, JSONResponse
-        except ImportError:
+        except ImportError as exc:
             raise RuntimeError(
                 "fastapi is required for the dashboard.\n"
                 "Install with: pip install 'apyrobo[dashboard]'"
-            )
+            ) from exc
 
         app = FastAPI(title="APYROBO Live Dashboard", version="5.0.0")
 
@@ -721,8 +721,8 @@ def create_app(
     try:
         from fastapi import FastAPI
         from fastapi.responses import PlainTextResponse, HTMLResponse, JSONResponse
-    except ImportError:
-        raise RuntimeError("fastapi is required for the dashboard. Install with: pip install fastapi")
+    except ImportError as exc:
+        raise RuntimeError("fastapi is required for the dashboard. Install with: pip install fastapi") from exc
 
     dashboard = Dashboard(
         router=router, metrics=metrics,
