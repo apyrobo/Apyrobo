@@ -908,7 +908,7 @@ class HTTPAdapter(CapabilityAdapter):
 
     def __init__(self, robot_name: str, **kwargs: Any) -> None:
         super().__init__(robot_name, **kwargs)
-        self._base_url = kwargs.get("base_url", f"http://localhost:8080")
+        self._base_url = kwargs.get("base_url", "http://localhost:8080")
         self._position = (0.0, 0.0)
         self._orientation = 0.0
         self._gripper_open = True
