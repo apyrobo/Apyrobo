@@ -12,6 +12,7 @@ The interface matches what tests/integration/fake_turtlebot4.py serves:
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import math
 import threading
@@ -79,6 +80,8 @@ class Nav2Adapter:
 
     Without rclpy the adapter falls back to stub mode and resolves all goals
     immediately so the rest of the stack can be developed and tested offline.
+    With rclpy installed, a failed ``connect()`` raises ``ConnectionError``
+    and leaves the adapter disconnected; it never falls back to the stub.
     """
 
     def __init__(self, config: Nav2Config | None = None) -> None:
@@ -93,6 +96,7 @@ class Nav2Adapter:
         self._goal_handle: Any = None
         self._stub_mode = not _RCLPY_AVAILABLE
         self._costmap_checker: Any = None  # CostmapChecker | MockCostmapChecker | None
+        self._connect_error: str = ""
 
     def set_costmap_checker(self, checker: Any) -> None:
         """Attach a costmap checker for pre-navigation goal validation."""
@@ -139,9 +143,30 @@ class Nav2Adapter:
             self._connected = True
             logger.info("Nav2Adapter connected (namespace=%s)", self.config.ros_namespace)
         except Exception as exc:
-            logger.warning("Nav2 connect failed (%s) — stub mode", exc)
-            self._stub_mode = True
-            self._connected = True
+            # Fail closed: rclpy is installed, so the caller means a real robot.
+            # Falling back to the stub here would report goals as reached while
+            # nothing moves.
+            self._teardown_partial_connect()
+            self._connected = False
+            self._connect_error = (
+                f"Nav2 connect failed: {exc}. Check that ROS 2 is sourced, "
+                "ROS_DOMAIN_ID matches the robot, and Nav2 is running."
+            )
+            logger.error("%s", self._connect_error)
+            raise ConnectionError(self._connect_error) from exc
+
+    def _teardown_partial_connect(self) -> None:
+        """Release whatever a failed connect() created before it raised."""
+        if self._executor is not None:
+            with contextlib.suppress(Exception):
+                self._executor.shutdown(timeout_sec=2)
+            self._executor = None
+        if self._node is not None:
+            with contextlib.suppress(Exception):
+                self._node.destroy_node()
+            self._node = None
+        self._odom_sub = None
+        self._spin_thread = None
 
     async def disconnect(self) -> None:
         self._navigating = False
@@ -184,7 +209,9 @@ class Nav2Adapter:
 
     async def navigate_to(self, goal: NavigationGoal) -> NavigationResult:
         if not self._connected:
-            return NavigationResult(success=False, message="not connected")
+            return NavigationResult(
+                success=False, message=self._connect_error or "not connected"
+            )
 
         # Costmap pre-validation (if a checker is attached and has data)
         checker = self._costmap_checker
