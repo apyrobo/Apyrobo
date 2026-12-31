@@ -1183,11 +1183,11 @@ Respond ONLY with a JSON array. No explanation, no markdown."""
         try:
             import litellm
             quiet_litellm(litellm)
-        except ImportError:
+        except ImportError as exc:
             raise RuntimeError(
                 "litellm is required for LLMProvider. "
                 "Install it with: pip install 'apyrobo[llm]'"
-            )
+            ) from exc
 
         system = self.SYSTEM_PROMPT.format(
             skills=json.dumps(available_skills, indent=2),
@@ -1231,11 +1231,11 @@ Respond ONLY with a JSON array. No explanation, no markdown."""
         try:
             import litellm
             quiet_litellm(litellm)
-        except ImportError:
+        except ImportError as exc:
             raise RuntimeError(
                 "litellm is required for streaming. "
                 "Install it with: pip install 'apyrobo[llm]'"
-            )
+            ) from exc
 
         system = self.SYSTEM_PROMPT.format(
             skills=json.dumps(available_skills, indent=2),
@@ -1355,11 +1355,11 @@ class ToolCallingProvider(AgentProvider):
         try:
             import litellm
             quiet_litellm(litellm)
-        except ImportError:
+        except ImportError as exc:
             raise RuntimeError(
                 "litellm is required for ToolCallingProvider. "
                 "Install it with: pip install 'apyrobo[llm]'"
-            )
+            ) from exc
 
         tools = self._build_tools(available_skills)
 

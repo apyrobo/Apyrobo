@@ -562,11 +562,11 @@ class RedisStateStore(StorageBackend):
                 import redis
                 self._client = redis.Redis(host=host, port=port, db=db,
                                             password=password, decode_responses=True)
-            except ImportError:
+            except ImportError as exc:
                 raise RuntimeError(
                     "redis package required for RedisStateStore. "
                     "Install with: pip install redis"
-                )
+                ) from exc
 
     def _key(self, *parts: str) -> str:
         return self._prefix + ":".join(parts)
