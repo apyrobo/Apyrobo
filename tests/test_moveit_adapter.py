@@ -308,3 +308,75 @@ class TestGripper:
         adapter = MockMoveItAdapter()
         result = asyncio.run(adapter.close_gripper())
         assert result.success is False
+
+
+# ---------------------------------------------------------------------------
+# MoveItAdapter with rclpy installed but the connect failing: fail closed
+# ---------------------------------------------------------------------------
+
+class _FailingRclpy:
+    """rclpy stand-in: imports fine, node creation raises."""
+
+    def ok(self):
+        return True
+
+    def init(self):
+        pass
+
+    def create_node(self, name):
+        raise RuntimeError("no ROS 2 graph reachable")
+
+    def shutdown(self):
+        pass
+
+
+class TestMoveItAdapterConnectFailure:
+    @pytest.fixture
+    def adapter(self, monkeypatch):
+        import apyrobo.moveit as moveit_mod
+        monkeypatch.setattr(moveit_mod, "_RCLPY_AVAILABLE", True)
+        monkeypatch.setattr(moveit_mod, "rclpy", _FailingRclpy())
+        return MoveItAdapter()
+
+    def test_connect_raises_with_reason(self, adapter):
+        with pytest.raises(ConnectionError) as info:
+            asyncio.run(adapter.connect())
+        msg = str(info.value)
+        assert "no ROS 2 graph reachable" in msg
+        assert "ROS_DOMAIN_ID" in msg
+        assert "move_group is running" in msg
+
+    def test_failed_connect_does_not_fall_back_to_stub(self, adapter):
+        with pytest.raises(ConnectionError):
+            asyncio.run(adapter.connect())
+        assert adapter._connected is False
+        assert adapter._stub_mode is False
+
+    def test_motions_after_failed_connect_report_failure(self, adapter):
+        with pytest.raises(ConnectionError):
+            asyncio.run(adapter.connect())
+        pose_before = adapter.get_current_pose()
+        calls = [
+            adapter.plan_motion(PoseTarget(x=0.3, y=0.0, z=0.5)),
+            adapter.move_to_joint_target(
+                JointTarget(joint_names=["j1"], positions=[0.5])
+            ),
+            adapter.move_to_pose(0.3, 0.0, 0.5),
+            adapter.home_arm(),
+            adapter.execute_cartesian_path([{"x": 0.3, "y": 0.0, "z": 0.5}]),
+            adapter.open_gripper(),
+            adapter.close_gripper(),
+        ]
+        for call in calls:
+            result = asyncio.run(call)
+            assert result.success is False
+            assert "MoveIt connect failed" in result.message
+            assert "no ROS 2 graph reachable" in result.message
+        assert asyncio.run(adapter.execute_motion()).success is False
+        assert adapter.get_current_pose() == pose_before
+        assert adapter.get_joint_states() == {}
+
+    def test_motion_without_connect_still_says_not_connected(self, adapter):
+        result = asyncio.run(adapter.open_gripper())
+        assert result.success is False
+        assert result.message == "not connected"
