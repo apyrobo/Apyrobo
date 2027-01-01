@@ -863,6 +863,7 @@ class RobotToolbox:
             return None
         p = self.enforcer.policy
         if name == "move_to":
+            self.last_refusal = self.last_refusal_structured = None
             x, y, place = self.move_target(arguments)
             speed = _move_speed(arguments)
             from apyrobo.safety.enforcer import SafetyEnforcer, SafetyViolation
@@ -871,10 +872,22 @@ class RobotToolbox:
                 return None
             if self.enforcer.outside_allowed_areas(x, y):
                 return None
+            violations_before = len(self.enforcer.violations)
             try:
                 if self.enforcer.route_fault(x, y) is not None:
                     return None
-            except SafetyViolation:
+            except SafetyViolation as exc:
+                # The route could not be checked (position or planner
+                # unreadable). Refuse now: the move must not skip the
+                # question and then run unasked if the next read works.
+                recorded = self.enforcer.violations[violations_before:]
+                violation = recorded[-1] if recorded else None
+                self.last_refusal = (
+                    f"REFUSED by safety policy '{p.name}': {exc}. "
+                    "The robot did not move. Choose a different target."
+                    + _next_step(violation)
+                )
+                self.last_refusal_structured = _refusal_content(p.name, violation)
                 return None
             where = f"{place} (x={x}, y={y})" if place else f"x={x}, y={y}"
             return f"Allow the robot to move to {where} at {self._drive_speed_text(speed)}?"
@@ -2173,9 +2186,13 @@ class MCPServer:
 
         A move or a task that cannot be planned is refused when it runs,
         before anything moves. A task whose plan the policy refuses is
-        refused here, so its earlier steps never run without a yes.
+        refused here, so its earlier steps never run without a yes, and so
+        is a move whose route could not be checked, so it never runs
+        without a yes when the next read works.
         """
-        refusal = self.toolbox.last_refusal if name == "execute_task" else None
+        refusal = (
+            self.toolbox.last_refusal if name in ("execute_task", "move_to") else None
+        )
         if refusal is None:
             return None
         result = _tool_result(msg_id, refusal, is_error=True)

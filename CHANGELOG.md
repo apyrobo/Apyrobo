@@ -594,6 +594,11 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo mcp --confirm-moves` no longer lets a `move_to` run unasked when
+  its route could not be checked. With no-go zones or allowed areas set, a
+  position or planner read that failed for a moment skipped the question,
+  and the move then ran if the next read worked. It is now refused at once
+  with the reason (`path_unchecked`), and nothing moves.
 - The safety watchdog no longer switches itself off after one NaN position
   read. If odometry was not in yet when a move started, the NaN became the
   closest approach to the target, every later comparison with it was False,
