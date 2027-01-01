@@ -594,6 +594,13 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `mujoco://` `move()` and `rotate()` no longer report an arrival that did
+  not happen. A blocking move that reached its sim-time deadline short of the
+  goal only logged a warning and returned, and `rotate()` returned silently,
+  so `navigate_to` reported success and a following pick ran where the robot
+  was. A move or rotation now raises `TimeoutError` when the deadline passes
+  without arrival, `RuntimeError` when `stop()` ends it and `ConnectionError`
+  when `disconnect()` does; each message says where the robot is.
 - `isaac_sim://` no longer pretends when Isaac Sim is not there. With no
   Isaac SDK and nothing answering the REST API, `connect()` used to report
   connected in "offline stub mode", so moves recorded the target as the
