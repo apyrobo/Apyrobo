@@ -33,6 +33,7 @@ import time
 import urllib.error
 import urllib.request
 from typing import Any
+from urllib.parse import unquote
 
 from apyrobo.core.adapters import CapabilityAdapter, register_adapter
 from apyrobo.core.schemas import (
@@ -106,6 +107,42 @@ def _isaac_rest_request(
         return None
 
 
+#: What an isaac_sim:// URI may set after the "?".
+URI_KEYS = ("host", "port")
+
+
+def parse_robot_name(name: str) -> tuple[str, dict[str, str]]:
+    """Split ``SCENE?host=HOST&port=PORT`` into the scene and its settings.
+
+    Raises ValueError for a key it does not know, a key set twice or empty,
+    or a port that is not a number from 1 to 65535.
+    """
+    scene, _, query = name.partition("?")
+    if not scene:
+        raise ValueError(
+            "an isaac_sim:// URI needs a scene name: isaac_sim://SCENE?host=HOST&port=PORT"
+        )
+    settings: dict[str, str] = {}
+    for part in query.split("&") if query else ():
+        raw_key, _, raw_value = part.partition("=")
+        key, value = unquote(raw_key), unquote(raw_value).strip()
+        if key not in URI_KEYS:
+            what = f"{key!r}" if "=" in part else "a part without '='"
+            raise ValueError(
+                f"an isaac_sim:// URI cannot set {what}; it takes {', '.join(URI_KEYS)}"
+            )
+        if key in settings:
+            raise ValueError(f"an isaac_sim:// URI sets {key} twice")
+        if not value:
+            raise ValueError(f"an isaac_sim:// URI sets {key} to nothing")
+        settings[key] = value
+    if "port" in settings and not (
+        settings["port"].isdigit() and 1 <= int(settings["port"]) <= 65535
+    ):
+        raise ValueError("port in an isaac_sim:// URI must be a number from 1 to 65535")
+    return scene, settings
+
+
 # ---------------------------------------------------------------------------
 # IsaacSimAdapter
 # ---------------------------------------------------------------------------
@@ -131,9 +168,12 @@ class IsaacSimAdapter(CapabilityAdapter):
           Sim is running and its REST API is reachable.
         * Endpoints used: ``/isaac/move``, ``/isaac/stop``, ``/isaac/pose``.
 
-    **Offline / test mode** — when neither SDK nor REST API is reachable the
-    adapter logs a warning and operates as a stateful stub so unit tests and
-    offline development work without a simulator.
+    **Offline / test mode** — only with ``offline=True``: the adapter then
+    works as a stateful stub that sends nothing, so unit tests and offline
+    development run without a simulator. Without it, ``connect()`` raises
+    ``ConnectionError`` when neither the SDK nor the REST API answers, and
+    moves, rotations and gripper calls that have nowhere to go raise
+    ``ConnectionError`` (grippers return False) instead of pretending.
 
     Usage::
 
@@ -152,13 +192,17 @@ class IsaacSimAdapter(CapabilityAdapter):
     def __init__(
         self,
         robot_name: str,
-        host: str = "localhost",
-        port: int = 8211,
+        host: str | None = None,
+        port: int | None = None,
+        offline: bool = False,
         **kwargs: Any,
     ) -> None:
-        super().__init__(robot_name, **kwargs)
-        self._host = host
-        self._port = port
+        scene, settings = parse_robot_name(robot_name)
+        super().__init__(scene, **kwargs)
+        # A host or port passed in code wins over the one in the URI.
+        self._host = host if host is not None else settings.get("host", "localhost")
+        self._port = port if port is not None else int(settings.get("port", 8211))
+        self._offline = bool(offline)
         self._world: Any = None          # omni.isaac.core.World instance
         self._robot_prim: Any = None     # Isaac robot prim (SDK path)
         self._position = (0.0, 0.0)
@@ -171,7 +215,7 @@ class IsaacSimAdapter(CapabilityAdapter):
             self._state = AdapterState.CONNECTED
         logger.info(
             "IsaacSimAdapter created for %r (host=%s port=%d sdk=%s)",
-            robot_name, host, port, _OMNI_AVAILABLE,
+            robot_name, self._host, self._port, _OMNI_AVAILABLE,
         )
 
     # ------------------------------------------------------------------
@@ -186,7 +230,7 @@ class IsaacSimAdapter(CapabilityAdapter):
         and retrieves the World singleton.
 
         REST path: probes the REST API and raises ConnectionError if not
-        reachable.
+        reachable, unless the adapter was made with ``offline=True``.
         """
         if _OMNI_AVAILABLE:
             self._connect_sdk()
@@ -221,15 +265,34 @@ class IsaacSimAdapter(CapabilityAdapter):
                 "IsaacSimAdapter: REST API connected for %r at %s:%d",
                 self.robot_name, self._host, self._port,
             )
-        else:
+        elif self._offline:
             self._rest_available = False
-            # Operate as offline stub — tests and dev still work
+            # Asked for: a stub that sends nothing, for tests and offline dev.
             self._state = AdapterState.CONNECTED
             logger.warning(
                 "IsaacSimAdapter: REST API not reachable at %s:%d — "
-                "operating in offline stub mode for %r",
+                "offline=True, so %r runs as a stub that sends nothing",
                 self._host, self._port, self.robot_name,
             )
+        else:
+            self._rest_available = False
+            self._state = AdapterState.ERROR
+            raise ConnectionError(
+                f"Isaac Sim is not reachable for {self.robot_name!r}: no answer "
+                f"from http://{self._host}:{self._port}/status. Check that Isaac "
+                "Sim is running with its REST API on, and the host and port "
+                "(isaac_sim://SCENE?host=HOST&port=PORT); or source the Isaac "
+                "Python environment to use the SDK. For a stub that sends "
+                "nothing (tests), pass offline=True."
+            )
+
+    def _no_route(self, what: str) -> ConnectionError:
+        """The error for a command that has no simulator to go to."""
+        return ConnectionError(
+            f"IsaacSimAdapter {self.robot_name!r} cannot {what}: not connected to "
+            "Isaac Sim (call connect() first; it says what to check). For a "
+            "stub that sends nothing (tests), pass offline=True."
+        )
 
     def disconnect(self) -> None:
         """Shut down the Isaac session cleanly."""
@@ -331,25 +394,31 @@ class IsaacSimAdapter(CapabilityAdapter):
         Send a navigation command to the Isaac Sim robot.
 
         SDK path: sets velocity targets via the robot's articulation controller.
-        REST path: POST to ``/api/v1/robot/move``.
-        Offline: updates internal state only.
+        REST path: POST to ``/api/v1/robot/move``; no answer raises
+        ConnectionError.
+        Offline (``offline=True`` only): updates internal state only.
+        Anything else raises ConnectionError and nothing is recorded.
         """
         effective_speed = speed or self.default_speed
         dx = x - self._position[0]
         dy = y - self._position[1]
         dist = math.sqrt(dx * dx + dy * dy)
-        if dist > 1e-6:
-            self._orientation = math.atan2(dy, dx)
+        heading = math.atan2(dy, dx) if dist > 1e-6 else self._orientation
 
         if _OMNI_AVAILABLE and self._world is not None:
+            self._orientation = heading
             self._move_sdk(x, y, effective_speed)
         elif self._rest_available:
             self._move_rest(x, y, effective_speed)
-        else:
+            self._orientation = heading
+        elif self._offline:
+            self._orientation = heading
             logger.debug(
                 "IsaacSimAdapter: offline move to (%.2f, %.2f) speed=%.2f",
                 x, y, effective_speed,
             )
+        else:
+            raise self._no_route(f"move to ({x:.2f}, {y:.2f})")
 
         self._position = (x, y)
         self._moving = True
@@ -375,11 +444,17 @@ class IsaacSimAdapter(CapabilityAdapter):
 
     def _move_rest(self, x: float, y: float, speed: float) -> None:
         """Dispatch a move command via the Isaac REST API."""
-        _isaac_rest_request(
+        resp = _isaac_rest_request(
             self._host, self._port,
             f"{self._API_PREFIX}/robot/move",
             {"robot": self.robot_name, "x": x, "y": y, "speed": speed},
         )
+        if resp is None:
+            raise ConnectionError(
+                f"Isaac Sim did not answer the move to ({x:.2f}, {y:.2f}) for "
+                f"{self.robot_name!r} at http://{self._host}:{self._port}"
+                f"{self._API_PREFIX}/robot/move; the robot may not have moved"
+            )
 
     def stop(self) -> None:
         """
@@ -494,6 +569,12 @@ class IsaacSimAdapter(CapabilityAdapter):
                 {"robot": self.robot_name},
             )
             return resp is not None
+        if not self._offline:
+            logger.warning(
+                "IsaacSimAdapter %r: gripper_open not sent: not connected",
+                self.robot_name,
+            )
+            return False
         logger.info("IsaacSimAdapter %r: gripper_open (stub)", self.robot_name)
         return True
 
@@ -513,13 +594,24 @@ class IsaacSimAdapter(CapabilityAdapter):
                 {"robot": self.robot_name},
             )
             return resp is not None
+        if not self._offline:
+            logger.warning(
+                "IsaacSimAdapter %r: gripper_close not sent: not connected",
+                self.robot_name,
+            )
+            return False
         logger.info("IsaacSimAdapter %r: gripper_close (stub)", self.robot_name)
         return True
 
     def rotate(self, angle_rad: float, speed: float | None = None) -> None:
-        """Rotate the robot in place by *angle_rad* radians (yaw only)."""
-        self._orientation = (self._orientation + angle_rad) % (2 * math.pi)
+        """Rotate the robot in place by *angle_rad* radians (yaw only).
+
+        With no SDK prim, no REST API and no ``offline=True`` it raises
+        ConnectionError, as does a REST call that gets no answer.
+        """
+        target = (self._orientation + angle_rad) % (2 * math.pi)
         if _OMNI_AVAILABLE and self._robot_prim is not None:
+            self._orientation = target
             try:
                 qz = math.sin(self._orientation / 2)
                 qw = math.cos(self._orientation / 2)
@@ -533,11 +625,21 @@ class IsaacSimAdapter(CapabilityAdapter):
             except Exception as exc:
                 logger.debug("IsaacSimAdapter: SDK rotate failed: %s", exc)
         if self._rest_available:
-            _isaac_rest_request(
+            resp = _isaac_rest_request(
                 self._host, self._port,
                 f"{self._API_PREFIX}/robot/rotate",
                 {"robot": self.robot_name, "angle_rad": angle_rad, "speed": speed},
             )
+            if resp is None:
+                raise ConnectionError(
+                    f"Isaac Sim did not answer the rotation for {self.robot_name!r}; "
+                    "the robot may not have turned"
+                )
+        elif not self._offline and not (
+            _OMNI_AVAILABLE and self._robot_prim is not None
+        ):
+            raise self._no_route("rotate")
+        self._orientation = target
 
     # ------------------------------------------------------------------
     # SDK helpers

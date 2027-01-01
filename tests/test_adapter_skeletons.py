@@ -266,13 +266,13 @@ class TestIsaacAdapterWithoutSDK:
 
     def test_move_updates_position_offline(self):
         from apyrobo.core.isaac_adapter import IsaacSimAdapter
-        adapter = IsaacSimAdapter("my_scene")
+        adapter = IsaacSimAdapter("my_scene", offline=True)
         adapter.move(3.0, 1.5)
         assert adapter.position == pytest.approx((3.0, 1.5))
 
     def test_stop_clears_moving_flag(self):
         from apyrobo.core.isaac_adapter import IsaacSimAdapter
-        adapter = IsaacSimAdapter("my_scene")
+        adapter = IsaacSimAdapter("my_scene", offline=True)
         adapter.move(1.0, 0.0)
         assert adapter.is_moving is True
         adapter.stop()
@@ -280,7 +280,7 @@ class TestIsaacAdapterWithoutSDK:
 
     def test_get_position_is_x_y_and_heading_is_separate(self):
         from apyrobo.core.isaac_adapter import IsaacSimAdapter
-        adapter = IsaacSimAdapter("my_scene")
+        adapter = IsaacSimAdapter("my_scene", offline=True)
         adapter.move(0.0, 2.0)
         assert adapter.get_position() == pytest.approx((0.0, 2.0))
         assert adapter.get_orientation() == pytest.approx(math.pi / 2)
@@ -293,12 +293,12 @@ class TestIsaacAdapterWithoutSDK:
 
     def test_gripper_open_returns_true_offline(self):
         from apyrobo.core.isaac_adapter import IsaacSimAdapter
-        adapter = IsaacSimAdapter("my_scene")
+        adapter = IsaacSimAdapter("my_scene", offline=True)
         assert adapter.gripper_open() is True
 
     def test_gripper_close_returns_true_offline(self):
         from apyrobo.core.isaac_adapter import IsaacSimAdapter
-        adapter = IsaacSimAdapter("my_scene")
+        adapter = IsaacSimAdapter("my_scene", offline=True)
         assert adapter.gripper_close() is True
 
     def test_get_health_contains_expected_keys(self):
@@ -309,10 +309,10 @@ class TestIsaacAdapterWithoutSDK:
             assert key in health, f"missing key {key!r}"
 
     def test_connect_falls_back_to_rest_probe(self):
-        """connect() should not raise when REST is also unreachable."""
+        """With offline=True, connect() does not raise when REST is unreachable."""
         from apyrobo.core.isaac_adapter import IsaacSimAdapter
-        adapter = IsaacSimAdapter("my_scene")
-        # REST probe will fail (no Isaac running) — offline stub mode
+        adapter = IsaacSimAdapter("my_scene", offline=True)
+        # REST probe will fail (no Isaac running) — the stub asked for
         adapter.connect()  # must not raise
         from apyrobo.core.schemas import AdapterState
         assert adapter.state == AdapterState.CONNECTED

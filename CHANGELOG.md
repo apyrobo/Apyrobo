@@ -594,6 +594,15 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `isaac_sim://` no longer pretends when Isaac Sim is not there. With no
+  Isaac SDK and nothing answering the REST API, `connect()` used to report
+  connected in "offline stub mode", so moves recorded the target as the
+  position and grippers answered True while nothing was sent. `connect()` now
+  raises `ConnectionError` with what to check; a move or rotation with nowhere
+  to go, or a REST move that gets no answer, raises `ConnectionError`; and
+  grippers return False. The stub needs an explicit `offline=True`. The host
+  and port in `isaac_sim://scene?host=HOST&port=PORT` are now used (they were
+  ignored), and an unknown or bad setting there is refused.
 - `apyrobo mcp --confirm-moves` no longer lets a `move_to` run unasked when
   its route could not be checked. With no-go zones or allowed areas set, a
   position or planner read that failed for a moment skipped the question,
