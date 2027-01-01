@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from typing import Any, Generator
 
 from apyrobo.observability import emit_event
+from apyrobo.safety.enforcer import _check_seconds
 
 logger = logging.getLogger(__name__)
 
@@ -95,7 +96,7 @@ class SkillWatchdog:
     ) -> None:
         self._robot = robot
         self._default_rule = WatchdogRule(
-            timeout_seconds=default_timeout,
+            timeout_seconds=_check_seconds(default_timeout, "default_timeout"),
             action=default_action,
         )
         self._rules: dict[str, WatchdogRule] = {}
@@ -116,7 +117,15 @@ class SkillWatchdog:
         seconds: float,
         action: WatchdogAction = WatchdogAction.STOP,
     ) -> None:
-        """Set a custom timeout and recovery action for a skill type."""
+        """Set a custom timeout and recovery action for a skill type.
+
+        ``seconds`` must be a number above 0 that a timer can wait
+        (at most ``threading.TIMEOUT_MAX``); anything else raises
+        ``ValueError`` and the rule is not changed. An infinite or huge
+        value would kill the timer thread, so the recovery action would
+        never run; NaN or a negative value would fire at once.
+        """
+        seconds = _check_seconds(seconds, f"timeout for {skill_type!r}")
         self._rules[skill_type] = WatchdogRule(timeout_seconds=seconds, action=action)
 
     def rule_for(self, skill_type: str) -> WatchdogRule:
