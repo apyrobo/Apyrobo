@@ -1475,10 +1475,17 @@ class SafetyEnforcer:
         first check was stopped mid-way. A robot making progress gets
         closer, so this stays at 0; once it has arrived, it is the
         distance it has drifted off the target.
+
+        A reading that is not two finite numbers (odometry not in yet, a
+        NaN from the driver) returns NaN and leaves the closest approach
+        alone: stored, a NaN would make every later comparison False and
+        turn the check off for the rest of the move.
         """
         assert self._last_commanded_position is not None
         cx, cy = self._last_commanded_position
         dist = math.sqrt((actual[0] - cx) ** 2 + (actual[1] - cy) ** 2)
+        if not math.isfinite(dist):
+            return math.nan
         closest = self._closest_to_target
         if closest is None or dist < closest:
             self._closest_to_target = closest = dist
@@ -1493,9 +1500,9 @@ class SafetyEnforcer:
         stop the robot, record audit,
         and raise SafetyViolation. Otherwise, reschedule for the next check.
 
-        If the position cannot be read, this check is skipped and the next
-        one is still scheduled: one failed read must not end the checks for
-        the rest of the move.
+        If the position cannot be read, or reads as NaN or infinity, this
+        check is skipped and the next one is still scheduled: one failed
+        read must not end the checks for the rest of the move.
         """
         if self._last_commanded_position is None:
             self._reschedule_watchdog()
@@ -1504,6 +1511,8 @@ class SafetyEnforcer:
         try:
             actual = self._robot.get_position()
             dist = self._divergence(actual)
+            if not math.isfinite(dist):
+                raise ValueError(f"position {actual!r} is not two finite numbers")
         except Exception as e:
             if not self._watchdog_read_failing:
                 self._watchdog_read_failing = True
@@ -1520,7 +1529,7 @@ class SafetyEnforcer:
             self._check_zones_now(actual)
             self._check_position_age(actual)
 
-        if dist > self._policy.watchdog_tolerance:
+        if not dist <= self._policy.watchdog_tolerance:
             self._watchdog_triggered_count += 1
             logger.error(
                 "SAFETY WATCHDOG: Position divergence %.2fm exceeds tolerance "
