@@ -94,7 +94,7 @@ def test_isaac_sim_goes_back_to_where_it_was() -> None:
     """isaac_sim:// returns (x, y, theta)."""
     import apyrobo.core.isaac_adapter  # noqa: F401  (registers isaac_sim://)
 
-    robot = Robot.discover("isaac_sim://test")
+    robot = Robot.discover("isaac_sim://test", offline=True)
     robot.move(*START)
     undo = RollbackRegistry(robot).get_undo("navigate_to", {})
     robot.move(*GOAL)

@@ -19,7 +19,9 @@ URIS = ["isaac://zones", "isaac_sim://zones"]
 
 @pytest.fixture(params=URIS)
 def robot(request):
-    robot = Robot.discover(request.param)
+    # isaac_sim:// sends nothing only when asked to (offline=True).
+    kwargs = {"offline": True} if request.param.startswith("isaac_sim://") else {}
+    robot = Robot.discover(request.param, **kwargs)
     robot.move(5.0, 5.0)  # past the wall, before any policy applies
     return robot
 
