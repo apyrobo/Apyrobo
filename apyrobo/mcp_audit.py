@@ -7,6 +7,8 @@ this prints the first such line. It also lists every ``started`` line that no
 later line closes: the server wrote that a move was about to run and never
 wrote how it ended (a crash, a kill, a power cut), so the outcome was not
 observed. That is all the log can say about it; this never calls it cancelled.
+Only a later line for the same tool and arguments closes it, and never one for
+a call turned away before it started (``declined``, or ``not_started: true``).
 
 The chain has no key. Anyone who can write the file can rewrite every line and
 its hashes, and the last line, or lines cut off the end, leave nothing after
@@ -85,13 +87,22 @@ def verify(path: str | Path) -> Report:
         expected = hashlib.sha256(raw).hexdigest()
 
         # One motion call runs at a time, so the next line for the same tool
-        # that is not "started" says how the open one ended.
+        # and arguments that is not "started" says how the open one ended. A
+        # call turned away before it started (declined, or marked not_started:
+        # refused or cancelled before its started line) closes nothing: after
+        # a crash and restart it would hide the move that never closed.
         decision, tool = entry.get("decision"), entry.get("tool")
         if decision == "started":
             if open_move is not None:
                 report.not_observed.append(open_move)
             open_move = (number, entry)
-        elif open_move is not None and tool == open_move[1].get("tool"):
+        elif (
+            open_move is not None
+            and decision != "declined"
+            and entry.get("not_started") is not True
+            and tool == open_move[1].get("tool")
+            and entry.get("arguments") == open_move[1].get("arguments")
+        ):
             open_move = None
     if open_move is not None:
         report.not_observed.append(open_move)
