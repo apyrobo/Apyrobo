@@ -594,6 +594,12 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `SkillWatchdog` no longer accepts a timeout its timer cannot wait. With
+  infinity or a huge number of seconds the timer thread failed with
+  `OverflowError`, so the recovery stop never ran and `arm()` said nothing;
+  NaN and negative values fired at once. The constructor's
+  `default_timeout` and `set_timeout()` now raise `ValueError` naming the
+  value unless it is a number above 0 and at most `threading.TIMEOUT_MAX`.
 - `Robot.rotate` no longer reports a turn that did not happen. On adapters
   that cannot turn in place (`ros2://`, `vda5050://`) it only logged a
   warning and returned, so the `rotate` and `scan_area` skills reported
