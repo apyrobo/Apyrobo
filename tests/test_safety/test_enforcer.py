@@ -454,6 +454,70 @@ class TestWatchdogDivergence:
         assert result["divergence_m"] > 0.1
         assert enforcer.watchdog_triggered_count == 1
 
+    @staticmethod
+    def _nan_first_enforcer(mock_robot: Robot) -> tuple[SafetyEnforcer, dict[str, Any]]:
+        """An enforcer whose robot reads NaN until the test moves it.
+
+        The interval is long so the timer never fires during the test;
+        the checks are called by hand.
+        """
+        policy = SafetyPolicy(
+            name="nan_first", watchdog_tolerance=1.0, watchdog_interval=3600,
+        )
+        enforcer = SafetyEnforcer(mock_robot, policy=policy)
+        pos: dict[str, Any] = {"p": (math.nan, math.nan)}
+        mock_robot.get_position = lambda: pos["p"]  # type: ignore[method-assign]
+        mock_robot.stop = MagicMock(wraps=mock_robot.stop)  # type: ignore[method-assign]
+        return enforcer, pos
+
+    def test_watchdog_still_trips_after_nan_first_read(self, mock_robot: Robot) -> None:
+        """A NaN read before odometry is in must not turn the watchdog off.
+
+        On the old code the NaN became the closest approach, every later
+        comparison with it was False, and a robot 45 m off its target was
+        never stopped.
+        """
+        enforcer, pos = self._nan_first_enforcer(mock_robot)
+        try:
+            enforcer.move(x=5.0, y=0.0, speed=0.5)
+            enforcer._watchdog_check()          # NaN: skipped, no trip
+            pos["p"] = (5.0, 0.0)
+            enforcer._watchdog_check()          # arrived
+            pos["p"] = (50.0, 0.0)
+            with pytest.raises(SafetyViolation, match="Divergence 45.00m"):
+                enforcer._watchdog_check()
+            assert mock_robot.stop.called
+            assert enforcer.watchdog_triggered_count == 1
+        finally:
+            enforcer.stop_watchdog()
+
+    def test_nan_read_leaves_closest_approach_alone(self, mock_robot: Robot) -> None:
+        """A non-finite reading is skipped like a failed read, not stored."""
+        enforcer, pos = self._nan_first_enforcer(mock_robot)
+        try:
+            enforcer.move(x=5.0, y=0.0, speed=0.5)
+            for bad in [(math.nan, 0.0), (math.inf, 0.0), (0.0, -math.inf)]:
+                pos["p"] = bad
+                enforcer._watchdog_check()
+                assert enforcer._closest_to_target is None
+            assert enforcer._watchdog_active
+            assert not mock_robot.stop.called
+        finally:
+            enforcer.stop_watchdog()
+
+    def test_check_watchdog_nan_read_is_not_ok(self, mock_robot: Robot) -> None:
+        """The on-demand check still reports a NaN reading as not ok."""
+        enforcer, pos = self._nan_first_enforcer(mock_robot)
+        try:
+            enforcer.move(x=5.0, y=0.0, speed=0.5)
+            result = enforcer.check_watchdog()
+            assert result is not None
+            assert not result["ok"]
+            assert mock_robot.stop.called
+            assert enforcer._closest_to_target is None
+        finally:
+            enforcer.stop_watchdog()
+
     def test_stop_cancels_watchdog(self, mock_robot: Robot) -> None:
         """Calling stop() cancels the watchdog timer."""
         policy = SafetyPolicy(

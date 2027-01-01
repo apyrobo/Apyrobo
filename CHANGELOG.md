@@ -594,6 +594,12 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- The safety watchdog no longer switches itself off after one NaN position
+  read. If odometry was not in yet when a move started, the NaN became the
+  closest approach to the target, every later comparison with it was False,
+  and a robot that then drifted 45 m off its goal was never stopped. A
+  reading that is not two finite numbers is now skipped like a failed read,
+  and the next finite one is checked as usual.
 - `apyrobo.nav2.Nav2Adapter` no longer pretends after a failed connect. With
   rclpy installed, a `connect()` that fails (no node, wrong `ROS_DOMAIN_ID`,
   Nav2 not running) used to switch to stub mode, so every `navigate_to()`
