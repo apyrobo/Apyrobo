@@ -4,8 +4,9 @@ Unlike the retired in-memory stand-in, this adapter loads an actual MuJoCo
 model, steps real physics in a background thread, and drives the robot
 through position-servo actuators. ``move()`` blocks until the base reaches
 the target (like Nav2's action interface), so a skill graph's pick step
-runs only after the robot has physically arrived. ``stop()`` from another
-thread interrupts an in-flight move.
+runs only after the robot has physically arrived: a move that times out, is
+stopped or loses its connection raises instead of returning. ``stop()`` from
+another thread interrupts an in-flight move.
 
 Requires the ``mujoco`` package (``pip install 'apyrobo[mujoco]'``). The
 default scene is a planar mobile base with a suction-style gripper and one
@@ -130,6 +131,7 @@ class MuJoCoBridgeAdapter(CapabilityAdapter):
         self._yaw_goal: float | None = None
         self._speed = self.max_speed
         self._moving = False
+        self._stop_requested = False  # set when stop() ends a blocking wait
         self._holding = False
 
         mujoco.mj_forward(self._model, self._data)
@@ -220,6 +222,41 @@ class MuJoCoBridgeAdapter(CapabilityAdapter):
             self._moving = False
             self._arrived.notify_all()
 
+    def _deadline_passed(self) -> bool:
+        """At the deadline: True when the robot has still not arrived.
+
+        Runs the physics thread's own arrival test once more first, so a
+        robot that arrived on the last step is not reported as timed out.
+        """
+        self._update_arrival()
+        timed_out = self._moving
+        self._moving = False
+        return timed_out
+
+    def _raise_if_not_arrived(self, what: str, timed_out: bool) -> None:
+        """Raise when a blocking move or rotate ended without arriving.
+
+        Called with the lock held, after the wait loop. Returns quietly only
+        when the physics thread saw the robot arrive.
+        """
+        here = f"({self._qpos('base_x'):.2f}, {self._qpos('base_y'):.2f})"
+        if timed_out:
+            raise TimeoutError(
+                f"MuJoCoBridgeAdapter {self.robot_name!r}: {what} did not arrive "
+                f"before its sim-time deadline; the robot is at {here}"
+            )
+        if self._state != AdapterState.CONNECTED:
+            raise ConnectionError(
+                f"MuJoCoBridgeAdapter {self.robot_name!r}: disconnected during "
+                f"{what}, before arriving; the robot is at {here}"
+            )
+        if self._stop_requested:
+            self._stop_requested = False
+            raise RuntimeError(
+                f"MuJoCoBridgeAdapter {self.robot_name!r}: {what} was stopped by "
+                f"stop() before arriving; the robot is at {here}"
+            )
+
     def _require_connected(self) -> None:
         if self._state != AdapterState.CONNECTED:
             raise ConnectionError(
@@ -253,7 +290,13 @@ class MuJoCoBridgeAdapter(CapabilityAdapter):
         )
 
     def move(self, x: float, y: float, speed: float | None = None) -> None:
-        """Drive the base to (x, y); blocks until arrival, stop(), or timeout."""
+        """Drive the base to (x, y); blocks until the base arrives.
+
+        Raises TimeoutError when the sim-time deadline passes first,
+        RuntimeError when stop() ends the move, and ConnectionError when
+        disconnect() does, so a caller never takes an unfinished move for an
+        arrival.
+        """
         self._require_connected()
         with self._lock:
             requested = self.max_speed if speed is None else float(speed)
@@ -266,16 +309,14 @@ class MuJoCoBridgeAdapter(CapabilityAdapter):
             deadline_sim = (
                 float(self._data.time) + dist / self._speed + self._move_timeout_extra
             )
+            self._stop_requested = False
+            timed_out = False
             while self._moving and self._state == AdapterState.CONNECTED:
                 if float(self._data.time) >= deadline_sim:
-                    logger.warning(
-                        "MuJoCoBridgeAdapter %r: move(%.2f, %.2f) timed out at "
-                        "(%.2f, %.2f)", self.robot_name, x, y,
-                        self._qpos("base_x"), self._qpos("base_y"),
-                    )
-                    self._moving = False
+                    timed_out = self._deadline_passed()
                     break
                 self._arrived.wait(timeout=0.05)
+            self._raise_if_not_arrived(f"move({x:.2f}, {y:.2f})", timed_out)
 
     def stop(self) -> None:
         """Halt: freeze the setpoint at the current pose. Safe when disconnected."""
@@ -288,6 +329,8 @@ class MuJoCoBridgeAdapter(CapabilityAdapter):
             self._data.ctrl[self._aid["drive_y"]] = here[1]
             self._data.ctrl[self._aid["drive_yaw"]] = self._qpos("base_yaw")
             self._data.qvel[:] = 0.0
+            if self._moving:
+                self._stop_requested = True
             self._moving = False
             self._arrived.notify_all()
 
@@ -296,18 +339,25 @@ class MuJoCoBridgeAdapter(CapabilityAdapter):
     # ------------------------------------------------------------------
 
     def rotate(self, angle_rad: float, speed: float | None = None) -> None:
-        """Rotate in place by *angle_rad*; blocks until settled or timeout."""
+        """Rotate in place by *angle_rad*; blocks until settled.
+
+        Raises like move() when the rotation times out, is stopped or the
+        adapter is disconnected before it settles.
+        """
         self._require_connected()
         with self._lock:
             self._yaw_goal = self._qpos("base_yaw") + float(angle_rad)
             self._moving = True
             deadline_sim = float(self._data.time) + abs(angle_rad) / 0.5 + 5.0
+            self._stop_requested = False
+            timed_out = False
             while self._moving and self._state == AdapterState.CONNECTED:
                 if float(self._data.time) >= deadline_sim:
-                    self._moving = False
+                    timed_out = self._deadline_passed()
                     break
                 self._arrived.wait(timeout=0.05)
             self._yaw_goal = None
+            self._raise_if_not_arrived(f"rotate({angle_rad:.2f})", timed_out)
 
     def gripper_close(self) -> bool:
         """Grasp the scene's graspable body if it is within reach.
