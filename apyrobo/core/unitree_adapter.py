@@ -343,13 +343,25 @@ class UnitreeAdapter(CapabilityAdapter):
 
         Raises:
             ImportError: if unitree_sdk2py is not installed.
+            ConnectionError: if there is no connection to send the stop on
+                (never connected, or after ``disconnect()``), or if
+                ``StopMove()`` fails. Either way the stop did not go out, so
+                the robot may still be moving.
         """
         self._require_sdk()
-        if self._sport_client is not None:
-            try:
-                self._sport_client.StopMove()
-            except Exception as exc:
-                logger.warning("UnitreeAdapter %r: StopMove() failed: %s", self.robot_name, exc)
+        if self._sport_client is None:
+            raise ConnectionError(
+                f"UnitreeAdapter {self.robot_name!r}: stop was not sent because "
+                "the adapter is not connected (call connect() first); if the "
+                "robot is moving, use its remote or emergency stop."
+            )
+        try:
+            self._sport_client.StopMove()
+        except Exception as exc:
+            raise ConnectionError(
+                f"UnitreeAdapter {self.robot_name!r}: StopMove() failed, so the "
+                f"robot may still be moving: {exc}"
+            ) from exc
         logger.info("UnitreeAdapter %r: stopped", self.robot_name)
 
     # ------------------------------------------------------------------
@@ -419,7 +431,8 @@ class UnitreeAdapter(CapabilityAdapter):
         Calls ``SportClient.StandUp()``.  Works on both Go2 and H1.
 
         Returns:
-            True if the command was sent successfully.
+            True if the command was sent successfully; False if it failed or
+            the adapter is not connected (nothing was sent).
 
         Raises:
             ImportError: if unitree_sdk2py is not installed.
@@ -434,8 +447,7 @@ class UnitreeAdapter(CapabilityAdapter):
             except Exception as exc:
                 logger.warning("UnitreeAdapter %r: StandUp() failed: %s", self.robot_name, exc)
                 return False
-        self._is_standing = True
-        return True
+        return self._not_connected("stand")
 
     def sit_down(self) -> bool:
         """
@@ -444,7 +456,8 @@ class UnitreeAdapter(CapabilityAdapter):
         Calls ``SportClient.StandDown()``.  Go2-specific.
 
         Returns:
-            True if the command was sent successfully.
+            True if the command was sent successfully; False if it failed or
+            the adapter is not connected (nothing was sent).
 
         Raises:
             ImportError: if unitree_sdk2py is not installed.
@@ -459,8 +472,7 @@ class UnitreeAdapter(CapabilityAdapter):
             except Exception as exc:
                 logger.warning("UnitreeAdapter %r: StandDown() failed: %s", self.robot_name, exc)
                 return False
-        self._is_standing = False
-        return True
+        return self._not_connected("sit_down")
 
     def wave_hand(self) -> bool:
         """
@@ -469,7 +481,8 @@ class UnitreeAdapter(CapabilityAdapter):
         Calls ``SportClient.Hello()``.  Intended for Go2; harmless on H1.
 
         Returns:
-            True if the command was sent successfully.
+            True if the command was sent successfully; False if it failed or
+            the adapter is not connected (nothing was sent).
 
         Raises:
             ImportError: if unitree_sdk2py is not installed.
@@ -483,7 +496,7 @@ class UnitreeAdapter(CapabilityAdapter):
             except Exception as exc:
                 logger.warning("UnitreeAdapter %r: Hello() failed: %s", self.robot_name, exc)
                 return False
-        return True
+        return self._not_connected("wave_hand")
 
     # ------------------------------------------------------------------
     # H1 arm / gripper
@@ -496,7 +509,8 @@ class UnitreeAdapter(CapabilityAdapter):
         No-op on Go2 (returns True — gripper not fitted by default).
 
         Returns:
-            True if successful or not applicable.
+            True if successful or not applicable (Go2); False on H1 if the
+            command failed or the adapter is not connected.
 
         Raises:
             ImportError: if unitree_sdk2py is not installed.
@@ -520,8 +534,7 @@ class UnitreeAdapter(CapabilityAdapter):
             except Exception as exc:
                 logger.warning("UnitreeAdapter %r: gripper_open failed: %s", self.robot_name, exc)
                 return False
-        self._gripper_open_flag = True
-        return True
+        return self._not_connected("gripper_open")
 
     def gripper_close(self) -> bool:
         """
@@ -530,7 +543,8 @@ class UnitreeAdapter(CapabilityAdapter):
         No-op on Go2 (returns True).
 
         Returns:
-            True if successful or not applicable.
+            True if successful or not applicable (Go2); False on H1 if the
+            command failed or the adapter is not connected.
 
         Raises:
             ImportError: if unitree_sdk2py is not installed.
@@ -549,8 +563,7 @@ class UnitreeAdapter(CapabilityAdapter):
             except Exception as exc:
                 logger.warning("UnitreeAdapter %r: gripper_close failed: %s", self.robot_name, exc)
                 return False
-        self._gripper_open_flag = False
-        return True
+        return self._not_connected("gripper_close")
 
     # ------------------------------------------------------------------
     # Internal helpers
@@ -568,6 +581,14 @@ class UnitreeAdapter(CapabilityAdapter):
         """
         if not _UNITREE_SDK_AVAILABLE:
             raise ImportError(_UNITREE_SDK_IMPORT_ERROR)
+
+    def _not_connected(self, action: str) -> bool:
+        """Report an action that was not sent because there is no connection."""
+        logger.warning(
+            "UnitreeAdapter %r: %s not sent: not connected (call connect() first)",
+            self.robot_name, action,
+        )
+        return False
 
     def _refuse_open_ended(self, action: str) -> None:
         """Refuse move/rotate: the Go2 SDK call is a velocity with no end.
