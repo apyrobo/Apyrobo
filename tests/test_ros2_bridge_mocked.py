@@ -8,12 +8,13 @@ and exercised without a real ROS2 installation.
 from __future__ import annotations
 
 import math
-import sys
 import threading
 import time
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch, call
 import pytest
+
+from tests.fake_modules import import_with_fakes
 
 # ---------------------------------------------------------------------------
 # ROS2 sys.modules mocks — must happen before any apyrobo.core.ros2_bridge import
@@ -92,16 +93,9 @@ ros2_mocks = {
     "builtin_interfaces.msg": _builtin_interfaces_msg_mock,
     "tf_transformations": _tf_transformations_mock,
 }
-for mod, mock in ros2_mocks.items():
-    sys.modules.setdefault(mod, mock)
-
-# Now it is safe to import the bridge module
-import importlib
-# Force re-import so _HAS_ROS2 is True under our mocks
-if "apyrobo.core.ros2_bridge" in sys.modules:
-    del sys.modules["apyrobo.core.ros2_bridge"]
-
-import apyrobo.core.ros2_bridge as bridge_module
+# Import the bridge under the mocks so _HAS_ROS2 is True, then put
+# sys.modules back so later test files never see the fake rclpy.
+bridge_module = import_with_fakes("apyrobo.core.ros2_bridge", ros2_mocks)
 
 # Verify the module detected ROS2
 assert bridge_module._HAS_ROS2, (
@@ -194,12 +188,10 @@ def _build_adapter(has_nav2=False, node=None, nav2_client=None, **kwargs):
 
     with (
         patch.object(_ROS2NodeManager, "get_node", return_value=node),
-        patch(
-            "apyrobo.core.ros2_bridge.ActionClient",
+        patch.object(bridge_module, "ActionClient",
             return_value=nav2_client,
         ),
-        patch(
-            "apyrobo.core.ros2_bridge.ReentrantCallbackGroup",
+        patch.object(bridge_module, "ReentrantCallbackGroup",
             return_value=MagicMock(),
         ),
     ):
@@ -408,12 +400,10 @@ class TestROS2AdapterInit:
         node = _make_node()
         with (
             patch.object(_ROS2NodeManager, "get_node", return_value=node),
-            patch(
-                "apyrobo.core.ros2_bridge.ActionClient",
+            patch.object(bridge_module, "ActionClient",
                 side_effect=Exception("boom"),
             ),
-            patch(
-                "apyrobo.core.ros2_bridge.ReentrantCallbackGroup",
+            patch.object(bridge_module, "ReentrantCallbackGroup",
                 return_value=MagicMock(),
             ),
         ):
@@ -1621,9 +1611,9 @@ class TestPositionAge:
     def test_counts_from_the_last_odometry_message(self):
         adapter, _ = _build_adapter(odom_wait_sec=0)
         adapter._tf_buffer = None
-        with patch("apyrobo.core.ros2_bridge.time", MagicMock(**{"monotonic.return_value": 50.0})):
+        with patch.object(bridge_module, "time", MagicMock(**{"monotonic.return_value": 50.0})):
             adapter._odom_callback(_odom_msg(1.0, 2.0))
-        with patch("apyrobo.core.ros2_bridge.time", MagicMock(**{"monotonic.return_value": 53.5})):
+        with patch.object(bridge_module, "time", MagicMock(**{"monotonic.return_value": 53.5})):
             assert adapter.get_position() == (1.0, 2.0)  # the last one, still
             assert adapter.get_position_age() == pytest.approx(3.5)
             adapter._odom_callback(_odom_msg(1.5, 2.0))
@@ -1632,13 +1622,13 @@ class TestPositionAge:
     def test_nav2_feedback_does_not_make_it_fresh(self):
         adapter, _ = _build_adapter(odom_wait_sec=0)
         adapter._tf_buffer = None
-        with patch("apyrobo.core.ros2_bridge.time", MagicMock(**{"monotonic.return_value": 50.0})):
+        with patch.object(bridge_module, "time", MagicMock(**{"monotonic.return_value": 50.0})):
             adapter._odom_callback(_odom_msg(1.0, 2.0))
         feedback = MagicMock()
         feedback.feedback.current_pose.pose.orientation = _FakeQuaternion()
         feedback.feedback.current_pose.pose.position.x = 4.0
         feedback.feedback.current_pose.pose.position.y = 5.0
-        with patch("apyrobo.core.ros2_bridge.time", MagicMock(**{"monotonic.return_value": 60.0})):
+        with patch.object(bridge_module, "time", MagicMock(**{"monotonic.return_value": 60.0})):
             adapter._nav2_feedback(feedback)
             assert adapter.get_position() == (4.0, 5.0)
             assert adapter.get_position_age() == pytest.approx(10.0)
@@ -1652,7 +1642,7 @@ class TestPositionFrame:
 
     def test_the_map_transform_wins_over_odometry(self):
         adapter = self._adapter(_tf_buffer(10.0, -4.0))
-        with patch("apyrobo.core.ros2_bridge._RosTime", create=True):
+        with patch.object(bridge_module, "_RosTime", create=True):
             adapter._odom_callback(_odom_msg(1.0, 2.0))
         assert adapter.get_position() == (10.0, -4.0)
         assert adapter.position_frame == "map"
@@ -1660,7 +1650,7 @@ class TestPositionFrame:
     def test_the_lookup_uses_the_base_frame_odometry_names(self):
         buffer = _tf_buffer(0.0, 0.0)
         adapter = self._adapter(buffer)
-        with patch("apyrobo.core.ros2_bridge._RosTime", create=True):
+        with patch.object(bridge_module, "_RosTime", create=True):
             adapter._odom_callback(_odom_msg(0.0, 0.0))
         target, source, _ = buffer.lookup_transform.call_args.args
         assert (target, source) == ("map", "base_footprint")
@@ -1670,7 +1660,7 @@ class TestPositionFrame:
         quarter_turn.w = math.cos(math.pi / 4)
         quarter_turn.z = math.sin(math.pi / 4)
         adapter = self._adapter(_tf_buffer(1.0, 1.0, yaw_quat=quarter_turn))
-        with patch("apyrobo.core.ros2_bridge._RosTime", create=True):
+        with patch.object(bridge_module, "_RosTime", create=True):
             adapter._odom_callback(_odom_msg(0.0, 0.0))
         assert adapter.get_orientation() == pytest.approx(math.pi / 2)
 
@@ -1684,21 +1674,21 @@ class TestPositionFrame:
         buffer = MagicMock()
         buffer.lookup_transform.side_effect = RuntimeError("frame does not exist")
         adapter = self._adapter(buffer)
-        with patch("apyrobo.core.ros2_bridge._RosTime", create=True):
+        with patch.object(bridge_module, "_RosTime", create=True):
             adapter._odom_callback(_odom_msg(1.0, 2.0))
         assert adapter.get_position() == (1.0, 2.0)
         assert adapter.position_frame == "odom"
 
     def test_a_stale_transform_falls_back_to_odometry(self):
         adapter = self._adapter(_tf_buffer(10.0, -4.0, stamp=90.0))
-        with patch("apyrobo.core.ros2_bridge._RosTime", create=True):
+        with patch.object(bridge_module, "_RosTime", create=True):
             adapter._odom_callback(_odom_msg(1.0, 2.0, stamp=100.0))
         assert adapter.get_position() == (1.0, 2.0)
         assert adapter.position_frame == "odom"
 
     def test_a_static_transform_is_never_stale(self):
         adapter = self._adapter(_tf_buffer(10.0, -4.0, stamp=0.0))
-        with patch("apyrobo.core.ros2_bridge._RosTime", create=True):
+        with patch.object(bridge_module, "_RosTime", create=True):
             adapter._odom_callback(_odom_msg(1.0, 2.0, stamp=100.0))
         assert adapter.position_frame == "map"
 
@@ -1706,7 +1696,7 @@ class TestPositionFrame:
         buffer = MagicMock()
         buffer.lookup_transform.side_effect = RuntimeError("no map yet")
         adapter = self._adapter(buffer)
-        with patch("apyrobo.core.ros2_bridge._RosTime", create=True), caplog.at_level(
+        with patch.object(bridge_module, "_RosTime", create=True), caplog.at_level(
             "INFO", logger="apyrobo.core.ros2_bridge"
         ):
             adapter._odom_callback(_odom_msg(0.0, 0.0))
@@ -2188,7 +2178,7 @@ class TestArrivalAfterNav2Success:
         adapter, _ = _build_adapter(has_nav2=True)
         adapter._tf_buffer = buffer
         _nav2_that_succeeds(adapter)
-        with patch("apyrobo.core.ros2_bridge._RosTime", create=True):
+        with patch.object(bridge_module, "_RosTime", create=True):
             adapter.move(*goal)  # a success: no exception
         assert adapter.nav_state == NavState.SUCCEEDED
         return adapter
@@ -2211,7 +2201,7 @@ class TestArrivalAfterNav2Success:
         buffer = _tf_buffer(2.0, 0.0)
         adapter, _ = _build_adapter(has_nav2=True)
         adapter._tf_buffer = buffer
-        with patch("apyrobo.core.ros2_bridge._RosTime", create=True):
+        with patch.object(bridge_module, "_RosTime", create=True):
             adapter._odom_callback(_odom_msg(0.0, 0.0))
             _nav2_that_succeeds(adapter)
             adapter.move(2.0, 0.0)

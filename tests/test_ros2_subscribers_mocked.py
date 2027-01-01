@@ -8,9 +8,10 @@ imported and exercised without a real ROS2 installation.
 from __future__ import annotations
 
 import math
-import sys
 from unittest.mock import MagicMock, patch
 import pytest
+
+from tests.fake_modules import import_with_fakes
 
 # ---------------------------------------------------------------------------
 # ROS2 sys.modules mocks — must happen before any ros2_subscribers import
@@ -40,14 +41,9 @@ ros2_mocks = {
     "geometry_msgs": _geometry_msgs_mock,
     "geometry_msgs.msg": _geometry_msgs_msg_mock,
 }
-for mod, mock in ros2_mocks.items():
-    sys.modules.setdefault(mod, mock)
-
-# Force re-import so _HAS_ROS2 is True under our mocks
-if "apyrobo.sensors.ros2_subscribers" in sys.modules:
-    del sys.modules["apyrobo.sensors.ros2_subscribers"]
-
-import apyrobo.sensors.ros2_subscribers as subs_module
+# Import the sensor bridge under the mocks so _HAS_ROS2 is True, then put
+# sys.modules back so later test files never see the fake rclpy.
+subs_module = import_with_fakes("apyrobo.sensors.ros2_subscribers", ros2_mocks)
 
 assert subs_module._HAS_ROS2, (
     "ros2_subscribers._HAS_ROS2 should be True with mocked rclpy"

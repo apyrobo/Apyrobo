@@ -8,10 +8,11 @@ imported and exercised without a real ROS2 installation.
 from __future__ import annotations
 
 import json
-import sys
 import time
 from unittest.mock import MagicMock, call, patch
 import pytest
+
+from tests.fake_modules import import_with_fakes
 
 # ---------------------------------------------------------------------------
 # ROS2 sys.modules mocks — must happen before any ros2_bus import
@@ -40,9 +41,6 @@ ros2_mocks = {
     "std_msgs": _std_msgs_mock,
     "std_msgs.msg": _std_msgs_msg_mock,
 }
-for mod, mock in ros2_mocks.items():
-    sys.modules.setdefault(mod, mock)
-
 # Also need geometry_msgs etc. for robot dependency chain
 _geometry_msgs_mock = MagicMock()
 _geometry_msgs_msg_mock = MagicMock()
@@ -74,14 +72,9 @@ extra_mocks = {
     "builtin_interfaces.msg": _builtin_interfaces_msg_mock,
     "tf_transformations": _tf_transformations_mock,
 }
-for mod, mock in extra_mocks.items():
-    sys.modules.setdefault(mod, mock)
-
-# Force re-import
-if "apyrobo.swarm.ros2_bus" in sys.modules:
-    del sys.modules["apyrobo.swarm.ros2_bus"]
-
-import apyrobo.swarm.ros2_bus as bus_module
+# Import the bus under the mocks so _HAS_ROS2 is True, then put sys.modules
+# back so later test files never see the fake rclpy.
+bus_module = import_with_fakes("apyrobo.swarm.ros2_bus", {**ros2_mocks, **extra_mocks})
 
 assert bus_module._HAS_ROS2, (
     "ros2_bus._HAS_ROS2 should be True with mocked rclpy"
