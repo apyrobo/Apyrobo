@@ -215,7 +215,7 @@ class IsaacSimAdapter(CapabilityAdapter):
             self._state = AdapterState.CONNECTED
         logger.info(
             "IsaacSimAdapter created for %r (host=%s port=%d sdk=%s)",
-            robot_name, host, port, _OMNI_AVAILABLE,
+            robot_name, self._host, self._port, _OMNI_AVAILABLE,
         )
 
     # ------------------------------------------------------------------

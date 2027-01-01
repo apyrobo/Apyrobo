@@ -137,3 +137,13 @@ def test_host_and_port_in_code_win_over_the_uri():
 def test_a_bad_uri_is_refused(name, words):
     with pytest.raises(ValueError, match=words):
         Robot.discover(f"isaac_sim://{name}")
+
+
+def test_creating_one_logs_the_address_it_will_use(caplog):
+    # The "created" log line formatted the port passed in code, which is now
+    # None by default, so creating the adapter raised once INFO was captured.
+    import logging
+
+    caplog.set_level(logging.INFO, logger="apyrobo.core.isaac_adapter")
+    Robot.discover("isaac_sim://scene?host=10.0.0.5", offline=True)
+    assert "host=10.0.0.5 port=8211" in caplog.text
