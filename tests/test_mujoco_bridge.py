@@ -73,7 +73,10 @@ class TestStopAndLifecycle:
             done = {}
 
             def long_move():
-                a.move(4.0, 0.0, speed=0.3)
+                try:
+                    a.move(4.0, 0.0, speed=0.3)
+                except RuntimeError as exc:  # a stopped move says so
+                    done["error"] = str(exc)
                 done["pos"] = a.get_position()
 
             t = threading.Thread(target=long_move)
@@ -83,6 +86,7 @@ class TestStopAndLifecycle:
             t.join(timeout=3.0)
             assert not t.is_alive()
             assert done["pos"][0] < 1.0
+            assert "stopped by stop()" in done["error"]
         finally:
             a.shutdown()
 
