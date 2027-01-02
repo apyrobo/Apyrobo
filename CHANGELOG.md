@@ -594,6 +594,10 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo mcp keepout` now exits with its one-line pixel-limit error when a
+  zone span or `--resolution` makes the mask size overflow (for example
+  `--no-go=-1e308,0,1e308,1` or `--resolution 1e-320`). It used to print an
+  `OverflowError` traceback; no mask was written either way.
 - A safety rule parsed by the `NLPolicyParser` LLM fallback is now kept as a
   checked rule only when it carries the value the check reads:
   `max_speed_ms` for a `speed_limit` and `min_battery_pct` for a
