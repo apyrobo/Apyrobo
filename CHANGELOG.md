@@ -594,6 +594,13 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo mcp audit verify` no longer loses a move that crashed. A later
+  `move_to` that was declined or refused before it started closed the open
+  `started` line, so after a crash and restart on the same `--audit-log` the
+  unfinished move was not reported. The server now marks calls turned away
+  before they start with `not_started: true`, and verify closes an open move
+  only with a later line for the same tool and arguments that is neither
+  declined nor `not_started`. Old logs still verify.
 - `SkillWatchdog` no longer accepts a timeout its timer cannot wait. With
   infinity or a huge number of seconds the timer thread failed with
   `OverflowError`, so the recovery stop never ran and `arm()` said nothing;
