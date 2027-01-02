@@ -185,6 +185,13 @@ def _check_distance(value: Any, what: str) -> float:
     return value
 
 
+def _is_finite(value: Any) -> bool:
+    """True for a real number that is neither NaN nor infinite."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    return math.isfinite(value)
+
+
 def _check_percent(value: Any, what: str) -> float:
     """Return *value* if it is a number from 0 to 100."""
     if not _is_real(value) or not 0 <= value <= 100:
@@ -1255,6 +1262,27 @@ class SafetyEnforcer:
         for obj in ws.detected_objects:
             if obj.label.lower() not in human_labels:
                 continue
+            if not (_is_finite(obj.x) and _is_finite(obj.y)):
+                # NaN makes every distance comparison False, so the person
+                # would never block anything. Where they are is not known.
+                violation = {
+                    "type": "human_position_unreadable",
+                    "human_position": (obj.x, obj.y),
+                    "target_position": (target_x, target_y),
+                    "human_id": obj.object_id,
+                }
+                self._violations.append(violation)
+                self._record_audit("violation", violation)
+                logger.error(
+                    "SAFETY: person %s has no readable position (%r, %r) — "
+                    "REJECTING move to (%.2f, %.2f)",
+                    obj.object_id, obj.x, obj.y, target_x, target_y,
+                )
+                raise SafetyViolation(
+                    f"The position of person {obj.object_id} is not a number "
+                    f"({obj.x!r}, {obj.y!r}), so its distance from ({target_x:g}, "
+                    f"{target_y:g}) cannot be checked"
+                )
             dist = math.sqrt((obj.x - target_x) ** 2 + (obj.y - target_y) ** 2)
             if dist < limit:
                 violation = {
@@ -1881,6 +1909,9 @@ class SafetyEnforcer:
             }
         zones = list(self._policy.collision_zones)
         if self._world_state is not None:
+            fault = self._unreadable_obstacle()
+            if fault is not None:
+                return dict(fault, requested_position=target)
             dynamic = self._get_dynamic_zones()
             for zone in dynamic:
                 if self._point_in_zone(x, y, zone):
@@ -1960,10 +1991,22 @@ class SafetyEnforcer:
 
         Each obstacle at (x, y) with radius r becomes a zone:
             x_min=x-r, x_max=x+r, y_min=y-r, y_max=y+r
+
+        Raises SafetyViolation, recorded, when an obstacle's position or
+        radius is not a finite number or the radius is negative: such a zone
+        would block nothing, or block with a meaningless reason.
         """
         ws = self._world_state
         if ws is None:
             return []
+
+        fault = self._unreadable_obstacle()
+        if fault is not None:
+            record = {k: v for k, v in fault.items() if k != "message"}
+            self._violations.append(record)
+            self._record_audit("violation", record)
+            logger.error("SAFETY: %s (policy: %s)", fault["message"], self._policy.name)
+            raise SafetyViolation(fault["message"])
 
         zones = []
         for obs in ws.obstacles:
@@ -1976,6 +2019,27 @@ class SafetyEnforcer:
                 "source": obs.source,
             })
         return zones
+
+    def _unreadable_obstacle(self) -> dict[str, Any] | None:
+        """The first WorldState obstacle whose zone cannot be drawn, or None."""
+        ws = self._world_state
+        if ws is None:
+            return None
+        for obs in ws.obstacles:
+            x, y, r = obs.x, obs.y, obs.radius
+            if _is_finite(x) and _is_finite(y) and _is_finite(r) and r >= 0:
+                continue
+            source = getattr(obs, "source", "unknown")
+            violation = {
+                "type": "dynamic_obstacle_unreadable",
+                "obstacle": {"x": x, "y": y, "radius": r, "source": source},
+                "message": (
+                    f"An obstacle from {source} has position ({x!r}, {y!r}) and "
+                    f"radius {r!r}, so the zone around it cannot be checked"
+                ),
+            }
+            return violation
+        return None
 
     def _own_policy(self) -> None:
         """Copy a built-in policy before editing it, so no other robot sees the edit."""
