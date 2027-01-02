@@ -750,14 +750,15 @@ these codes in `code` (`structuredContent` on MCP 2025-06-18 or later; the
 text gives the same reason in words). `violation` holds at least the fields
 named in the third column. Clamping a speed is not a refusal: the move runs and the
 clamp is listed in `safety_interventions`. `apyrobo mcp` gives the
-enforcer no live detections, so `dynamic_collision_zone` and
-`human_proximity` come only from the Python API with a world state attached
+enforcer no live detections, so `dynamic_collision_zone`,
+`dynamic_obstacle_unreadable`, `human_proximity` and `human_position_unreadable` come only from the Python API with a world state attached
 (see [What this does and doesn't guarantee](#what-this-does-and-doesnt-guarantee)).
 
 | `code` | What tripped it | Key fields in `violation` | What an agent can do next |
 | --- | --- | --- | --- |
 | `collision_zone` | The target is inside a no-go zone | `zone`, `requested_position` | Pick a target outside the zone |
 | `dynamic_collision_zone` | The target is inside a zone around an obstacle the robot sees | `zone`, `requested_position` | Pick a target outside the zone |
+| `dynamic_obstacle_unreadable` | An obstacle the robot sees has a position or radius that is not a finite number, or a negative radius, so its zone cannot be checked | `obstacle` | Stop and ask a person to check the sensor |
 | `collision_zone_path` | The straight route from `start` to the target crosses a no-go zone | `zone`, `start`, `requested_position` | Reach the target in shorter moves whose straight lines go around the zone |
 | `outside_allowed_area` | The target is outside every allowed area | `allowed_areas`, `requested_position` | Pick a target inside an allowed area |
 | `allowed_area_path` | The straight route leaves the allowed areas at `left_at` | `allowed_areas`, `left_at`, `start`, `requested_position` | Reach the target in shorter moves that each stay inside the allowed areas |
@@ -765,6 +766,7 @@ enforcer no live detections, so `dynamic_collision_zone` and
 | `battery_below_minimum` | The battery is below the policy's minimum | `battery_pct`, `min_required` | Stop and ask a person to charge the robot |
 | `battery_insufficient` | The battery cannot cover this trip | `battery_pct`, `distance_m` | Pick a nearer target, or stop and ask a person to charge the robot |
 | `human_proximity` | A detected person is closer to the target than the policy allows | `human_position`, `distance`, `limit` | Stop and ask a person |
+| `human_position_unreadable` | A detected person's position is not a finite number, so the distance cannot be checked | `human_position`, `human_id` | Stop and ask a person |
 | `invalid_command` | An argument is not a finite number | `command`, `detail` | Send the call again with finite numbers |
 | `stopped_before_start` | A stop or cancel came in while the command was still being checked, so it was never sent. From the Python API; `apyrobo mcp` starts its reply with STOPPED and gives no code | `command` | Don't send it again until whoever stopped the robot says so |
 | `robot_in_use` | Another `apyrobo mcp` server on this machine already drives this robot URI (not on `mock://`, `gazebo://` or `isaac://`) | `robot_uri`, `pid`, `lock_file` | Send motion through that server, or stop it first; `robot_status` and `stop` still work |
