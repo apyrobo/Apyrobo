@@ -4184,7 +4184,7 @@ def main() -> None:
     p_voice.add_argument("--listen", action="store_true",
                          help="Start interactive voice demo")
     p_voice.add_argument("--max-turns", type=int, default=None,
-                         help="Maximum conversation turns")
+                         help="Maximum turns; a listen that hears nothing counts as one")
 
     args = parser.parse_args(_bind_rectangle_values(sys.argv[1:]))
     if args.command in ("discover", "connect"):
