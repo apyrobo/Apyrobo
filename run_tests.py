@@ -2689,26 +2689,26 @@ test("GazeboAdapter: health", test_gazebo_health)
 # --- MQTTAdapter ---
 
 def test_mqtt_create():
-    a = MQTTAdapter("mqtt_bot", broker="test:1883")
+    a = MQTTAdapter("mqtt_bot", broker="test:1883", offline=True)
     caps = a.get_capabilities()
     assert len(caps.capabilities) == 4
     assert caps.metadata["broker"] == "test:1883"
 
 def test_mqtt_move_buffers():
-    a = MQTTAdapter("mqtt_bot")
+    a = MQTTAdapter("mqtt_bot", offline=True)
     a.move(x=1.0, y=2.0, speed=0.5)
     assert len(a.cmd_buffer) == 1
     assert a.cmd_buffer[0]["payload"]["x"] == 1.0
     assert a.get_position() == (1.0, 2.0)
 
 def test_mqtt_rotate():
-    a = MQTTAdapter("mqtt_bot")
+    a = MQTTAdapter("mqtt_bot", offline=True)
     a.rotate(math.pi / 2)
     assert len(a.cmd_buffer) == 1
     assert abs(a.get_orientation() - math.pi / 2) < 0.01
 
 def test_mqtt_gripper():
-    a = MQTTAdapter("mqtt_bot")
+    a = MQTTAdapter("mqtt_bot", offline=True)
     a.gripper_close()
     assert a._gripper_open is False
     assert a.cmd_buffer[-1]["payload"]["action"] == "close"
@@ -2717,7 +2717,7 @@ def test_mqtt_gripper():
     assert a.cmd_buffer[-1]["payload"]["action"] == "open"
 
 def test_mqtt_lifecycle():
-    a = MQTTAdapter("mqtt_bot")
+    a = MQTTAdapter("mqtt_bot", offline=True)
     a.connect()
     assert a.is_connected is True
     assert a.state == AdapterState.CONNECTED
@@ -2725,7 +2725,7 @@ def test_mqtt_lifecycle():
     assert a.is_connected is False
 
 def test_mqtt_health():
-    a = MQTTAdapter("mqtt_bot")
+    a = MQTTAdapter("mqtt_bot", offline=True)
     a.move(x=0.0, y=0.0)
     h = a.get_health()
     assert h["buffered_commands"] == 1
@@ -2740,32 +2740,32 @@ test("MQTTAdapter: health", test_mqtt_health)
 # --- HTTPAdapter ---
 
 def test_http_create():
-    a = HTTPAdapter("http_bot", base_url="http://192.168.1.1:8080")
+    a = HTTPAdapter("http_bot", base_url="http://192.168.1.1:8080", offline=True)
     caps = a.get_capabilities()
     assert len(caps.capabilities) == 2  # NAV, ROTATE
     assert caps.metadata["base_url"] == "http://192.168.1.1:8080"
 
 def test_http_move_logs():
-    a = HTTPAdapter("http_bot")
+    a = HTTPAdapter("http_bot", offline=True)
     a.move(x=5.0, y=6.0, speed=1.0)
     assert len(a.request_log) == 1
     assert a.request_log[0]["method"] == "POST"
     assert a.get_position() == (5.0, 6.0)
 
 def test_http_rotate():
-    a = HTTPAdapter("http_bot")
+    a = HTTPAdapter("http_bot", offline=True)
     a.rotate(math.pi / 3)
     assert len(a.request_log) == 1
     assert abs(a.get_orientation() - math.pi / 3) < 0.01
 
 def test_http_gripper():
-    a = HTTPAdapter("http_bot")
+    a = HTTPAdapter("http_bot", offline=True)
     a.gripper_close()
     assert a._gripper_open is False
     assert a.request_log[-1]["payload"]["action"] == "close"
 
 def test_http_health():
-    a = HTTPAdapter("http_bot")
+    a = HTTPAdapter("http_bot", offline=True)
     a.move(x=0.0, y=0.0)
     h = a.get_health()
     assert h["requests_sent"] == 1

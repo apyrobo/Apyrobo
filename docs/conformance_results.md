@@ -19,8 +19,8 @@ Last updated: 2026-07-19 (spec 1.0).
 | `isaac://` | Conformant — 20/20, 1 SHOULD warning¹ · **in-memory stand-in**² | `conformance` CI job, every commit |
 | `mujoco://` | **Conformant** — 21/21, 0 warnings, vs **real MuJoCo physics** (the bridge loads and steps an actual model; fail-fast on disconnect) | `conformance` CI job + `tests/test_mujoco_bridge.py`, every commit |
 | `gazebo://` | Conformant — 20/20, 1 SHOULD warning¹ · **in-memory stand-in**², never connects to Gazebo; for a live Gazebo use `ros2://` (above) | `tests/test_conformance.py`, every commit |
-| `http://` | Not CI-covered — needs a live HTTP robot endpoint; run `apyrobo conformance http://<host>` against yours | — |
-| `mqtt://` | Not CI-covered — needs a live MQTT broker + robot; run `apyrobo conformance mqtt://<broker>` against yours | — |
+| `http://` | **Not a robot adapter yet** — an offline stub that sends nothing; `connect()` and every command raise `ConnectionError` unless made with `offline=True` (tests), so `apyrobo conformance http://…` reports NOT CONFORMANT | `tests/test_http_mqtt_stub_fails_closed.py`, every commit |
+| `mqtt://` | **Not a robot adapter yet** — an offline stub that sends nothing; `connect()` and every command raise `ConnectionError` unless made with `offline=True` (tests), so `apyrobo conformance mqtt://…` reports NOT CONFORMANT. For MQTT robots use `vda5050://` | `tests/test_http_mqtt_stub_fails_closed.py`, every commit |
 
 ¹ **FAIL-01 (SHOULD)**: commands issued while disconnected return silently
 instead of failing fast. `vda5050://` and `mujoco://` pass this check
