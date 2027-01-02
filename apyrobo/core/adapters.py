@@ -768,17 +768,29 @@ class GazeboAdapter(CapabilityAdapter):
         return self._moving
 
 
+def _stub_refusal(scheme: str, robot_name: str, what: str) -> ConnectionError:
+    """The error for mqtt:// and http://, which have no network client yet."""
+    return ConnectionError(
+        f"{scheme}://{robot_name} cannot {what}: the {scheme}:// adapter is an "
+        "offline stub that sends nothing (no client is implemented). To drive a "
+        "robot use ros2:// or vda5050://, or write an adapter (apyrobo init "
+        "--adapter). To use the stub in tests, pass offline=True."
+    )
+
+
 # ---------------------------------------------------------------------------
-# MQTT adapter — for IoT / remote robots
+# MQTT adapter — offline stub (sends nothing)
 # ---------------------------------------------------------------------------
 
 @register_adapter("mqtt")
 class MQTTAdapter(CapabilityAdapter):
     """
-    Adapter that communicates with robots over MQTT.
+    Offline stub of an MQTT adapter: it sends nothing.
 
-    Publishes commands to topics and subscribes to state topics.
-    Without an actual MQTT broker, operates in offline/buffered mode.
+    No MQTT client is implemented yet: commands are only buffered in
+    ``cmd_buffer`` and the ``broker`` option is never used. Unless made with
+    ``offline=True`` (tests, offline development), ``connect()`` and every
+    command raise ``ConnectionError`` instead of pretending to reach a robot.
 
     URI: mqtt://robot_name?broker=host:port
 
@@ -794,6 +806,7 @@ class MQTTAdapter(CapabilityAdapter):
     def __init__(self, robot_name: str, **kwargs: Any) -> None:
         super().__init__(robot_name, **kwargs)
         self._broker = kwargs.get("broker", "localhost:1883")
+        self._offline = bool(kwargs.get("offline", False))
         self._topic_prefix = f"apyrobo/{robot_name}"
         self._position = (0.0, 0.0)
         self._orientation = 0.0
@@ -822,7 +835,9 @@ class MQTTAdapter(CapabilityAdapter):
         )
 
     def _publish(self, subtopic: str, payload: dict[str, Any]) -> None:
-        """Publish a command. Buffers if not connected to broker."""
+        """Buffer a command; only with offline=True, since nothing is sent."""
+        if not self._offline:
+            raise _stub_refusal("mqtt", self.robot_name, f"send {subtopic}")
         topic = f"{self._topic_prefix}/{subtopic}"
         msg = {"topic": topic, "payload": payload, "timestamp": time.time()}
         self._cmd_buffer.append(msg)
@@ -868,9 +883,11 @@ class MQTTAdapter(CapabilityAdapter):
         }
 
     def connect(self) -> None:
+        if not self._offline:
+            raise _stub_refusal("mqtt", self.robot_name, "connect")
         self._state = AdapterState.CONNECTED
         self._connected = True
-        logger.info("MQTTAdapter: connected to broker %s", self._broker)
+        logger.info("MQTTAdapter: offline stub for %s, sends nothing", self.robot_name)
 
     def disconnect(self) -> None:
         self._state = AdapterState.DISCONNECTED
@@ -884,16 +901,19 @@ class MQTTAdapter(CapabilityAdapter):
 
 
 # ---------------------------------------------------------------------------
-# HTTP adapter — for REST-based robot APIs
+# HTTP adapter — offline stub (sends nothing)
 # ---------------------------------------------------------------------------
 
 @register_adapter("http")
 class HTTPAdapter(CapabilityAdapter):
     """
-    Adapter for robots with HTTP/REST APIs.
+    Offline stub of an HTTP/REST adapter: it sends nothing.
 
-    Sends commands as POST requests and queries state as GET requests.
-    Without a live server, operates in offline/buffered mode.
+    No HTTP client is implemented yet: requests are only recorded in
+    ``request_log`` and the ``base_url`` option is never used. Unless made
+    with ``offline=True`` (tests, offline development), ``connect()`` and
+    every command raise ``ConnectionError`` instead of pretending to reach a
+    robot.
 
     URI: http://robot_name?base_url=http://192.168.1.100:8080
 
@@ -913,11 +933,15 @@ class HTTPAdapter(CapabilityAdapter):
         self._orientation = 0.0
         self._gripper_open = True
         self._request_log: list[dict[str, Any]] = []
-        self._state = AdapterState.CONNECTED
+        self._offline = bool(kwargs.get("offline", False))
+        if self._offline:
+            self._state = AdapterState.CONNECTED
         logger.info("HTTPAdapter created for %s (url=%s)", robot_name, self._base_url)
 
     def _request(self, method: str, endpoint: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
-        """Log a request. In a real implementation, this would use httpx/requests."""
+        """Record a request; only with offline=True, since nothing is sent."""
+        if not self._offline:
+            raise _stub_refusal("http", self.robot_name, f"{method} {endpoint}")
         entry = {
             "method": method,
             "url": f"{self._base_url}{endpoint}",
@@ -982,6 +1006,12 @@ class HTTPAdapter(CapabilityAdapter):
             "base_url": self._base_url,
             "requests_sent": len(self._request_log),
         }
+
+    def connect(self) -> None:
+        if not self._offline:
+            raise _stub_refusal("http", self.robot_name, "connect")
+        self._state = AdapterState.CONNECTED
+        logger.info("HTTPAdapter: offline stub for %s, sends nothing", self.robot_name)
 
     @property
     def request_log(self) -> list[dict[str, Any]]:
