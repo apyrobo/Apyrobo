@@ -80,7 +80,13 @@ Each line links the docs that back it.
   longer runs a tool the model did not ask for; `unitree://` `move` and
   `rotate` raise `NotImplementedError`; `apyrobo dashboard`,
   `apyrobo registry start` and `apyrobo serve --transport websocket` listen
-  on 127.0.0.1 by default. Details under Fixed and Changed below.
+  on 127.0.0.1 by default. Adapters that cannot reach a robot now raise
+  instead of reporting success: `apyrobo.nav2` and `apyrobo.moveit` after a
+  failed connect, `isaac_sim://` with nothing answering, `unitree://`
+  `stop()` with no connection, `mujoco://` moves that end short of the goal,
+  `mqtt://` and `http://` (offline stubs, see [Adapters](README.md#adapters)),
+  and `Robot.rotate` on bases that cannot turn in place. Details under Fixed
+  and Changed below.
 
 ### Added
 - `apyrobo mcp config lmstudio` and `apyrobo mcp config goose` print the
@@ -594,6 +600,13 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `SafetyEnforcer.move` now refuses a move when a detected person or
+  obstacle has no readable position. A person at (NaN, 2) next to the target
+  let the move through, because every distance comparison with NaN is False,
+  and an obstacle with a negative radius blocked nothing. The move is now
+  refused with `human_position_unreadable` (a person with a non-finite x or
+  y) or `dynamic_obstacle_unreadable` (a non-finite x, y or radius, or a
+  radius below 0). [Refusal codes](docs/mcp.md#refusal-codes).
 - Two `apyrobo mcp` servers on one ROS 2 robot are now refused however the
   `ros2://` name is written: the robot lock for `ros2://` is keyed on
   `ROS_DOMAIN_ID` (unset or empty is 0), because the adapter drives
@@ -659,6 +672,15 @@ Each line links the docs that back it.
   grippers return False. The stub needs an explicit `offline=True`. The host
   and port in `isaac_sim://scene?host=HOST&port=PORT` are now used (they were
   ignored), and an unknown or bad setting there is refused.
+- `unitree://` `stop()` no longer reports a stop that did not go out. With
+  no connection (never connected, or after `disconnect()`) it only logged
+  "stopped", and a `StopMove()` that failed was swallowed with a warning, so
+  `Robot.stop()`, the MCP `stop` tool and the safety escalation believed the
+  robot had stopped. `stop()` now raises `ConnectionError` saying the stop was
+  not sent and to use the robot's remote or emergency stop. `stand`,
+  `sit_down`, `wave_hand` and the H1 grippers return False without a
+  connection instead of True. Checked against a fake SDK client; not run on a
+  Unitree robot.
 - `apyrobo mcp --confirm-moves` no longer lets a `move_to` run unasked when
   its route could not be checked. With no-go zones or allowed areas set, a
   position or planner read that failed for a moment skipped the question,
