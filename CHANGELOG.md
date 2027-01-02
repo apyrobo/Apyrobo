@@ -594,6 +594,12 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `mqtt://` and `http://` no longer report a robot that is not there. Neither
+  adapter has a network client, yet `connect()` said connected and `move()`
+  reported arriving, so `apyrobo connect` and `apyrobo conformance` passed
+  with nothing on the other end. Both are now offline stubs that raise
+  `ConnectionError` on `connect()` and every command unless made with
+  `offline=True` (tests); the README adapter table says so.
 - `apyrobo voice --listen --max-turns N` (and `voice_loop(max_turns=N)`) now
   ends after N listens even when nothing is heard. An empty transcription
   (silence, Whisper returning "") did not count as a turn, so the loop kept
