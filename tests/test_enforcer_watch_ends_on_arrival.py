@@ -63,13 +63,19 @@ def _types(enforcer: SafetyEnforcer) -> list[str]:
 
 # -- the move timeout ----------------------------------------------------
 
+# The timer starts before the last pre-send check, so a timeout shorter than
+# a busy CI runner's scheduling gap fires before the move is sent and the move
+# is refused instead. One second leaves that gap room; the robot in the test
+# that needs a running move blocks for five.
+_TIMEOUT = 1.0
+
 
 def test_the_timeout_leaves_a_robot_alone_that_has_arrived() -> None:
     robot = _Robot()
-    enforcer = _enforcer(robot, move_timeout=0.1)
+    enforcer = _enforcer(robot, move_timeout=_TIMEOUT)
     enforcer.move(1.0, 0.0)
     robot.position = (4.0, 0.0)  # driven on by somebody else
-    assert not robot.stopped.wait(0.4)
+    assert not robot.stopped.wait(_TIMEOUT + 0.5)
     assert _types(enforcer) == []
     enforcer.stop()
 
@@ -77,10 +83,10 @@ def test_the_timeout_leaves_a_robot_alone_that_has_arrived() -> None:
 def test_the_timeout_sees_a_late_arrival() -> None:
     robot = _Robot()
     robot.lands = (0.0, 0.0)  # move() returns at once, still at the start
-    enforcer = _enforcer(robot, move_timeout=0.3)
+    enforcer = _enforcer(robot, move_timeout=_TIMEOUT)
     enforcer.move(3.0, 0.0)
     robot.position = (2.8, 0.0)
-    assert not robot.stopped.wait(0.6)
+    assert not robot.stopped.wait(_TIMEOUT + 0.5)
     enforcer.stop()
 
 
@@ -88,7 +94,7 @@ def test_the_timeout_sees_a_late_arrival() -> None:
 def test_the_timeout_stops_a_robot_that_has_not_arrived(where: Any) -> None:
     robot = _Robot()
     robot.lands = (1.0, 0.0)
-    enforcer = _enforcer(robot, move_timeout=0.2)
+    enforcer = _enforcer(robot, move_timeout=_TIMEOUT)
     enforcer.move(3.0, 0.0)
     robot.position = where
     assert robot.stopped.wait(5)
@@ -100,7 +106,7 @@ def test_the_timeout_stops_a_move_still_running_next_to_its_target() -> None:
     robot = _Robot()
     robot.lands = (2.9, 0.0)
     robot.block = threading.Event()
-    enforcer = _enforcer(robot, move_timeout=0.1)
+    enforcer = _enforcer(robot, move_timeout=_TIMEOUT)
     enforcer.move(3.0, 0.0)  # returns only because the timeout stops it
     assert robot.stopped.is_set()
     assert _types(enforcer) == ["move_timeout"]
@@ -110,7 +116,7 @@ def test_the_timeout_stops_a_move_still_running_next_to_its_target() -> None:
 def test_the_timeout_still_stops_after_a_failed_move() -> None:
     robot = _Robot()
     robot.error = RuntimeError("goal aborted")
-    enforcer = _enforcer(robot, move_timeout=0.1)
+    enforcer = _enforcer(robot, move_timeout=_TIMEOUT)
     with pytest.raises(RuntimeError):
         enforcer.move(1.0, 0.0)
     assert robot.stopped.wait(5)
