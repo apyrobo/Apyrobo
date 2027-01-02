@@ -160,10 +160,10 @@ def test_which_robots_need_the_lock(robot_uri, locked):
 
 
 def test_different_robots_have_different_lock_files(lock_dir):
-    a, b = lock_path("ros2://a"), lock_path("ros2://b")
+    a, b = lock_path("unitree://a"), lock_path("unitree://b")
     assert a != b
     assert a.parent == lock_dir
-    assert lock_path("ros2://a") == a
+    assert lock_path("unitree://a") == a
 
 
 def test_a_lock_held_by_another_process_names_its_pid(tmp_path):

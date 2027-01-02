@@ -594,6 +594,12 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- Two `apyrobo mcp` servers on one ROS 2 robot are now refused however the
+  `ros2://` name is written: the robot lock for `ros2://` is keyed on
+  `ROS_DOMAIN_ID` (unset or empty is 0), because the adapter drives
+  `/cmd_vel` and `navigate_to_pose` whatever the name says. Before,
+  `ros2://turtlebot4` and `ros2://tb4` each took their own lock and both
+  drove the robot.
 - `apyrobo mcp keepout` now exits with its one-line pixel-limit error when a
   zone span or `--resolution` makes the mask size overflow (for example
   `--no-go=-1e308,0,1e308,1` or `--resolution 1e-320`). It used to print an
