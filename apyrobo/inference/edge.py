@@ -163,11 +163,19 @@ class EdgeInferenceRouter:
             adapter = self._adapters[self._rr_index % len(self._adapters)]
             self._rr_index += 1
             return adapter
-        # lowest_latency: pick adapter with lowest avg_latency_ms
+        # lowest_latency: an adapter that has not run yet has no average to
+        # compare, so try it first; then pick the lowest avg_latency_ms.
         loaded = [a for a in self._adapters if a.is_loaded()]
         if not loaded:
             raise RuntimeError("No loaded adapters available")
-        return min(loaded, key=lambda a: a.get_stats()["avg_latency_ms"] or float("inf"))
+
+        def _rank(adapter) -> tuple[int, float]:
+            stats = adapter.get_stats()
+            if not stats.get("total_inferences"):
+                return (0, 0.0)
+            return (1, stats["avg_latency_ms"])
+
+        return min(loaded, key=_rank)
 
     def infer(self, prompt: str, max_tokens: Optional[int] = None) -> EdgeInferenceResult:
         return self._pick_adapter().infer(prompt, max_tokens=max_tokens)
