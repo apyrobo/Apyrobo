@@ -63,6 +63,47 @@ CONSTRAINT_TYPES = {
 # listed but never produce a violation.
 CHECKED_CONSTRAINT_TYPES = frozenset({"speed_limit", "battery_reserve", "no_go_zone"})
 
+def _is_finite_number(value: Any) -> bool:
+    """True for an int or float that is not NaN or infinite (bool excluded)."""
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+    )
+
+
+def _is_zone_name(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _llm_reply_problem(constraint_type: Any, parameters: Any) -> str | None:
+    """Why an LLM-parsed policy cannot be stored as given, or None if it can.
+
+    check_compliance reads max_speed_ms, min_battery_pct and zone_name(s)
+    without further checks, so a checked type missing its key (or holding a
+    string, NaN or infinity) would pass every action or crash the check.
+    """
+    if not isinstance(constraint_type, str) or constraint_type not in CONSTRAINT_TYPES:
+        return f"names an unknown constraint_type {constraint_type!r}"
+    if not isinstance(parameters, dict):
+        return "has parameters that are not a JSON object"
+    if constraint_type == "speed_limit":
+        if not _is_finite_number(parameters.get("max_speed_ms")):
+            return "has no finite number max_speed_ms for its speed_limit"
+    elif constraint_type == "battery_reserve":
+        if not _is_finite_number(parameters.get("min_battery_pct")):
+            return "has no finite number min_battery_pct for its battery_reserve"
+    elif constraint_type == "no_go_zone":
+        names = parameters.get("zone_names")
+        if names is not None and not (
+            isinstance(names, list) and names and all(_is_zone_name(n) for n in names)
+        ):
+            return "has zone_names that are not a list of non-empty strings"
+        if not _is_zone_name(parameters.get("zone_name")) and names is None:
+            return "has no zone_name string for its no_go_zone"
+    return None
+
+
 # Regex patterns for common constraint types (unit: SI base units)
 _PROXIMITY_RE = re.compile(
     r"(?:stay|keep|maintain)\s+(?:at\s+least\s+)?([0-9]+(?:\.[0-9]+)?)\s*m(?:eter|etre)?s?\s+"
@@ -450,7 +491,10 @@ class NLPolicyParser:
             f"Parse this safety rule into a JSON object with keys: "
             f"constraint_type (one of: speed_limit, proximity_limit, no_go_zone, "
             f"battery_reserve, time_window, load_limit, custom), "
-            f"parameters (dict of numeric/string values). "
+            f"parameters (dict of numeric/string values; speed_limit needs "
+            f"max_speed_ms as a number in m/s, battery_reserve needs "
+            f"min_battery_pct as a number, no_go_zone needs zone_name as a "
+            f"string). "
             f"Safety rule: \"{description}\"\n"
             f"Reply with only valid JSON."
         )
@@ -467,10 +511,23 @@ class NLPolicyParser:
                 )
                 return None
             data = json.loads(json_match.group())
+            if not isinstance(data, dict):
+                raise ValueError("the LLM reply is not a JSON object")
+            constraint_type = data.get("constraint_type", "custom")
+            parameters = data.get("parameters", {})
+            problem = _llm_reply_problem(constraint_type, parameters)
+            if problem is not None:
+                logger.warning(
+                    "NLPolicyParser: the LLM reply for %r %s, so it is stored "
+                    "as a custom rule, which is not checked",
+                    description,
+                    problem,
+                )
+                return None
             return NLSafetyPolicy(
                 description=description,
-                constraint_type=data.get("constraint_type", "custom"),
-                parameters=data.get("parameters", {}),
+                constraint_type=constraint_type,
+                parameters=parameters,
                 severity=self._default_severity,
                 source="llm",
             )

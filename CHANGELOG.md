@@ -594,6 +594,14 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- A safety rule parsed by the `NLPolicyParser` LLM fallback is now kept as a
+  checked rule only when it carries the value the check reads:
+  `max_speed_ms` for a `speed_limit` and `min_battery_pct` for a
+  `battery_reserve` as a finite number, `zone_name` for a `no_go_zone` as a
+  non-empty string. A reply such as `{"max_speed": 0.5}` or NaN used to pass
+  every action, and a string limit made `check_compliance` raise
+  `TypeError`. Such rules are now stored as `custom` (not checked) with a
+  warning.
 - `mqtt://` and `http://` no longer report a robot that is not there. Neither
   adapter has a network client, yet `connect()` said connected and `move()`
   reported arriving, so `apyrobo connect` and `apyrobo conformance` passed
