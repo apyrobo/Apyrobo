@@ -53,12 +53,14 @@ def gazebo_adapter() -> GazeboAdapter:
 
 @pytest.fixture
 def mqtt_adapter() -> MQTTAdapter:
-    return MQTTAdapter(robot_name="mqtt_bot")
+    # The stub sends nothing; offline=True is how a test asks for it.
+    return MQTTAdapter(robot_name="mqtt_bot", offline=True)
 
 
 @pytest.fixture
 def http_adapter() -> HTTPAdapter:
-    return HTTPAdapter(robot_name="http_bot")
+    # The stub sends nothing; offline=True is how a test asks for it.
+    return HTTPAdapter(robot_name="http_bot", offline=True)
 
 
 # ===========================================================================

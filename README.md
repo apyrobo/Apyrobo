@@ -412,8 +412,8 @@ APYROBO works with any robot through capability adapters:
 |---------|-----------|----------|
 | `MockAdapter` | `mock://` | Unit testing, development |
 | `GazeboAdapter` | `gazebo://` | Physics-flavored mock (no Gazebo — live sim goes via `ros2://`) |
-| `MQTTAdapter` | `mqtt://` | IoT / remote robots |
-| `HTTPAdapter` | `http://` | REST-based robot APIs |
+| `MQTTAdapter` | `mqtt://` | Offline stub, sends nothing: tests only (`offline=True`); no MQTT client yet |
+| `HTTPAdapter` | `http://` | Offline stub, sends nothing: tests only (`offline=True`); no HTTP client yet |
 | `Nav2Adapter` | `ros2://` | ROS 2 Nav2 navigation stack — real robots **and live Gazebo sims** |
 | `MoveItAdapter` | `ros2://` | ROS 2 MoveIt 2 manipulation |
 | `Vda5050Adapter` | `vda5050://` | **Industrial AMR fleets over MQTT** (VDA 5050 master control) — no ROS on the robot |
