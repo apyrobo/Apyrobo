@@ -111,9 +111,28 @@ class Robot:
 
         A NaN, infinite or non-number *angle_rad* or *speed* raises
         ValueError before the adapter is called, whichever adapter it is.
+
+        Raises NotImplementedError, naming the adapter, when the adapter
+        cannot turn in place (it keeps the base ``CapabilityAdapter.rotate``,
+        which only logs a warning, as ros2:// and vda5050:// do). Nothing is
+        sent, so the caller is not told a turn happened when it did not.
         """
         check_rotate_command(angle_rad, speed)
+        if not self.can_rotate_in_place():
+            name = type(self._adapter).__name__
+            raise NotImplementedError(
+                f"rotate is not available on this robot: {name} cannot turn in "
+                "place, so nothing was sent and the robot did not move. Use move; "
+                "the robot turns as it drives."
+            )
         self._adapter.rotate(angle_rad=angle_rad, speed=speed)
+
+    def can_rotate_in_place(self) -> bool:
+        """False when the adapter keeps the base no-op rotate (ros2://, vda5050://)."""
+        adapter = self._adapter
+        if not isinstance(adapter, CapabilityAdapter):
+            return True
+        return getattr(type(adapter), "rotate", None) is not CapabilityAdapter.rotate
 
     def cancel(self) -> None:
         """Cancel the current navigation goal."""
