@@ -335,15 +335,15 @@ class TestVoiceLoop:
         assert len(turns) == 0
 
     def test_empty_listen_response_continues_loop(self):
-        # Empty responses should be skipped and not count as turns
+        # An empty response adds no turn record but counts toward max_turns
+        # (otherwise silence keeps a max_turns loop listening forever)
         result = make_task_result()
         agent = make_mock_agent(result)
         robot = make_mock_robot()
         # Start with empty, then a command, then stop
         adapter = MockVoiceAdapter(responses=["", "do task", "stop"])
-        # With max_turns=1 and the first response being empty (skipped),
-        # the second response "do task" should be processed
-        turns = voice_loop(agent, robot, adapter, max_turns=1)
+        # max_turns=2: the empty listen uses one, "do task" the other
+        turns = voice_loop(agent, robot, adapter, max_turns=2)
         assert len(turns) == 1
         assert turns[0]["input"] == "do task"
 
