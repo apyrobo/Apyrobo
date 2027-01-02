@@ -65,8 +65,17 @@ def build_mask(
     origin_y = round(min(b[1] for b in bounds) - MARGIN_M, 6)
     x_end = max(b[2] for b in bounds) + MARGIN_M
     y_end = max(b[3] for b in bounds) + MARGIN_M
-    width = math.ceil((x_end - origin_x) / resolution - _EPS)
-    height = math.ceil((y_end - origin_y) / resolution - _EPS)
+    columns = (x_end - origin_x) / resolution - _EPS
+    rows = (y_end - origin_y) / resolution - _EPS
+    if not (math.isfinite(columns) and math.isfinite(rows)):
+        # A span near the float limit, or a tiny resolution, overflows to inf,
+        # and math.ceil(inf) raises OverflowError instead of this message.
+        raise ValueError(
+            f"the mask is over the {MAX_PIXELS} pixel limit (too many pixels to count); "
+            "check the zones, or raise --resolution"
+        )
+    width = math.ceil(columns)
+    height = math.ceil(rows)
     if width * height > MAX_PIXELS:
         raise ValueError(
             f"a {width} x {height} mask is over the {MAX_PIXELS} pixel limit; "
