@@ -3,9 +3,11 @@
 Inside one server, motion is one call at a time. Two servers started on the
 same robot (say Claude Desktop and Cursor both configured for
 ``ros2://turtlebot4``) would each drive it. The first motion call of a server
-takes an exclusive advisory lock on a file named from the robot URI in the
-user's temp directory, and holds it for the server's life; a second server on
-the same URI and machine is refused with the first one's pid.
+takes an exclusive advisory lock on a file named from the robot in the user's
+temp directory, and holds it for the server's life; a second server on the same
+robot and machine is refused with the first one's pid. A ``ros2://`` robot is
+the ROS 2 domain, not the name after ``ros2://``: the adapter drives
+``/cmd_vel`` and ``navigate_to_pose`` on ``ROS_DOMAIN_ID`` whatever the name.
 
 The lock is advisory and per machine: a server on another computer, or a
 program that does not use this lock, is not stopped. Adapters that run
@@ -35,12 +37,23 @@ def needs_lock(robot_uri: str) -> bool:
     return scheme not in IN_PROCESS_SCHEMES
 
 
+def _ros_domain_id() -> str:
+    """ROS_DOMAIN_ID as ROS 2 reads it: unset or empty is 0, "07" is 7."""
+    value = os.environ.get("ROS_DOMAIN_ID", "").strip()
+    if not value:
+        return "0"
+    return str(int(value)) if value.isdigit() else value
+
+
 def lock_path(robot_uri: str, directory: str | Path | None = None) -> Path:
-    """The lock file for *robot_uri*: one name per URI, in the temp dir.
+    """The lock file for *robot_uri*: one name per robot, in the temp dir.
 
     A ``vda5050://`` URI can name the same AGV in several ways (with or without
     the default broker, settings in another order), so there it is one name per
-    broker, manufacturer and serial number.
+    broker, manufacturer and serial number. A ``ros2://`` URI's name never
+    reaches a topic, so ``ros2://turtlebot4`` and ``ros2://tb4`` drive the same
+    robot: there it is one name per ``ROS_DOMAIN_ID`` (unset or empty is 0, as
+    in ROS 2).
     """
     key = robot_uri.strip()
     scheme, _, name = key.partition("://")
@@ -48,6 +61,8 @@ def lock_path(robot_uri: str, directory: str | Path | None = None) -> Path:
         from apyrobo.core.vda5050_adapter import robot_key
 
         key = f"{scheme}://{robot_key(name)}"
+    elif scheme.lower() == "ros2":
+        key = f"ros2://domain={_ros_domain_id()}"
     digest = hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
     base = Path(directory) if directory is not None else Path(tempfile.gettempdir())
     return base / f"apyrobo-robot-{digest}.lock"
