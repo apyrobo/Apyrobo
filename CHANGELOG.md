@@ -594,6 +594,11 @@ Each line links the docs that back it.
   if the committed file no longer matches a fresh run.
 
 ### Fixed
+- `apyrobo voice --listen --max-turns N` (and `voice_loop(max_turns=N)`) now
+  ends after N listens even when nothing is heard. An empty transcription
+  (silence, Whisper returning "") did not count as a turn, so the loop kept
+  listening forever. A listen that hears nothing now counts toward
+  `max_turns` and adds no turn record.
 - `apyrobo mcp audit verify` no longer loses a move that crashed. A later
   `move_to` that was declined or refused before it started closed the open
   `started` line, so after a crash and restart on the same `--audit-log` the

@@ -768,7 +768,8 @@ def voice_loop(
         agent: Agent instance for planning/execution
         robot: Robot instance
         adapter: VoiceAdapter for STT/TTS
-        max_turns: Maximum number of turns (None = infinite)
+        max_turns: Maximum number of listens (None = infinite); a listen
+            that hears nothing counts toward it but adds no turn record
         on_listen: Optional callback(text) after transcription
         on_result: Optional callback(result) after execution
         safety_policy: SafetyPolicy or registered policy name every task is
@@ -791,6 +792,9 @@ def voice_loop(
         # Listen
         text = adapter.listen()
         if not text:
+            # Nothing heard (silence, or STT returned ""): still a turn, so
+            # max_turns ends the loop instead of listening forever.
+            turn_count += 1
             continue
 
         if on_listen:
