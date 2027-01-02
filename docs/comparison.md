@@ -284,6 +284,18 @@ sends; APYROBO checks the moves an agent asks for over MCP before a Nav2 goal
 is sent. The two can stack: APYROBO in front of the agent, a gate like this
 behind Nav2. We have not tested the two together.
 
+The closest published peer to `apyrobo mcp` puts the check in the agent's
+ROS 2 layer. [ROSClaw](https://arxiv.org/abs/2603.26997) (Irvin Steve Cardenas
+and others, arXiv, March 2026; abstract read 2 January 2027, its code not read)
+connects the OpenClaw agent runtime to ROS 2 with capability discovery,
+"pre-execution action validation within a configurable safety envelope" and
+audit logging. Its abstract reports runs on "three platforms (wheeled,
+quadruped, humanoid)" with four foundation-model backends, and up to 4.8x
+differences between models in how often they propose an out-of-policy action.
+It validates actions for agents on the OpenClaw runtime; APYROBO checks the
+moves any MCP client asks for against speed limits, zones and allowed areas.
+We have not run ROSClaw.
+
 ---
 
 ## When to Use Each
@@ -337,3 +349,4 @@ behind Nav2. We have not tested the two together.
 - **agentgateway fleet post**: [webofmike.com/llm-robot-fleet-agentgateway](https://webofmike.com/llm-robot-fleet-agentgateway/)
 - **ROSMonitoring**: [paper](https://arxiv.org/pdf/2611.22407), [code (ros2 branch)](https://github.com/GiacomoPaltrinieri/ROSMonitoring/tree/ros2)
 - **qerra_core**: [index.ros.org/p/qerra_core](https://index.ros.org/p/qerra_core/)
+- **ROSClaw**: [paper (arXiv 2603.26997)](https://arxiv.org/abs/2603.26997)
