@@ -1965,8 +1965,13 @@ class MCPServer:
         *,
         enforced_speed: float | None = None,
         detail: str | None = None,
+        not_started: bool = False,
     ) -> None:
-        """Write one audit line; raises when it cannot be written."""
+        """Write one audit line; raises when it cannot be written.
+
+        *not_started*: the call was turned away before its ``started`` line,
+        so this line closes no earlier move (``apyrobo mcp audit verify``).
+        """
         if self.audit_log is None:
             return
         entry: dict[str, Any] = {
@@ -1986,6 +1991,8 @@ class MCPServer:
             entry["place"] = target
         if detail:
             entry["detail"] = detail[:AUDIT_DETAIL_CHARS]
+        if not_started:
+            entry["not_started"] = True
         self.audit_log.record(entry)
 
     def _place_target(self, name: Any, arguments: dict[str, Any]) -> dict[str, Any] | None:
@@ -2021,6 +2028,7 @@ class MCPServer:
             params.get("name"),
             arguments if isinstance(arguments, dict) else {},
             "declined" if result.get("isError") is False else "refused",
+            not_started=True,
         )
 
     def _audit_result(
@@ -2363,7 +2371,7 @@ class MCPServer:
                 if self.client_gone else
                 f"REFUSED: a stop came in after this request, so {name} did not run."
             )
-            self._audit_after(name, arguments, "refused", detail=text)
+            self._audit_after(name, arguments, "refused", detail=text, not_started=True)
             return _tool_result(msg_id, text, is_error=True)
         audited = self.audit_log is not None and (moves or name == "stop")
         if audited:
@@ -2745,6 +2753,7 @@ class MCPServer:
             self._audit_after(
                 params["name"], arguments if isinstance(arguments, dict) else {}, "cancelled",
                 detail="Cancelled by the client before it started.",
+                not_started=True,
             )
         return cancelled
 

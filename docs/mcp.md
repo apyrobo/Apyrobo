@@ -989,7 +989,7 @@ the move and the stop had returned.
 
 | `decision` | Meaning |
 | --- | --- |
-| `started` | The motion call passed the client checks and is about to run; the next line says how it ended |
+| `started` | The motion call passed the client checks and is about to run; the next line for the same tool and arguments says how it ended |
 | `ran` | It finished as asked |
 | `not_confirmed` | A `stop` was requested, but the robot had not confirmed it when the server answered, so it may still have been moving (see [Stopping a move](#stopping-a-move)) |
 | `clamped` | It finished with a speed the policy lowered |
@@ -1035,7 +1035,11 @@ older version have no `prev`; they are counted as unchained and not checked.
 It also lists every `started` line that no later line closes as `not
 observed`: the server wrote that the move was about to run and never wrote how
 it ended (a crash, a kill, a power cut). The log cannot say more than that, so
-the verifier never calls such a move cancelled.
+the verifier never calls such a move cancelled. Only a line for the same tool
+and arguments closes a `started` line, and never a call that was turned away
+before it started: a `declined` line, or a `refused` or `cancelled` line with
+`"not_started": true`. So after a crash and a restart on the same file, the
+next call the user declines does not hide the move that never closed.
 
 What the chain does not stop: it has no key, so whoever can write the file can
 rewrite every line and its hashes, and a changed last line, or lines cut off
